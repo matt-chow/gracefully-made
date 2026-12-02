@@ -33,6 +33,17 @@ export const prop = (c: Ctx, name: string, x: number, y: number) => {
   return !!r && spr(c, A.props, name, x - r[2] / 2, y - r[3]);
 };
 
+/** Repeats prop `name` left→right across w (e.g. a counter front), bottom on y, stretched to height h. */
+export function band(c: Ctx, name: string, x: number, y: number, w: number, h: number) {
+  const r = A.props.map?.sprites[name];
+  if (!r || !ready(A.props)) return false;
+  for (let px = 0; px < w; px += r[2]) {
+    const pw = Math.min(r[2], w - px), x0 = Math.round(x + px);
+    c.drawImage(A.props.img, r[0], r[1], pw, r[3], x0, Math.round(y - h), Math.round(x + px + pw) - x0, Math.round(h));
+  }
+  return true;
+}
+
 export function iconFor(h: Held) {
   if (h.k === 'mugs') return 'dirtyMug';
   if (h.k === 'grounds') return 'grounds';

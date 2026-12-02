@@ -240,7 +240,8 @@ function render(t: number) {
     canvas.height = Math.round(ch * dpr);
   }
   const zone = ZONES[me.zone];
-  const zoom = Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T)));
+  // whole device pixels per world pixel keep the pixel art crisp
+  const zoom = Math.max(1, Math.round(Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T))) * dpr)) / dpr;
   const vw = cw / zoom, vh = ch / zoom;
   const cam = (p: number, view: number, size: number) => (size * T < view ? (size * T - view) / 2 : Math.min(Math.max(p * T - view / 2, 0), size * T - view));
   const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
