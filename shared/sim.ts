@@ -6,6 +6,7 @@ import { stepWorkers } from './workers.ts';
 import { distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
+export const SLOTS = 4;
 const GUEST_SPEED = 1.8;
 
 /** Side effects the room should broadcast after a tick or action. */
@@ -116,6 +117,13 @@ export function act(s: State, id: string, m: ClientMsg, fx: Fx) {
     const t = target(s, id);
     const msg = t && !t.label.startsWith('…') ? t.run() : null;
     if (msg) fx.toasts.push(msg);
+  } else if (m.t === 'slot') {
+    if (!Number.isInteger(m.i) || m.i < 0 || m.i >= SLOTS) return;
+    const bag = (p.bag ??= Array(SLOTS).fill(null));
+    bag[p.slot ?? 0] = p.held;
+    p.held = bag[m.i];
+    bag[m.i] = null;
+    p.slot = m.i;
   } else if (m.t === 'addon') {
     const bar = STATIONS.find((x) => x.kind === 'assembly')!.r;
     const cost = ADDONS[m.k]?.use;

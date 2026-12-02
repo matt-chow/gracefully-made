@@ -27,7 +27,7 @@ export function steps(s: State, k: string) {
   );
   else out.push('Grab an empty cup from the <b>Cups</b> shelf.');
   for (const a of parts.filter((p) => p in ADDONS)) {
-    const key = keys.includes(a) ? `press <kbd>${keys.indexOf(a) + 1}</kbd> to add` : 'add';
+    const key = keys.includes(a) ? `press <kbd>⇧${keys.indexOf(a) + 1}</kbd> to add` : 'add';
     const use = ADDONS[a].use;
     out.push(`At the <b>Assembly bar</b>, ${key} ${ADDONS[a].name.toLowerCase()}${use ? ` <small>(uses ${SUPPLIES[use].name.toLowerCase()})</small>` : ''}.`);
   }

@@ -300,6 +300,15 @@ export function drawHeld(c: Ctx, x: number, y: number, h: Held | null, dir: numb
   else { ink(c); for (let i = 0; i < Math.min(h.n, 4); i++) mug(c, hx, hy - i * 6); }
 }
 
+/** 32×32 inventory icon for the hotbar. */
+export function drawIcon(c: Ctx, h: Held | null) {
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, 32, 32);
+  if (!h) return;
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  drawHeld(c, 8, h.k === 'mugs' ? 26 : 22, h, 0);
+}
+
 function bubble(c: Ctx, x: number, y: number, drink: string | null) {
   ink(c);
   rr(c, x - 13, y - 22, 26, 20, 7, '#fffaf0');

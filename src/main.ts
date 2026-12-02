@@ -1,8 +1,9 @@
 import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
-import type { Dir, ServerMsg, State, ZoneId } from '../shared/state.ts';
+import { SLOTS } from '../shared/sim.ts';
+import type { Dir, Held, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
-import { cafeProps, drawFurniture, drawHeld, drawStains, furnitureProps } from './cafeView.ts';
+import { cafeProps, drawFurniture, drawHeld, drawIcon, drawStains, furnitureProps } from './cafeView.ts';
 import { drawChar, label, T } from './draw.ts';
 import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
@@ -91,8 +92,11 @@ addEventListener('keydown', (e) => {
     else if (label === BOOK_LABEL) openBook();
     else { syncPos(); send({ t: 'use' }); }
   }
-  const addon = S && /^[1-9]$/.test(k) ? addonsFor(S)[+k - 1] : undefined;
+  // Digits pick a hotbar slot; Shift+digit adds an add-on at the assembly bar.
+  const n = +(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0);
+  const addon = S && n && e.shiftKey ? addonsFor(S)[n - 1] : undefined;
   if (addon) send({ t: 'addon', k: addon });
+  else if (S && n && !e.shiftKey && n <= SLOTS) send({ t: 'slot', i: n - 1 });
   keys.add(k);
 });
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -194,8 +198,36 @@ function hud() {
     html('prompt', me.zone !== 'street' ? `${what} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
     return;
   }
-  const pr = html('prompt', (held ? `<span class="held">Holding: ${heldName(held)}</span>` : '') + text.replace(/\[(\d)\]/g, '<kbd>$1</kbd>'));
+  const pr = html('prompt', (held ? `<span class="held">Holding: ${heldName(held)}</span>` : '') + text.replace(/\[(\d)\]/g, '<kbd>⇧$1</kbd>'));
   pr.classList.toggle('hidden', !pr.innerHTML);
+}
+
+/** Bottom-centre hotbar; a slot's DOM is only touched when its contents change. */
+const slotKeys: string[] = [];
+function hotbar() {
+  const p = S?.players[myId];
+  if (!p) return;
+  const bar = $('hotbar');
+  if (!bar.children.length) for (let i = 0; i < SLOTS; i++) {
+    const b = document.createElement('button');
+    b.className = 'slot';
+    b.innerHTML = `<canvas width="32" height="32"></canvas><kbd>${i + 1}</kbd><b></b>`;
+    b.onclick = () => send({ t: 'slot', i });
+    bar.append(b);
+  }
+  for (let i = 0; i < SLOTS; i++) {
+    const on = i === (p.slot ?? 0);
+    const h: Held | null = on ? p.held : p.bag?.[i] ?? null;
+    const key = `${on}${JSON.stringify(h)}`;
+    if (slotKeys[i] === key) continue;
+    slotKeys[i] = key;
+    const b = bar.children[i] as HTMLElement;
+    b.classList.toggle('on', on);
+    b.title = h ? heldName(h) : 'Empty slot';
+    b.setAttribute('aria-label', `Slot ${i + 1}: ${b.title}`);
+    b.querySelector('b')!.textContent = h?.k === 'mugs' && h.n > 1 ? String(h.n) : '';
+    drawIcon(b.querySelector('canvas')!.getContext('2d')!, h);
+  }
 }
 
 function render(t: number) {
@@ -278,6 +310,7 @@ function frame(now: number) {
   fade = Math.max(0, fade - dt * 2.5);
   render(now / 1000);
   hud();
+  hotbar();
   if (S) { renderTablet(S); renderBook(S); }
   // Don't fade the HUD out from under someone who's reading.
   const amb = ambientOn || (now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen());

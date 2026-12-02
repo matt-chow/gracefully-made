@@ -14,6 +14,9 @@ export interface Player {
   dir: Dir;
   online: boolean;
   held: Held | null;
+  /** Hotbar: `held` is always the active slot; `bag` holds the other slots (bag[slot] stays null). */
+  bag?: (Held | null)[];
+  slot?: number;
 }
 
 /** A cup's `parts` are the ingredients added so far, in any order (see DRINKS). */
@@ -141,7 +144,8 @@ export type ClientMsg =
   | { t: 'sell'; id: number }
   | { t: 'hire'; kind: string }
   | { t: 'upgrade'; k: string }
-  | { t: 'reset' };
+  | { t: 'reset' }
+  | { t: 'slot'; i: number };
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; s: State }

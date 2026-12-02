@@ -203,7 +203,17 @@ assert.equal(target(bk, 'p1')?.label, BOOK_LABEL);
 assert.match(steps(bk, 'latte').join(' '), /Grinder.*Espresso machine.*Milk steamer.*Pickup/);
 assert.ok(!steps(bk, 'coldbrew').join(' ').includes('Grinder'), 'cold brew has no espresso step');
 bk.drinks = Object.keys(DRINKS);
-assert.ok(steps(bk, 'mocha').join(' ').includes('press <kbd>2</kbd> to add chocolate'), 'hotkeys match the assembly bar');
+assert.ok(steps(bk, 'mocha').join(' ').includes('press <kbd>⇧2</kbd> to add chocolate'), 'hotkeys match the assembly bar');
+// ── hotbar: stash what you hold, swap back later ──
+const hb = newState();
+join(hb, 'p1', 'Ana', {});
+hb.players.p1.held = { k: 'grounds' };
+act(hb, 'p1', { t: 'slot', i: 2 }, fx());
+assert.deepEqual([hb.players.p1.held, hb.players.p1.slot, hb.players.p1.bag], [null, 2, [{ k: 'grounds' }, null, null, null]]);
+act(hb, 'p1', { t: 'slot', i: 7 }, fx());
+act(hb, 'p1', { t: 'slot', i: 0 }, fx());
+assert.deepEqual([hb.players.p1.held, hb.players.p1.bag], [{ k: 'grounds' }, [null, null, null, null]]);
+
 // ── test room + reset ──
 const tr = newState();
 tr.test = true;
