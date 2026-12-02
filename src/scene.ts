@@ -1,8 +1,8 @@
 // Procedural 2.5D scenery: chunky ink outlines, warm brick and wood. All units in world px (T per tile).
 import { randomLook, type Dir, type State, type ZoneId } from '../shared/state.ts';
 import { STREET_DOOR, ZONES } from '../shared/world.ts';
-import { box, brick, drawChar, ink, INK, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
-import { car as carSprite, fillTile, npc, tree as treeSprite } from './sprites.ts';
+import { box, brick, ink, INK, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
+import { car as carSprite, CharacterSpriteRenderer, fillTile, prop } from './sprites.ts';
 import { cafeDoors, stairsUp, zoneGround, zoneProps } from './zones.ts';
 
 /** Brick face from the tileset (keeps the procedural fill underneath until it loads). */
@@ -194,7 +194,7 @@ function streetProps(c: Ctx, t: number): Drawable[] {
   });
   PEDS.forEach((p, i) => {
     const x = wrap(p.off + t * p.speed, W + 6) - 3, dir = (p.speed < 0 ? 1 : 2) as Dir;
-    out.push({ y: p.y, draw: () => npc(c, i, dir, t + p.off, true, x * T, p.y * T) || drawChar(c, x * T, p.y * T, p.look, dir, t + p.off, true) });
+    out.push({ y: p.y, draw: () => CharacterSpriteRenderer.draw(c, x * T, p.y * T, p.look, dir, t + p.off, true, { role: 'visitor', seed: i }) });
   });
   return out;
 }
@@ -208,7 +208,7 @@ function lamp(c: Ctx, x: number, y: number) {
 }
 
 function tree(c: Ctx, x: number, y: number, t: number) {
-  if (treeSprite(c, x, y)) return;
+  if (prop(c, 'tree', x, y + 4)) return;
   ink(c);
   shadow(c, x, y, 18, 6);
   box(c, x - 14, y - 10, 28, 10, 8, '#6b4a33', '#8a5a3c'); // planter

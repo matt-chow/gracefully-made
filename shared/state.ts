@@ -105,7 +105,7 @@ export const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];
 export const HAIRS = ['#2b1d16', '#5a3420', '#a0612f', '#e3b25a', '#c94f3b', '#6f6a7a', '#3f6fb3'];
 export const SHIRTS = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#f2ede1', '#2f3a3f'];
 export const PANTS = ['#2e3b55', '#4a3a2c', '#5e6b45', '#262226', '#8a8f99'];
-export const HAIR_STYLES = ['Short', 'Long', 'Bun', 'Spiky', 'Beanie'];
+export const HAIR_STYLES = ['Short', 'Long', 'Bun', 'Spiky', 'Beanie', 'Cap', 'Slick'];
 
 export const randomLook = (r = Math.random): Look => ({
   skin: pick(SKINS, r), hair: pick(HAIRS, r), style: Math.floor(r() * HAIR_STYLES.length),

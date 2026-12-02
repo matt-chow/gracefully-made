@@ -2,8 +2,9 @@
 import { unlocked } from '../shared/cafe.ts';
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
 import { below, STAIRS, THEMED, ZONES, type Themed } from '../shared/world.ts';
-import { box, drawChar, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
+import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
+import { CharacterSpriteRenderer } from './sprites.ts';
 
 const W = 14 * T, H = 10 * T;
 
@@ -122,7 +123,7 @@ function regulars(c: Ctx, zone: Themed, t: number): Drawable[] {
     const y = r.y - lift;
     return { y: r.act === 'climb' ? 1.05 : r.y, draw: () => {
       if (r.act === 'climb') { c.strokeStyle = '#e9dcc0'; c.lineWidth = 1; c.beginPath(); c.moveTo(r.x * T, -2.9 * T); c.lineTo(r.x * T, y * T - 30); c.stroke(); }
-      drawChar(c, r.x * T, y * T, looks.get(key)!, r.dir, t + i, r.act === 'climb' && k < 0.8);
+      CharacterSpriteRenderer.draw(c, r.x * T, y * T, looks.get(key)!, r.dir, t + i, r.act === 'climb' && k < 0.8, { role: 'visitor', seed: i });
       if (r.act === 'read' && Math.sin(t * 0.7 + i * 2) > 0.95) label(c, '📖', r.x * T, y * T - 46);
       if (r.act === 'play' && Math.sin(t * 0.9 + i * 3) > 0.9) label(c, '🎲', r.x * T, y * T - 46);
       if (r.act === 'study') { c.fillStyle = `rgba(85,224,208,${0.25 + 0.1 * Math.sin(t * 3 + i)})`; c.beginPath(); c.arc(r.x * T, y * T - 26, 10, 0, 7); c.fill(); }

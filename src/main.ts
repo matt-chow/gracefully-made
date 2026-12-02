@@ -1,11 +1,11 @@
 import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
-import { iconsReady } from './sprites.ts';
+import { CharacterSpriteRenderer, iconsReady } from './sprites.ts';
 import type { Dir, Held, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
-import { cafeProps, drawFurniture, drawHeld, drawIcon, drawStains, furnitureProps } from './cafeView.ts';
-import { drawChar, label, T } from './draw.ts';
+import { cafeProps, drawFurniture, drawIcon, drawStains, furnitureProps } from './cafeView.ts';
+import { label, T } from './draw.ts';
 import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
 import { lobby } from './lobby.ts';
@@ -262,7 +262,7 @@ function render(t: number) {
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = S.players[p.id];
-    if (pl) list.push({ y: p.y, draw: () => { drawChar(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, true); drawHeld(ctx, p.x * T, p.y * T, pl.held, p.dir); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
+    if (pl) list.push({ y: p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();

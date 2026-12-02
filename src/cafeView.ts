@@ -1,9 +1,9 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
 import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
-import { box, drawChar, ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
+import { box, ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
-import { icon, iconFor, npc } from './sprites.ts';
+import { CharacterSpriteRenderer, icon, iconFor } from './sprites.ts';
 
 const looks = new Map<number, Look>();
 const lookFor = (seed: number) => looks.get(seed) ?? (looks.set(seed, randomLook(rng(seed))), looks.get(seed)!);
@@ -55,8 +55,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const to = w.path[0], p = smooth(w, t);
     const dir = to ? (Math.abs(to.x - w.x) > Math.abs(to.y - w.y) ? (to.x < w.x ? 1 : 2) : to.y < w.y ? 3 : 0) : w.y < 4 ? 3 : 0;
     out.push({ y: p.y, draw: () => {
-      drawChar(c, p.x * T, p.y * T, lookFor(w.seed), dir, t + w.id, !!to || p.moving, true);
-      drawHeld(c, p.x * T, p.y * T, w.held, dir);
+      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(w.seed), dir, t + w.id, !!to || p.moving, { role: w.kind === 'barista' ? 'barista' : 'cleaner', held: w.held });
       label(c, w.kind === 'barista' ? 'Barista' : 'Cleaner', p.x * T, p.y * T - 50, '#e9dcc0');
     } });
   }
@@ -66,8 +65,8 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const moving = !!to || p.moving;
     const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat && g.st === 'drink' ? (seatFacing(s, g.seat) ?? 0) : 3;
     out.push({ y: p.y, draw: () => {
-      npc(c, g.seed, dir, t + g.id, moving, p.x * T, p.y * T) || drawChar(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving);
-      if (g.st === 'drink' && !moving) drawHeld(c, p.x * T, p.y * T, { k: 'cup', parts: DRINKS[g.drink!].parts }, dir);
+      const sipping = g.st === 'drink' && !moving;
+      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, held: sipping ? { k: 'cup', parts: DRINKS[g.drink!].parts } : null });
       if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!);
       if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, p.x * T, p.y * T - 50, null);
     } });
@@ -293,22 +292,20 @@ export function drawCup(c: Ctx, x: number, y: number, parts: string[]) {
   if (parts.includes('ice')) { c.fillStyle = '#a9d0de'; c.fillRect(x - 3, y - 14, 3, 3); c.fillRect(x + 1, y - 13, 3, 3); }
 }
 
-export function drawHeld(c: Ctx, x: number, y: number, h: Held | null, dir: number) {
-  if (!h) return;
-  const hx = x + (dir === 1 ? -11 : dir === 2 ? 11 : 0), hy = y - 14;
-  if (icon(c, iconFor(h), Math.round(hx) - 8, Math.round(hy) - 12, 16)) return;
-  if (h.k === 'cup') drawCup(c, hx, hy, h.parts);
-  else if (h.k === 'grounds') { ink(c); portafilter(c, hx, hy); }
-  else { ink(c); for (let i = 0; i < Math.min(h.n, 4); i++) mug(c, hx, hy - i * 6); }
-}
-
 /** 32×32 inventory icon for the hotbar. */
 export function drawIcon(c: Ctx, h: Held | null) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, 32, 32);
-  if (!h || icon(c, iconFor(h), 0, 0)) return;
-  c.setTransform(2, 0, 0, 2, 0, 0);
-  drawHeld(c, 8, h.k === 'mugs' ? 26 : 22, h, 0);
+  if (h) icon(c, iconFor(h), 0, 0);
+}
+
+/** Beveled steel-blue pixel panel (matches the HUD frames). */
+function bevel(c: Ctx, x: number, y: number, w: number, h: number) {
+  c.fillStyle = INK; c.fillRect(x, y, w, h);
+  c.fillStyle = '#b9d0e6'; c.fillRect(x + 2, y + 2, w - 4, h - 4);
+  c.fillStyle = '#33475c'; c.fillRect(x + 3, y + 3, w - 5, h - 5);
+  c.fillStyle = '#4A6580'; c.fillRect(x + 3, y + 3, w - 6, h - 6);
+  c.fillStyle = '#7EA2C4'; c.fillRect(x + 3, y + 3, w - 6, (h - 6) / 2);
 }
 
 function bubble(c: Ctx, x: number, y: number, drink: string | null) {

@@ -1,5 +1,5 @@
 import { HAIR_STYLES, HAIRS, PANTS, randomLook, ROOM_RE, SHIRTS, SKINS, type Look } from '../shared/state.ts';
-import { drawChar } from './draw.ts';
+import { CharacterSpriteRenderer } from './sprites.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -41,9 +41,10 @@ export function lobby(): Promise<{ code: string; name: string; look: Look }> {
   const preview = (now: number) => {
     pc.setTransform(1, 0, 0, 1, 0, 0);
     pc.clearRect(0, 0, 160, 160);
-    pc.setTransform(2.6, 0, 0, 2.6, 0, 0);
+    pc.setTransform(3, 0, 0, 3, 0, 0);
+    pc.imageSmoothingEnabled = false;
     const t = now / 1000;
-    drawChar(pc, 31, 50, look, ([0, 2, 3, 1] as const)[Math.floor(t / 1.6) % 4], t, true, true);
+    CharacterSpriteRenderer.draw(pc, 27, 46, look, ([0, 2, 3, 1] as const)[Math.floor(t / 1.6) % 4], t, true, { role: 'player' });
     raf = requestAnimationFrame(preview);
   };
   raf = requestAnimationFrame(preview);
