@@ -1,8 +1,10 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { cleanLook, cleanName, isNum, type ClientMsg, type State } from './state.ts';
-import { ZONES } from './world.ts';
+import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
+import { cleanLook, cleanName, isNum, type ClientMsg, type Guest, type State, type StationKind } from './state.ts';
+import { distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
+const GUEST_SPEED = 1.8;
 
 /** Side effects the room should broadcast after a tick or action. */
 export interface Fx { toasts: string[] }
@@ -10,14 +12,78 @@ export interface Fx { toasts: string[] }
 export function join(s: State, id: string, name: unknown, look: unknown) {
   const p = s.players[id];
   if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true });
-  else s.players[id] = { name: cleanName(name), look: cleanLook(look), x: 23 + Math.random() * 4, y: 7.6, zone: 'street', dir: 0, online: true };
+  else s.players[id] = { name: cleanName(name), look: cleanLook(look), x: 23 + Math.random() * 4, y: 7.6, zone: 'street', dir: 0, online: true, held: null };
 }
 
-export function step(s: State, dt: number, _fx: Fx) {
+export function step(s: State, dt: number, fx: Fx) {
   s.time += dt;
+
+  for (const k of Object.keys(s.st) as StationKind[]) {
+    const st = s.st[k];
+    if (st.t <= 0 || (st.t -= dt) > 0) continue;
+    st.t = 0;
+    if (k === 'grinder') st.ready = true;
+    if (k === 'espresso') { st.cup?.push('espresso'); st.n = 0; }
+    if (k === 'steamer') st.cup?.push(st.cup.includes('milk') ? 'foam' : 'milk');
+    if (k === 'sink') { s.inv.cups += st.n; st.n = 0; }
+  }
+
+  for (const [k, d] of Object.entries(DRINKS))
+    if (s.revenue >= d.unlock && !s.drinks.includes(k)) {
+      s.drinks.push(k);
+      fx.toasts.push(`New recipe unlocked: ${d.name}!`);
+    }
+
+  guests(s, dt);
+
+  if ((s.spawnT -= dt) <= 0) {
+    s.spawnT = Math.max(6, 45 / (1 + attraction(s) / 15));
+    if (s.guests.length < seats(s).length + 3 && s.guests.filter((g) => g.st === 'queue').length < 6)
+      s.guests.push({ id: s.nextId++, seed: Math.floor(Math.random() * 1e6), x: DOOR.x, y: DOOR.y, path: [], st: 'queue', drink: null, seat: null, t: 0 });
+  }
 }
 
-export function act(s: State, id: string, m: ClientMsg, _fx: Fx) {
+function guests(s: State, dt: number) {
+  const queue = s.guests.filter((g) => g.st === 'queue').sort((a, b) => a.id - b.id);
+  for (const g of s.guests) {
+    const to = g.path[0];
+    if (to) {
+      const dx = to.x - g.x, dy = to.y - g.y, d = Math.hypot(dx, dy), m = GUEST_SPEED * dt;
+      if (d <= m) { g.x = to.x; g.y = to.y; g.path.shift(); } else { g.x += (dx / d) * m; g.y += (dy / d) * m; }
+    }
+    // Patience is generous and leaving costs nothing but the sale — idling is never punished.
+    if (g.st === 'queue') {
+      const spot = QUEUE(queue.indexOf(g));
+      const goal = g.path.at(-1) ?? g;
+      if (Math.hypot(goal.x - spot.x, goal.y - spot.y) > 0.01) g.path = [spot];
+      if ((g.t += dt) > 120) leave(s, g, false);
+    } else if (g.st === 'wait' && (g.t += dt) > 200) leave(s, g, false);
+    else if (g.st === 'drink' && !g.path.length && (g.t -= dt) <= 0) leave(s, g, true);
+  }
+  s.guests = s.guests.filter((g) => !(g.st === 'leave' && !g.path.length));
+}
+
+function leave(s: State, g: Guest, drank: boolean) {
+  const seat = seats(s).find((x) => x.key === g.seat);
+  g.st = 'leave';
+  g.seat = null;
+  g.path = [DOOR];
+  if (drank) {
+    if (s.upgrades.includes('dishReturn')) { g.path.unshift(DISH_RETURN_SPOT); s.st.sink.n++; }
+    else if (seat) s.mugs.push({ id: s.nextId++, ...seat.mug });
+    if (Math.random() < 0.3 && s.stains.length < 10) stain(s);
+  }
+}
+
+function stain(s: State) {
+  const blocked = solids(s, 'cafe');
+  for (let i = 0; i < 20; i++) {
+    const x = 2 + Math.random() * 16, y = 6 + Math.random() * 6;
+    if (!blocked.some((r) => inRect(r, x, y, 0.4))) return void s.stains.push({ id: s.nextId++, x, y });
+  }
+}
+
+export function act(s: State, id: string, m: ClientMsg, fx: Fx) {
   const p = s.players[id];
   if (!p) return;
   if (m.t === 'pos') {
@@ -27,5 +93,16 @@ export function act(s: State, id: string, m: ClientMsg, _fx: Fx) {
     p.y = Math.min(Math.max(m.y, 0), z.h);
     p.zone = m.zone;
     p.dir = m.dir;
+  } else if (m.t === 'use') {
+    const t = target(s, id);
+    const msg = t && !t.label.startsWith('…') ? t.run() : null;
+    if (msg) fx.toasts.push(msg);
+  } else if (m.t === 'addon') {
+    const bar = STATIONS.find((x) => x.kind === 'assembly')!.r;
+    const cost = ADDONS[m.k]?.use;
+    if (p.held?.k !== 'cup' || p.zone !== 'cafe' || distToRect(bar, p.x, p.y) > 0.85) return;
+    if (!addonsFor(s).includes(m.k) || p.held.parts.includes(m.k) || (cost && s.inv[cost] <= 0)) return;
+    if (cost) s.inv[cost]--;
+    p.held.parts.push(m.k);
   }
 }

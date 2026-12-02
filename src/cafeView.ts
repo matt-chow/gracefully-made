@@ -1,0 +1,232 @@
+// Café interior entities: stations, counter, furniture, guests, held items and timers.
+import { COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, REGISTER, seats, STATIONS } from '../shared/cafe.ts';
+import { randomLook, type Held, type Look, type State, type Station } from '../shared/state.ts';
+import { box, drawChar, ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
+import { rng, type Drawable } from './scene.ts';
+
+const looks = new Map<number, Look>();
+const lookFor = (seed: number) => looks.get(seed) ?? (looks.set(seed, randomLook(rng(seed))), looks.get(seed)!);
+
+const TOP = '#e9dcc0', FRONT = '#6b4a33';
+const STATION_H = 0.75 * T;
+
+export function drawStains(c: Ctx, s: State) {
+  for (const st of s.stains) {
+    const r = rng(st.id);
+    c.fillStyle = 'rgba(70,40,20,.35)';
+    c.beginPath();
+    for (let i = 0; i < 3; i++) c.ellipse(st.x * T + (r() - 0.5) * 10, st.y * T + (r() - 0.5) * 6, 7 + r() * 6, 4 + r() * 3, 0, 0, 7);
+    c.fill();
+  }
+}
+
+export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
+  const out: Drawable[] = [];
+  for (const st of STATIONS) {
+    if (!hasStation(s, st.kind)) continue;
+    const { r, kind } = st;
+    out.push({ y: r.y + r.h, draw: () => station(c, kind, s.st[kind], r.x * T, r.y * T, r.w * T, r.h * T, t) });
+  }
+  out.push({ y: COUNTER.y + COUNTER.h, draw: () => counter(c) });
+
+  for (const f of s.furniture) {
+    if (f.zone !== 'cafe') continue;
+    const d = FURNITURE[f.kind];
+    out.push({ y: d.floor ? -99 : f.y + d.h, draw: () => furniture(c, f.kind, f.x * T, f.y * T, d.w * T, d.h * T, t) });
+  }
+  for (const seat of seats(s)) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
+  for (const m of s.mugs) out.push({ y: m.y + 0.7, draw: () => mug(c, m.x * T, m.y * T - 0.5 * T) });
+
+  for (const g of s.guests) {
+    const to = g.path[0];
+    const moving = !!to;
+    const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat ? (seatFacing(s, g.seat) ?? 0) : 3;
+    out.push({ y: g.y, draw: () => {
+      drawChar(c, g.x * T, g.y * T, lookFor(g.seed), dir, t + g.id, moving);
+      if (g.st === 'drink' && !moving) drawHeld(c, g.x * T, g.y * T, { k: 'cup', parts: DRINKS[g.drink!].parts }, dir);
+      if (g.st === 'wait') bubble(c, g.x * T, g.y * T - 50, g.drink!);
+      if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, g.x * T, g.y * T - 50, null);
+    } });
+  }
+  return out;
+}
+
+const seatFacing = (s: State, key: string) => {
+  const seat = seats(s).find((x) => x.key === key);
+  return seat ? ((seat.x < seat.mug.x ? 2 : 1) as 1 | 2) : null;
+};
+
+function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: number, d: number, t: number) {
+  ink(c);
+  if (kind === 'trash') {
+    shadow(c, x + w / 2, y + d, w / 2, 4);
+    box(c, x + 2, y + 4, w - 4, d - 4, 0.8 * T, '#3d4a4f', '#56656b');
+    rr(c, x, y - 0.8 * T + 1, w, 6, 2, '#2f3a3f');
+    return timer(c, st, x + w / 2, y, t);
+  }
+  box(c, x, y, w, d, STATION_H, TOP, FRONT);
+  c.fillStyle = 'rgba(0,0,0,.12)';
+  c.fillRect(x + 3, y + d - STATION_H + 6, w - 6, 2);
+  const top = y - STATION_H; // y of the counter surface's back edge
+  const cx = x + w / 2, sy = top + d * 0.6; // where things stand on the surface
+  const busy = st.t > 0;
+  switch (kind) {
+    case 'cups':
+      for (let i = 0; i < 3; i++) rr(c, cx - 6, sy - 10 - i * 5, 12, 8, 2, i === 2 ? '#f4ead5' : '#e9dcc0');
+      break;
+    case 'grinder':
+      rr(c, cx - 8, sy - 22, 16, 22, 3, '#c8553d');
+      c.beginPath(); c.moveTo(cx - 10, sy - 36); c.lineTo(cx + 10, sy - 36); c.lineTo(cx + 5, sy - 22); c.lineTo(cx - 5, sy - 22); c.closePath();
+      c.fillStyle = 'rgba(180,220,235,.7)'; c.fill(); c.stroke();
+      c.fillStyle = '#4a2a18'; c.fillRect(cx - 6, sy - 30, 12, 7);
+      if (busy) steam(c, cx, sy - 36, t);
+      if (st.ready) portafilter(c, cx, sy + 2);
+      break;
+    case 'espresso': {
+      rr(c, x + 3, sy - 28, w - 6, 28, 4, '#b9c2c6');
+      rr(c, x + 3, sy - 32, w - 6, 7, 3, '#8a9499');
+      for (const gx of [cx - 11, cx + 11]) rr(c, gx - 4, sy - 12, 8, 5, 1, INK);
+      c.beginPath(); c.arc(cx, sy - 20, 3, 0, 7); c.fillStyle = st.n === 2 ? '#7bd36a' : st.n === 1 ? '#e0a43a' : '#c8553d'; c.fill(); c.stroke();
+      if (st.cup) drawCup(c, cx - 11, sy, st.cup);
+      if (busy) steam(c, cx, sy - 34, t);
+      break;
+    }
+    case 'steamer':
+      rr(c, cx - 3, sy - 30, 6, 22, 2, '#8a9499');
+      rr(c, cx + 1, sy - 12, 10, 12, 2, '#c9d1d4'); // pitcher
+      if (st.cup) drawCup(c, cx - 8, sy, st.cup);
+      if (busy) steam(c, cx, sy - 30, t);
+      break;
+    case 'assembly':
+      rr(c, x + 5, sy - 18, 7, 18, 2, '#7a4a32');
+      rr(c, x + 15, sy - 12, 9, 12, 2, '#8db36a');
+      rr(c, x + 27, sy - 11, 12, 11, 3, '#a9d0de');
+      rr(c, x + 42, sy - 16, 10, 16, 3, '#2f3a3f');
+      break;
+    case 'sink':
+      rr(c, x + 6, sy - 9, w - 12, 9, 3, '#7ea6b8');
+      rr(c, cx - 2, sy - 22, 4, 13, 2, '#b9c2c6');
+      for (let i = 0; i < Math.min(st.n, 6); i++) mug(c, x + 12 + (i % 3) * 10, sy - 2 - Math.floor(i / 3) * 6);
+      if (busy) bubbles(c, cx, sy - 10, t);
+      break;
+    case 'dishReturn':
+      rr(c, x + 4, sy - 20, w - 8, 20, 2, '#a46f44');
+      for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(x + 4, sy - i * 5); c.lineTo(x + w - 4, sy - i * 5); c.stroke(); }
+      break;
+  }
+  timer(c, st, cx, top, t);
+}
+
+/** Progress ring while working; bouncing "!" when something's ready to collect. */
+function timer(c: Ctx, st: Station, x: number, y: number, t: number) {
+  const ready = st.t <= 0 && (st.ready || !!st.cup);
+  if (st.t <= 0 && !ready) return;
+  const ry = y - 30 - (ready ? Math.abs(Math.sin(t * 5)) * 4 : 0);
+  ink(c);
+  c.beginPath(); c.arc(x, ry, 9, 0, 7); c.fillStyle = '#f4ead5'; c.fill(); c.stroke();
+  if (ready) {
+    c.fillStyle = '#4f7a5a';
+    c.font = '700 12px Fredoka, system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('!', x, ry + 1);
+    return;
+  }
+  c.beginPath();
+  c.moveTo(x, ry);
+  c.arc(x, ry, 6, -Math.PI / 2, -Math.PI / 2 + (1 - st.t / st.dur) * Math.PI * 2);
+  c.fillStyle = '#4f7a5a';
+  c.fill();
+}
+
+function steam(c: Ctx, x: number, y: number, t: number) {
+  c.fillStyle = 'rgba(255,255,255,.7)';
+  for (let i = 0; i < 3; i++) {
+    const k = (t * 1.5 + i / 3) % 1;
+    c.beginPath(); c.arc(x + Math.sin(k * 6 + i) * 4, y - k * 16, 2 + k * 3, 0, 7); c.fill();
+  }
+}
+
+function bubbles(c: Ctx, x: number, y: number, t: number) {
+  c.strokeStyle = 'rgba(255,255,255,.9)';
+  c.lineWidth = 1;
+  for (let i = 0; i < 4; i++) { const k = (t + i / 4) % 1; c.beginPath(); c.arc(x - 10 + i * 7, y - k * 10, 2, 0, 7); c.stroke(); }
+  ink(c);
+}
+
+function counter(c: Ctx) {
+  ink(c);
+  const { x, y, w, h } = COUNTER;
+  box(c, x * T, y * T, w * T, h * T, 0.85 * T, '#e9dcc0', '#7a4f33');
+  for (let px = x * T + 0.9 * T; px < (x + w) * T - 8; px += 1.2 * T) rr(c, px, (y + h) * T - 0.85 * T + 5, 0.9 * T, 0.85 * T - 10, 2, '#86593b');
+  const rx = REGISTER.x * T, ry = REGISTER.y * T - 0.85 * T;
+  rr(c, rx + 6, ry + 2, REGISTER.w * T - 12, 14, 2, '#2f3a3f');
+  rr(c, rx + 8, ry - 14, REGISTER.w * T - 16, 15, 2, '#2f3a3f');
+  c.fillStyle = '#7bd36a';
+  c.fillRect(rx + 11, ry - 11, REGISTER.w * T - 22, 9);
+}
+
+function furniture(c: Ctx, kind: string, x: number, y: number, w: number, d: number, t: number) {
+  ink(c);
+  if (kind === 'table') {
+    shadow(c, x + w / 2, y + d - 2, w / 2, 5);
+    rr(c, x + w / 2 - 3, y + d - 0.55 * T, 6, 0.55 * T - 4, 1, '#5a3a26');
+    box(c, x - 2, y + 4, w + 4, d - 8, 0.55 * T, '#c08a55', '#8a5a3c');
+  } else if (kind === 'plant') {
+    shadow(c, x + w / 2, y + d - 2, w / 2, 4);
+    box(c, x + 4, y + 6, w - 8, d - 8, 12, '#c8553d', '#9a3f2c');
+    const sway = Math.sin(t * 1.4 + x) * 1.2;
+    for (const [dx, dy, r] of [[-7, -22, 8], [7, -24, 8], [0, -32, 9]] as const) {
+      c.beginPath(); c.arc(x + w / 2 + dx + sway, y + d / 2 + dy, r, 0, 7); c.fillStyle = '#5e8a4f'; c.fill(); c.stroke();
+    }
+  }
+}
+
+function chair(c: Ctx, x: number, y: number, facingRight: boolean) {
+  ink(c);
+  box(c, x - 8, y - 6, 16, 10, 10, '#a46f44', '#7a4f33');
+  rr(c, facingRight ? x - 10 : x + 6, y - 26, 4, 22, 1, '#7a4f33');
+}
+
+function mug(c: Ctx, x: number, y: number) {
+  rr(c, x - 4, y - 7, 8, 7, 2, '#f4ead5');
+  c.fillStyle = 'rgba(90,50,20,.6)';
+  c.fillRect(x - 3, y - 6, 6, 2);
+}
+
+function portafilter(c: Ctx, x: number, y: number) {
+  c.beginPath(); c.ellipse(x, y - 4, 7, 4, 0, 0, 7); c.fillStyle = '#4a2a18'; c.fill(); c.stroke();
+  rr(c, x + 6, y - 6, 10, 4, 2, INK);
+}
+
+export function drawCup(c: Ctx, x: number, y: number, parts: string[]) {
+  ink(c);
+  const d = drinkFor(parts);
+  rr(c, x - 5, y - 12, 10, 12, 2, '#f4ead5');
+  rr(c, x - 5, y - 8, 10, 4, 0, '#a46f44');
+  const fill = d ? DRINKS[d].color : parts.includes('matcha') ? '#8db36a' : parts.includes('espresso') || parts.includes('coldbrew') ? '#4a2a18' : parts.includes('milk') ? '#efe4cc' : null;
+  if (fill) { c.fillStyle = parts.includes('foam') ? '#fffaf0' : fill; c.fillRect(x - 3, y - 11, 6, 2); }
+  if (parts.includes('ice')) { c.fillStyle = '#a9d0de'; c.fillRect(x - 3, y - 14, 3, 3); c.fillRect(x + 1, y - 13, 3, 3); }
+}
+
+export function drawHeld(c: Ctx, x: number, y: number, h: Held | null, dir: number) {
+  if (!h) return;
+  const hx = x + (dir === 1 ? -11 : dir === 2 ? 11 : 0), hy = y - 14;
+  if (h.k === 'cup') drawCup(c, hx, hy, h.parts);
+  else if (h.k === 'grounds') { ink(c); portafilter(c, hx, hy); }
+  else { ink(c); for (let i = 0; i < Math.min(h.n, 4); i++) mug(c, hx, hy - i * 6); }
+}
+
+function bubble(c: Ctx, x: number, y: number, drink: string | null) {
+  ink(c);
+  rr(c, x - 13, y - 22, 26, 20, 7, '#fffaf0');
+  c.beginPath(); c.moveTo(x - 4, y - 3); c.lineTo(x, y + 3); c.lineTo(x + 4, y - 3); c.fillStyle = '#fffaf0'; c.fill();
+  if (drink) {
+    drawCup(c, x, y - 6, DRINKS[drink].parts);
+    label(c, DRINKS[drink].name, x, y - 24);
+  } else {
+    c.fillStyle = INK;
+    c.font = '700 12px Fredoka, system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('…', x, y - 13);
+  }
+}

@@ -1,11 +1,15 @@
+import { addonsFor, attraction, cleanliness, DRINKS, heldName, solids, target } from '../shared/cafe.ts';
 import type { Dir, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
+import { cafeProps, drawHeld, drawStains } from './cafeView.ts';
 import { drawChar, label, T } from './draw.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
+/** Only touch the DOM when the HUD text actually changes (called every frame). */
+const html = (id: string, v: string) => { const e = $(id); if (e.innerHTML !== v) e.innerHTML = v; return e; };
 const canvas = $('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 
@@ -55,7 +59,11 @@ function remote(id: string, x: number, y: number, zone: ZoneId, dir: Dir) {
 
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
-  keys.add(e.key.toLowerCase());
+  const k = e.key.toLowerCase();
+  if (!keys.has(k) && S && (k === 'e' || k === ' ')) { syncPos(); send({ t: 'use' }); e.preventDefault(); }
+  const addon = S && /^[1-9]$/.test(k) ? addonsFor(S)[+k - 1] : undefined;
+  if (addon) send({ t: 'addon', k: addon });
+  keys.add(k);
 });
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
@@ -77,7 +85,7 @@ function update(dt: number) {
     dy = (dy / n) * SPEED * dt;
     me.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
     const zone = ZONES[me.zone];
-    Object.assign(me, move(zone, zone.solids, me.x, me.y, dx, dy));
+    Object.assign(me, move(zone, solids(S!, me.zone), me.x, me.y, dx, dy));
     const exit = zone.exits.find((e) => inRect(e.r, me.x, me.y));
     if (exit) {
       Object.assign(me, { zone: exit.to, x: exit.spawn.x, y: exit.spawn.y, dir: exit.dir });
@@ -92,13 +100,37 @@ function update(dt: number) {
   }
 
   sendTimer -= dt;
+  if (sendTimer <= 0) syncPos();
+}
+
+/** Sends our position if it changed; also called right before "use" so the server sees where we're standing. */
+function syncPos() {
   const msg = { t: 'pos' as const, x: +me.x.toFixed(2), y: +me.y.toFixed(2), zone: me.zone, dir: me.dir, moving: me.moving };
   const key = JSON.stringify(msg);
-  if (sendTimer <= 0 && key !== lastSent) {
-    send(msg);
-    lastSent = key;
-    sendTimer = 0.1;
-  }
+  if (key === lastSent) return;
+  send(msg);
+  lastSent = key;
+  sendTimer = 0.1;
+}
+
+/** Server state with my own position swapped in, so prompts match what I see. */
+function local(): State {
+  return { ...S!, players: { ...S!.players, [myId]: { ...S!.players[myId], x: me.x, y: me.y, zone: me.zone } } };
+}
+
+function hud() {
+  if (!S) return;
+  html('money', `$${Math.floor(S.money)}`);
+  const inv = S.inv;
+  html('extra-stats', `<span class="stat" title="Attraction">✨ ${attraction(S)}</span><span class="stat" title="Cleanliness">🧽 ${Math.round(cleanliness(S) * 100)}%</span>`);
+  html('hud-right', `<span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.syrup} 🍵 ${inv.matcha} 🥤 ${inv.cups}</span>`
+    + `<span class="stat menu" title="Unlocked recipes">${S.drinks.map((d) => `${DRINKS[d].name} $${DRINKS[d].price}`).join(' · ')}</span>`);
+  const s = local();
+  const t = target(s, myId);
+  const held = S.players[myId]?.held;
+  const text = t ? (t.label.startsWith('…') ? t.label.slice(1) : t.label.startsWith('[') ? t.label : `<kbd>E</kbd> ${t.label}`) : '';
+  const pr = html('prompt', (held ? `<span class="held">Holding: ${heldName(held)}</span>` : '') + text.replace(/\[(\d)\]/g, '<kbd>$1</kbd>'));
+  pr.classList.toggle('hidden', !pr.innerHTML);
 }
 
 function render(t: number) {
@@ -122,12 +154,14 @@ function render(t: number) {
 
   ctx.imageSmoothingEnabled = false;
   drawGround(ctx, S, me.zone, t);
+  if (me.zone === 'cafe') drawStains(ctx, S);
   const list: Drawable[] = props(ctx, S, me.zone, t);
+  if (me.zone === 'cafe') list.push(...cafeProps(ctx, S, t));
   const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = S.players[p.id];
-    if (pl) list.push({ y: p.y, draw: () => { drawChar(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, true); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
+    if (pl) list.push({ y: p.y, draw: () => { drawChar(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, true); drawHeld(ctx, p.x * T, p.y * T, pl.held, p.dir); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
@@ -146,7 +180,7 @@ function frame(now: number) {
   if (S) update(dt);
   fade = Math.max(0, fade - dt * 2.5);
   render(now / 1000);
-  $('money').textContent = S ? `$${Math.floor(S.money)}` : '';
+  hud();
   requestAnimationFrame(frame);
 }
 

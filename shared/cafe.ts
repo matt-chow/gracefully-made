@@ -1,0 +1,202 @@
+// Café rules + layout. `target()` is the single source of truth for "what does E do here":
+// the client shows its label, the server runs it.
+import type { Held, State, StationKind, Supply, ZoneId } from './state.ts';
+import { distToRect, ZONES, type Rect } from './world.ts';
+
+export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
+
+// Recipes are ingredient sets, so new ones (or food) only need a row here.
+export const DRINKS: Record<string, Drink> = {
+  espresso: { name: 'Espresso', parts: ['espresso'], price: 3, unlock: 0, color: '#4a2a18' },
+  latte: { name: 'Latte', parts: ['espresso', 'milk'], price: 5, unlock: 0, color: '#c79a6b' },
+  americano: { name: 'Americano', parts: ['espresso', 'water'], price: 4, unlock: 40, color: '#5c3520' },
+  cappuccino: { name: 'Cappuccino', parts: ['espresso', 'milk', 'foam'], price: 6, unlock: 120, color: '#e6d3b5' },
+  mocha: { name: 'Mocha', parts: ['espresso', 'milk', 'choc'], price: 7, unlock: 250, color: '#7a4a32' },
+  matcha: { name: 'Matcha Latte', parts: ['matcha', 'milk'], price: 7, unlock: 400, color: '#8db36a' },
+  coldbrew: { name: 'Cold Brew', parts: ['coldbrew', 'ice'], price: 6, unlock: 600, color: '#3a2418' },
+};
+
+/** Finishing touches added at the assembly bar; `use` is the supply it costs. */
+export const ADDONS: Record<string, { name: string; use?: Supply }> = {
+  water: { name: 'Hot water' },
+  choc: { name: 'Chocolate', use: 'syrup' },
+  matcha: { name: 'Matcha', use: 'matcha' },
+  coldbrew: { name: 'Cold brew', use: 'beans' },
+  ice: { name: 'Ice' },
+};
+
+export const PART_NAMES: Record<string, string> = { espresso: 'Espresso', milk: 'Steamed milk', foam: 'Foam', ...Object.fromEntries(Object.entries(ADDONS).map(([k, a]) => [k, a.name])) };
+
+const S = (x: number, w: number): Rect => ({ x, y: 1, w, h: 0.9 });
+export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
+  { kind: 'cups', r: S(1.3, 0.9), name: 'Cups' },
+  { kind: 'grinder', r: S(2.6, 1), name: 'Grinder' },
+  { kind: 'espresso', r: S(4, 1.6), name: 'Espresso machine' },
+  { kind: 'steamer', r: S(6, 1), name: 'Milk steamer' },
+  { kind: 'assembly', r: S(7.4, 1.8), name: 'Assembly bar' },
+  { kind: 'trash', r: S(9.6, 0.8), name: 'Bin' },
+  { kind: 'sink', r: S(13.6, 1.6), name: 'Sink' },
+  { kind: 'dishReturn', r: S(16, 1.4), name: 'Dish return' },
+];
+export const COUNTER: Rect = { x: 1, y: 4, w: 10.6, h: 0.9 };
+export const REGISTER: Rect = { x: 2, y: 4, w: 1.2, h: 0.9 };
+export const DOOR = { x: 10, y: 12.5 };
+export const QUEUE = (i: number) => ({ x: 2.6, y: 5.5 + i * 0.85 });
+export const STANDING = (i: number) => ({ x: 5 + (i % 6) * 0.9, y: 5.6 });
+export const DISH_RETURN_SPOT = { x: 16.7, y: 2.4 };
+
+export interface FurnitureDef { name: string; price: number; attr: number; w: number; h: number; seats?: [number, number][]; floor?: boolean }
+export const FURNITURE: Record<string, FurnitureDef> = {
+  table: { name: 'Café table', price: 40, attr: 2, w: 1, h: 1, seats: [[-0.65, 0.5], [1.65, 0.5]] },
+  plant: { name: 'Potted fern', price: 15, attr: 2, w: 0.8, h: 0.8 },
+};
+
+export const hasStation = (s: State, k: StationKind) => k !== 'dishReturn' || s.upgrades.includes('dishReturn');
+export const furnRect = (f: { kind: string; x: number; y: number }): Rect => ({ x: f.x, y: f.y, w: FURNITURE[f.kind].w, h: FURNITURE[f.kind].h });
+
+export function solids(s: State, zone: ZoneId): Rect[] {
+  const out = s.furniture.filter((f) => f.zone === zone && !FURNITURE[f.kind].floor).map(furnRect);
+  if (zone === 'cafe') {
+    out.push(COUNTER);
+    for (const st of STATIONS) if (hasStation(s, st.kind)) out.push(st.r);
+  }
+  return out.concat(ZONES[zone].solids);
+}
+
+export function seats(s: State) {
+  const out: { key: string; x: number; y: number; mug: { x: number; y: number } }[] = [];
+  for (const f of s.furniture) {
+    const d = FURNITURE[f.kind];
+    if (f.zone !== 'cafe' || !d.seats) continue;
+    d.seats.forEach(([dx, dy], i) => out.push({
+      key: `${f.id}:${i}`, x: f.x + dx, y: f.y + dy,
+      mug: { x: f.x + d.w / 2 + (dx < d.w / 2 ? -0.22 : 0.22), y: f.y + 0.35 },
+    }));
+  }
+  return out;
+}
+
+export function cleanliness(s: State) {
+  return Math.max(0.5, 1 - 0.04 * s.stains.length - 0.03 * s.mugs.length - 0.02 * s.st.sink.n);
+}
+
+export function attraction(s: State) {
+  const decor = s.furniture.reduce((a, f) => a + FURNITURE[f.kind].attr, 0);
+  return Math.round((8 + decor) * cleanliness(s));
+}
+
+export const drinkFor = (parts: string[]) =>
+  Object.keys(DRINKS).find((k) => DRINKS[k].parts.length === parts.length && DRINKS[k].parts.every((p) => parts.includes(p))) ?? null;
+
+/** Add-ons that some unlocked drink actually uses, in hotkey order. */
+export const addonsFor = (s: State) => Object.keys(ADDONS).filter((a) => s.drinks.some((d) => DRINKS[d].parts.includes(a)));
+
+export const heldName = (h: Held | null) =>
+  !h ? '' : h.k === 'grounds' ? 'Ground coffee' : h.k === 'mugs' ? `${h.n} dirty mug${h.n > 1 ? 's' : ''}` : cupName(h.parts);
+
+export const cupName = (parts: string[]) => (parts.length ? DRINKS[drinkFor(parts) ?? '']?.name ?? parts.map((p) => PART_NAMES[p]).join(' + ') : 'Empty cup');
+
+export interface Target { label: string; x: number; y: number; run: () => string | void }
+
+const REACH = 0.85;
+
+/** Everything the player could do right now, nearest first. Labels starting with "…" are status-only. */
+export function targets(s: State, pid: string): Target[] {
+  const p = s.players[pid];
+  if (!p || p.zone !== 'cafe') return [];
+  const h = p.held;
+  const out: (Target & { d: number })[] = [];
+  const add = (r: Rect, label: string | null, run: () => string | void = () => {}) => {
+    const d = distToRect(r, p.x, p.y);
+    if (label && d <= REACH) out.push({ label, x: r.x + r.w / 2, y: r.y, run, d });
+  };
+  const cup = h?.k === 'cup' ? h.parts : null;
+
+  for (const { kind, r } of STATIONS) {
+    if (!hasStation(s, kind)) continue;
+    const st = s.st[kind];
+    const busy = st.t > 0;
+    switch (kind) {
+      case 'cups':
+        if (!h) add(r, s.inv.cups > 0 ? 'Grab a cup' : '…Out of cups — wash mugs or order more', () => { if (s.inv.cups > 0) { s.inv.cups--; p.held = { k: 'cup', parts: [] }; } });
+        break;
+      case 'grinder':
+        if (busy) add(r, '…Grinding');
+        else if (st.ready) add(r, h ? null : 'Take ground coffee', () => { st.ready = false; p.held = { k: 'grounds' }; });
+        else if (!h) add(r, s.inv.beans > 0 ? 'Grind beans' : '…Out of beans', () => { if (s.inv.beans > 0) { s.inv.beans--; start(st, 3); } });
+        break;
+      case 'espresso':
+        if (busy) add(r, '…Pulling shot');
+        else if (st.cup) add(r, h ? null : 'Take cup', () => { p.held = { k: 'cup', parts: st.cup! }; st.cup = null; });
+        else if (st.n === 0) add(r, h?.k === 'grounds' ? 'Load portafilter' : '…Needs ground coffee', () => { if (h?.k === 'grounds') { st.n = 1; p.held = null; } });
+        else if (st.n === 1) add(r, h ? null : 'Tamp the grounds', () => { st.n = 2; });
+        else if (cup && !cup.includes('espresso')) add(r, 'Pull shot into cup', () => { st.cup = cup; p.held = null; start(st, 4); });
+        else add(r, '…Tamped — bring an empty cup');
+        break;
+      case 'steamer': {
+        if (busy) add(r, '…Steaming');
+        else if (st.cup) add(r, h ? null : 'Take cup', () => { p.held = { k: 'cup', parts: st.cup! }; st.cup = null; });
+        else if (cup && !cup.includes('milk')) add(r, s.inv.milk > 0 ? 'Steam milk into cup' : '…Out of milk', () => { if (s.inv.milk > 0) { s.inv.milk--; st.cup = cup; p.held = null; start(st, 3); } });
+        else if (cup && !cup.includes('foam') && s.drinks.some((d) => DRINKS[d].parts.includes('foam'))) add(r, 'Froth foam on top', () => { st.cup = cup; p.held = null; start(st, 2.5); });
+        break;
+      }
+      case 'assembly':
+        if (cup) add(r, addonsFor(s).filter((a) => !cup.includes(a)).map((a) => `[${addonsFor(s).indexOf(a) + 1}] ${ADDONS[a].name}`).join('  ') || null);
+        break;
+      case 'trash':
+        if (h) add(r, `Toss ${heldName(h).toLowerCase()}`, () => { p.held = null; });
+        break;
+      case 'sink':
+        if (h?.k === 'mugs') add(r, 'Drop mugs in sink', () => { st.n += h.n; p.held = null; });
+        else if (busy) add(r, '…Washing');
+        else if (!h && st.n > 0) add(r, `Wash ${st.n} mug${st.n > 1 ? 's' : ''}`, () => start(st, 1 + st.n * 0.8));
+        break;
+    }
+  }
+
+  const front = s.guests.find((g) => g.st === 'queue' && g.path.length === 0 && sameSpot(g, QUEUE(0)));
+  if (!h && front) add(REGISTER, 'Take order', () => takeOrder(s, front));
+  if (cup) {
+    const d = drinkFor(cup);
+    const g = d && s.guests.filter((g) => g.st === 'wait' && g.drink === d).sort((a, b) => a.id - b.id)[0];
+    add(REGISTER, g ? `Serve ${DRINKS[d!].name}` : '…Nobody ordered this', () => { if (g) { p.held = null; return serve(s, g); } });
+  }
+  for (const m of s.mugs) if (!h || (h.k === 'mugs' && h.n < 6)) add({ x: m.x, y: m.y, w: 0, h: 0 }, 'Pick up mug', () => {
+    s.mugs = s.mugs.filter((x) => x !== m);
+    p.held = { k: 'mugs', n: (h?.k === 'mugs' ? h.n : 0) + 1 };
+  });
+  for (const st of s.stains) if (!h) add({ x: st.x, y: st.y, w: 0, h: 0 }, 'Scrub stain', () => { s.stains = s.stains.filter((x) => x !== st); });
+
+  return out.sort((a, b) => a.d - b.d);
+}
+
+/** The action E would perform (the nearest actionable target). */
+export const target = (s: State, pid: string) => targets(s, pid).find((t) => !t.label.startsWith('…')) ?? targets(s, pid)[0] ?? null;
+
+const sameSpot = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 0.15;
+
+function start(st: { t: number; dur: number }, secs: number) {
+  st.t = st.dur = secs;
+}
+
+export function takeOrder(s: State, g: State['guests'][number]) {
+  g.drink = s.drinks[Math.floor(Math.random() * s.drinks.length)];
+  g.st = 'wait';
+  g.t = 0;
+  const taken = new Set(s.guests.map((x) => x.seat));
+  const seat = seats(s).find((x) => !taken.has(x.key));
+  g.seat = seat?.key ?? null;
+  const waiting = s.guests.filter((x) => x.st === 'wait' && !x.seat).length;
+  g.path = [seat ?? STANDING(waiting)];
+  return `Order: ${DRINKS[g.drink].name}`;
+}
+
+export function serve(s: State, g: State['guests'][number]) {
+  const d = DRINKS[g.drink!];
+  const tip = Math.round(d.price * Math.min(0.5, attraction(s) / 200) * 100) / 100;
+  s.money += d.price + tip;
+  s.revenue += d.price;
+  g.st = 'drink';
+  g.t = 18 + Math.random() * 10;
+  return `+$${(d.price + tip).toFixed(2)}${tip ? ' (incl. tip)' : ''}`;
+}

@@ -13,16 +13,69 @@ export interface Player {
   zone: ZoneId;
   dir: Dir;
   online: boolean;
+  held: Held | null;
 }
+
+/** A cup's `parts` are the ingredients added so far, in any order (see DRINKS). */
+export type Held = { k: 'cup'; parts: string[] } | { k: 'grounds' } | { k: 'mugs'; n: number };
+
+export type Supply = 'beans' | 'milk' | 'syrup' | 'matcha' | 'cups';
+export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn';
+
+/** One shape for every station: a timer, an optional cup sitting in it, and a counter. */
+export interface Station { t: number; dur: number; cup: string[] | null; n: number; ready: boolean }
+
+export interface Guest {
+  id: number;
+  seed: number; // appearance
+  x: number;
+  y: number;
+  path: { x: number; y: number }[];
+  st: 'queue' | 'wait' | 'drink' | 'leave';
+  drink: string | null;
+  seat: string | null;
+  t: number; // patience / drinking timer
+}
+
+export interface Furniture { id: number; kind: string; x: number; y: number; zone: ZoneId }
 
 export interface State {
   v: 1;
   time: number; // seconds of café time played
   money: number;
+  revenue: number;
   players: Record<string, Player>;
+  inv: Record<Supply, number>;
+  drinks: string[];
+  upgrades: string[];
+  st: Record<StationKind, Station>;
+  guests: Guest[];
+  mugs: { id: number; x: number; y: number }[];
+  stains: { id: number; x: number; y: number }[];
+  furniture: Furniture[];
+  spawnT: number;
+  nextId: number;
 }
 
-export const newState = (): State => ({ v: 1, time: 0, money: 30, players: {} });
+const station = (): Station => ({ t: 0, dur: 0, cup: null, n: 0, ready: false });
+const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn'];
+
+export const newState = (): State => ({
+  v: 1, time: 0, money: 30, revenue: 0, players: {},
+  inv: { beans: 20, milk: 15, syrup: 6, matcha: 6, cups: 20 },
+  drinks: ['espresso', 'latte'],
+  upgrades: [],
+  st: Object.fromEntries(KINDS.map((k) => [k, station()])) as Record<StationKind, Station>,
+  guests: [], mugs: [], stains: [],
+  furniture: [
+    { id: 1, kind: 'table', x: 4.5, y: 8, zone: 'cafe' },
+    { id: 2, kind: 'table', x: 8, y: 10.3, zone: 'cafe' },
+    { id: 3, kind: 'table', x: 14.5, y: 6.5, zone: 'cafe' },
+    { id: 4, kind: 'table', x: 15, y: 10, zone: 'cafe' },
+    { id: 5, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' },
+  ],
+  spawnT: 5, nextId: 10,
+});
 
 /** Saved rooms predate newer fields; top-level defaults fill them in. */
 export const loadState = (raw: Partial<State> | null): State => ({ ...newState(), ...raw });
@@ -61,7 +114,9 @@ export const isNum = (n: unknown): n is number => typeof n === 'number' && Numbe
 // Wire protocol
 export type ClientMsg =
   | { t: 'hello'; id: string; name: string; look: Look }
-  | { t: 'pos'; x: number; y: number; zone: ZoneId; dir: Dir; moving: boolean };
+  | { t: 'pos'; x: number; y: number; zone: ZoneId; dir: Dir; moving: boolean }
+  | { t: 'use' }
+  | { t: 'addon'; k: string };
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; s: State }

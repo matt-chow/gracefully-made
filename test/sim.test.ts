@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { QUEUE, REGISTER, STATIONS, target } from '../shared/cafe.ts';
 import { act, join, step, type Fx } from '../shared/sim.ts';
-import { cleanLook, cleanName, loadState, newState } from '../shared/state.ts';
+import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
 
 const fx = (): Fx => ({ toasts: [] });
+const run = (s: State, secs: number) => { for (let t = 0; t < secs; t += 0.2) step(s, 0.2, fx()); };
 
 // join + rejoin keeps position; bad input is sanitised
 const s = newState();
@@ -20,7 +22,57 @@ assert.equal(cleanName(42), 'Barista');
 // persistence round-trip
 const back = loadState(JSON.parse(JSON.stringify(s)));
 assert.deepEqual(back, s);
-step(back, 0.2, fx());
-assert.ok(back.time > 0);
 
+// ── full latte, start to finish ──
+const c = newState();
+join(c, 'p1', 'Ana', {});
+const p = c.players.p1;
+p.zone = 'cafe';
+const at = (kind: string) => { const r = STATIONS.find((x) => x.kind === kind)!.r; p.x = r.x + r.w / 2; p.y = 2.4; };
+const use = (expect?: string) => { const t = target(c, 'p1'); if (expect) assert.equal(t?.label, expect); act(c, 'p1', { t: 'use' }, fx()); };
+
+c.spawnT = 0;
+run(c, 8); // a guest walks in and queues
+assert.equal(c.guests.length, 1);
+run(c, 8);
+const g = c.guests[0];
+assert.ok(Math.hypot(g.x - QUEUE(0).x, g.y - QUEUE(0).y) < 0.15, 'guest reached the register');
+p.x = REGISTER.x + 0.6; p.y = 3.5;
+use('Take order');
+g.drink = 'latte';
+
+at('grinder'); use('Grind beans');
+assert.equal(target(c, 'p1')?.label, '…Grinding');
+run(c, 3.2); use('Take ground coffee');
+at('espresso'); use('Load portafilter'); use('Tamp the grounds');
+at('cups'); use('Grab a cup');
+at('espresso'); use('Pull shot into cup'); run(c, 4.2); use('Take cup');
+at('steamer'); use('Steam milk into cup'); run(c, 3.2); use('Take cup');
+assert.deepEqual(p.held, { k: 'cup', parts: ['espresso', 'milk'] });
+assert.equal(c.inv.beans, 19); assert.equal(c.inv.milk, 14); assert.equal(c.inv.cups, 19);
+p.x = REGISTER.x + 0.6; p.y = 3.5;
+const before = c.money;
+use('Serve Latte');
+assert.ok(c.money >= before + 5 && p.held === null);
+assert.equal(g.st, 'drink');
+
+// addon validation: wrong station / locked addon is ignored
+p.held = { k: 'cup', parts: ['espresso'] };
+act(c, 'p1', { t: 'addon', k: 'water' }, fx()); // not at the bar
+at('assembly');
+act(c, 'p1', { t: 'addon', k: 'water' }, fx()); // americano still locked
+assert.deepEqual(p.held.parts, ['espresso']);
+c.revenue = 40; run(c, 0.2);
+assert.ok(c.drinks.includes('americano'));
+act(c, 'p1', { t: 'addon', k: 'water' }, fx());
+assert.deepEqual(p.held.parts, ['espresso', 'water']);
+p.held = null;
+
+// guest finishes, leaves a mug; it can be bussed and washed back into a cup
+g.t = 0; run(c, 0.4);
+assert.equal(c.mugs.length, 1);
+p.x = c.mugs[0].x; p.y = c.mugs[0].y + 0.8;
+use('Pick up mug');
+at('sink'); use('Drop mugs in sink'); use('Wash 1 mug'); run(c, 2);
+assert.equal(c.inv.cups, 20);
 console.log('sim ok');
