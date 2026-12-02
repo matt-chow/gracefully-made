@@ -4,7 +4,7 @@ import { randomLook, type Dir, type Look, type State, type ZoneId } from '../sha
 import { below, STAIRS, THEMED, ZONES, type Themed } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
-import { CharacterSpriteRenderer } from './sprites.ts';
+import { band, CharacterSpriteRenderer, fillTile, prop } from './sprites.ts';
 
 const W = 14 * T, H = 10 * T;
 
@@ -23,7 +23,7 @@ export function zoneGround(c: Ctx, zone: Themed, t: number) {
   c.fillRect(T, T, W - 2 * T, H - 2 * T);
   if (STAIRS[zone]) {
     // Upstairs rooms: the doorway is a stairwell dropping back down a floor.
-    for (let i = 0; i < 4; i++) rr(c, 6 * T, (8.3 + i * 0.22) * T, 2 * T, 0.3 * T, 0, ['#8a6a4a', '#6b4a33', '#4e3424', '#2f2019'][i]);
+    if (!prop(c, 'stairsDown', 7 * T, 9.2 * T)) for (let i = 0; i < 4; i++) rr(c, 6 * T, (8.3 + i * 0.22) * T, 2 * T, 0.3 * T, 0, ['#8a6a4a', '#6b4a33', '#4e3424', '#2f2019'][i]);
   } else rr(c, 6 * T, 8.7 * T, 2 * T, 0.6 * T, 4, th.trim);
   box(c, 0, 0, W, T, th.wallH * T, th.top, th.wall);
   rr(c, 0, 0.5 * T, W, 0.5 * T, 0, th.trim);
@@ -54,14 +54,15 @@ export function stairsUp(c: Ctx, s: State, zone: ZoneId, t: number): Drawable[] 
     const open = unlocked(s, z), room = THEMED[z];
     ink(c);
     shadow(c, x + w / 2, (r.y + r.h) * T, w / 2 + 4, 5);
-    for (let i = 0; i < N; i++) { // back (tallest) to front so each riser overlaps the one behind it
+    const sprite = prop(c, r.w > 1.2 ? 'stairsLong' : 'stairsShort', x + w / 2, (r.y + r.h) * T);
+    if (!sprite) for (let i = 0; i < N; i++) { // back (tallest) to front so each riser overlaps the one behind it
       const k = i / (N - 1);
       box(c, x, r.y * T + i * sh, w, sh, (N - i) * rise, i % 2 ? '#a9784e' : '#b98657', `rgb(${110 - k * 25},${74 - k * 18},${50 - k * 12})`);
     }
     const top = r.y * T - N * rise;
     const tread = (i: number) => r.y * T + i * sh - (N - i) * rise; // y of step i's top surface
     c.strokeStyle = '#3b2418'; c.lineWidth = 2;
-    for (const rx of [x + 3, x + w - 3]) { // banisters: posts on every other step, rail across their tops
+    if (!sprite) for (const rx of [x + 3, x + w - 3]) { // banisters: posts on every other step, rail across their tops
       c.beginPath(); c.moveTo(rx, tread(0) - 14); c.lineTo(rx, tread(N - 1) - 14);
       for (let i = 0; i < N; i += 2) { c.moveTo(rx, tread(i)); c.lineTo(rx, tread(i) - 14); }
       c.stroke();
@@ -70,7 +71,7 @@ export function stairsUp(c: Ctx, s: State, zone: ZoneId, t: number): Drawable[] 
     if (open) {
       c.fillStyle = `rgba(255,217,138,${0.3 + 0.12 * Math.sin(t * 2)})`;
       c.fillRect(x + 4, top + 2, w - 8, sh * 2);
-    } else {
+    } else if (!prop(c, 'stairRope', x + w / 2, (r.y + r.h) * T - 2)) {
       const fy = (r.y + r.h) * T - rise - 6;
       for (const px of [x + 3, x + w - 3]) rr(c, px - 3, fy - 16, 6, 18, 2, '#e0a43a');
       c.strokeStyle = '#a8323a'; c.lineWidth = 4;
@@ -144,13 +145,14 @@ const DECOR: Record<Themed, Decor> = {
       for (let s = 0; s < 4; s++) {
         const x = (0.6 + s * 3.3) * T;
         if (s === 2) continue; // the reading nook's window sits here
+        if (prop(c, 'wallBookcase', x + 1.3 * T, 0.5 * T)) continue;
         rr(c, x, -1.7 * T, 2.6 * T, 2.2 * T, 2, '#4a2f20');
         for (let r = 0; r < 4; r++) for (let b = 0; b < 9; b++) {
           c.fillStyle = BOOKS[(b * 3 + r + s) % BOOKS.length];
           c.fillRect(x + 4 + b * 8.6, -1.6 * T + r * 17, 7, 14 - ((b + r) % 3) * 2);
         }
       }
-      rr(c, 7.4 * T, -1.6 * T, 2 * T, 1.6 * T, 3, '#1b2440'); // arched night window
+      if (!prop(c, 'archWindow', 8.4 * T, 0)) rr(c, 7.4 * T, -1.6 * T, 2 * T, 1.6 * T, 3, '#1b2440'); // arched night window
       c.fillStyle = '#f4ead5';
       for (let i = 0; i < 5; i++) c.fillRect(7.6 * T + ((i * 37) % 56), -1.5 * T + ((i * 23) % 40), 2, 2);
       c.beginPath(); c.arc(8.8 * T, -1.1 * T, 6, 0, 7); c.fill();
@@ -161,8 +163,9 @@ const DECOR: Record<Themed, Decor> = {
         c.beginPath(); c.ellipse(x * T + 2, -0.1 * T - 4, 2.5, 4 + Math.sin(t * 9 + x) * 1.2, 0, 0, 7); c.fill();
       }
     },
-    floor(c) { rr(c, 4 * T, 6.2 * T, 6 * T, 2 * T, 8, '#6b2e2e'); c.strokeStyle = '#c9a25a'; c.strokeRect(4.3 * T, 6.5 * T, 5.4 * T, 1.4 * T); ink(c); },
+    floor(c) { if (prop(c, 'libraryRug', 7 * T, 7.2 * T, true)) return; rr(c, 4 * T, 6.2 * T, 6 * T, 2 * T, 8, '#6b2e2e'); c.strokeStyle = '#c9a25a'; c.strokeRect(4.3 * T, 6.5 * T, 5.4 * T, 1.4 * T); ink(c); },
     solid(c, x, y, w, h, i) {
+      if (prop(c, i === 2 ? 'chesterfield' : 'readingDesk', x + w / 2, y + h)) return;
       shadow(c, x + w / 2, y + h, w / 2, 5);
       if (i === 2) { box(c, x, y, w, h, 0.5 * T, '#6b2e2e', '#4e2020'); box(c, x, y, w, h * 0.35, T, '#7a3535', '#5a2626'); return; } // chesterfield
       box(c, x, y, w, h, 0.6 * T, '#5a3a26', '#3f281a');
@@ -175,6 +178,7 @@ const DECOR: Record<Themed, Decor> = {
   },
   boardgame: {
     wall(c) {
+      if (!band(c, 'gameWall', 0.8 * T, 0.4 * T, 12.4 * T, 1.9 * T)) {
       rr(c, 0.8 * T, -1.5 * T, 12.4 * T, 1.9 * T, 2, '#8a5a3c');
       const cols = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#f2ede1'];
       for (let r = 0; r < 3; r++) for (let b = 0; b < 26; b++) {
@@ -182,17 +186,19 @@ const DECOR: Record<Themed, Decor> = {
         c.fillStyle = cols[(b + r * 2) % cols.length];
         c.fillRect(0.9 * T + b * 15, -1.4 * T + r * 19, 13, 15);
       }
+      }
       c.fillStyle = '#f4ead5';
       c.font = '700 10px Fredoka, system-ui, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('ROLL FOR COFFEE', 7 * T, -2 * T);
     },
     solid(c, x, y, w, h, i, t) {
+      const ty = y + h - 0.55 * T - h * 0.85;
+      const bob = Math.abs(Math.sin(t * 2 + i)) * 3;
+      if (prop(c, 'gameTable', x + w / 2, y + h)) { rr(c, x + w - 18, y + h - 36 - bob, 8, 8, 2, '#fffaf0'); return; }
       shadow(c, x + w / 2, y + h, w / 2, 5);
       box(c, x, y, w, h, 0.55 * T, '#a46f44', '#7a4f33');
-      const ty = y + h - 0.55 * T - h * 0.85;
       for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { c.fillStyle = (a + b) % 2 ? '#f4ead5' : '#3f7f6e'; c.fillRect(x + 8 + a * 9, ty + 6 + b * 6, 9, 6); }
-      const bob = Math.abs(Math.sin(t * 2 + i)) * 3;
       rr(c, x + w - 14, ty + 6 - bob, 8, 8, 2, '#fffaf0');
     },
   },
@@ -219,9 +225,11 @@ const DECOR: Record<Themed, Decor> = {
     solid(c, x, y, w, h, i, t) {
       shadow(c, x + w / 2, y + h, w / 2, 4);
       if (i === 0) { // conveyor belt of late-night snacks and books
-        box(c, x, y, w, h, 0.5 * T, '#2f3a3f', '#3b4650');
+        if (!band(c, 'conveyor', x, y + h, w, 40)) {
+          box(c, x, y, w, h, 0.5 * T, '#2f3a3f', '#3b4650');
+          c.fillStyle = '#55e0d0'; c.fillRect(x, y + h - 4, w, 2);
+        }
         const ty = y + h - 0.5 * T - h + 4;
-        c.fillStyle = '#55e0d0'; c.fillRect(x, y + h - 4, w, 2);
         const items = ['#e0a43a', '#f4ead5', '#c8553d', '#5b6fb5', '#8db36a'];
         for (let k = 0; k < 9; k++) {
           const px = x + (((t * 22 + k * (w / 9)) % w) + w) % w;
@@ -229,6 +237,7 @@ const DECOR: Record<Themed, Decor> = {
         }
         return;
       }
+      if (prop(c, 'studyPod', x + w / 2, y + h)) return;
       box(c, x, y, w, h, 0.6 * T, '#e9eef5', '#b9c2cc'); // study pod
       const ty = y + h - 0.6 * T;
       rr(c, x + 8, ty - 22, w - 16, 18, 2, '#151a33');
@@ -238,10 +247,11 @@ const DECOR: Record<Themed, Decor> = {
   },
   gym: {
     wall(c) {
-      rr(c, 1 * T, -2.9 * T, 12 * T, 3.3 * T, 3, '#d9d2c3'); // the climbing wall itself
+      const tiled = fillTile(c, 'climbWall', 1 * T, -2.9 * T, 12 * T, 3.3 * T); // the climbing wall itself
+      if (!tiled) rr(c, 1 * T, -2.9 * T, 12 * T, 3.3 * T, 3, '#d9d2c3');
       const r = rng(4242);
       const holds = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#7bd36a'];
-      for (let i = 0; i < 70; i++) {
+      for (let i = 0; i < (tiled ? 22 : 70); i++) { // a few big holds break up the tile's repeat
         c.fillStyle = holds[i % holds.length];
         c.beginPath(); c.ellipse(1.2 * T + r() * 11.6 * T, -2.8 * T + r() * 3 * T, 3 + r() * 3, 2 + r() * 2, r() * 3, 0, 7); c.fill(); c.stroke();
       }
@@ -249,10 +259,11 @@ const DECOR: Record<Themed, Decor> = {
       c.fillRect(1 * T, -2.95 * T, 12 * T, 4);
     },
     floor(c) {
-      for (let i = 0; i < 3; i++) rr(c, (1.3 + i * 3.8) * T, 1.2 * T, 3.6 * T, 1.8 * T, 6, i % 2 ? '#c8553d' : '#2f3a3f');
+      for (let i = 0; i < 3; i++) prop(c, 'crashMat', (3.1 + i * 3.8) * T, 2.1 * T, true) || rr(c, (1.3 + i * 3.8) * T, 1.2 * T, 3.6 * T, 1.8 * T, 6, i % 2 ? '#c8553d' : '#2f3a3f');
       ink(c);
     },
     solid(c, x, y, w, h) {
+      if (prop(c, 'gymBench', x + w / 2, y + h)) return;
       shadow(c, x + w / 2, y + h, w / 2, 4);
       box(c, x, y, w, h, 0.45 * T, '#3b3f47', '#2a2d33');
       rr(c, x + 6, y + h - 0.45 * T - 18, 8, 8, 2, '#5b6fb5'); // water bottle

@@ -27,10 +27,10 @@ function spr(c: Ctx, a: Atlas, name: string, x: number, y: number, w?: number, h
   return true;
 }
 
-/** Prop sprite standing with its bottom-centre at (x, y). */
-export const prop = (c: Ctx, name: string, x: number, y: number) => {
+/** Prop sprite standing with its bottom-centre at (x, y); `mid` centres it on (x, y) instead (flat floor pieces). */
+export const prop = (c: Ctx, name: string, x: number, y: number, mid = false) => {
   const r = A.props.map?.sprites[name];
-  return !!r && spr(c, A.props, name, x - r[2] / 2, y - r[3]);
+  return !!r && spr(c, A.props, name, x - r[2] / 2, y - (mid ? r[3] / 2 : r[3]));
 };
 
 /** Repeats prop `name` left→right across w (e.g. a counter front), bottom on y, stretched to height h. */

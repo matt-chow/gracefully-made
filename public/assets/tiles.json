@@ -2,7 +2,7 @@
   "image": "tiles.png",
   "size": [
     160,
-    96
+    128
   ],
   "sprites": {
     "brick": [
@@ -92,6 +92,12 @@
     "wallpaper": [
       128,
       64,
+      32,
+      32
+    ],
+    "climbWall": [
+      0,
+      96,
       32,
       32
     ]

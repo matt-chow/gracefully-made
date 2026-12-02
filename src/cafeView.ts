@@ -167,8 +167,9 @@ export function drawFurniture(c: Ctx, kind: string, x: number, y: number, w: num
     c.fillStyle = 'rgba(255,220,150,.18)';
     c.beginPath(); c.ellipse(x + w / 2, y + d, 26, 10, 0, 0, 7); c.fill();
   }
-  // rugs lie flat, so they're centred on their footprint rather than standing on its front edge
-  prop(c, kind === 'lamp' ? 'floorLamp' : kind, x + w / 2, kind === 'rug' ? y + d / 2 + 24 : y + d);
+  // rugs and mats lie flat, so they're centred on their footprint rather than standing on its front edge
+  const flat = !!FURNITURE[kind]?.floor;
+  prop(c, kind === 'lamp' ? 'floorLamp' : kind, x + w / 2, flat ? y + d / 2 : y + d, flat);
 }
 
 function crate(c: Ctx, x: number, y: number, item: string) {

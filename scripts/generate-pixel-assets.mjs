@@ -1112,11 +1112,11 @@ function mirrorSprite(s) {
   return result;
 }
 
-function floorProp(w, h, draw, radius) {
+function floorProp(w, h, draw, radius, faint = false) {
   const result = image(w, h);
   const center = (w - 1) / 2;
-  ellipse(result, center, h - 3.25, radius, 2.75, '#14132228');
-  blit(result, sprite(w, h, draw, [center, h - 3, radius - 2, 1.5]));
+  ellipse(result, center, h - 3.25, radius, 2.75, faint ? '#14132218' : '#14132228');
+  blit(result, sprite(w, h, draw, faint ? undefined : [center, h - 3, radius - 2, 1.5]));
   return result;
 }
 
@@ -1231,6 +1231,710 @@ function wovenRug() {
   }
   for (let x = 4; x < 56; x += 3) line(s, x + 1, 44, x, 47, '#d4a482');
   return s;
+}
+
+const WALNUT = ['#36232a', '#624034', '#9c6747'];
+const OXBLOOD = ['#502033', '#863447', '#bd5460'];
+const BRASS = ['#8f593b', '#c99550', '#f5d687'];
+const CYAN = '#55e0d0';
+const BOOKS = [OXBLOOD, LEAVES, WALNUT, CARS[3], BRASS];
+const HOLDS = [CARS[0], CARS[1], CARS[2], CARS[3], VELVET, LEAVES];
+
+function furnitureLeg(s, x, y, w, h, palette = WALNUT) {
+  rect(s, x, y, w, h, palette[0]);
+  rect(s, x, y, w - 2, h - 2, palette[1]);
+  line(s, x, y, x, y + h - 3, palette[2]);
+}
+
+function tabletop(s, y, depth, palette) {
+  for (const x of [5, s.w - depth - 1]) {
+    furnitureLeg(s, x + 3, y + 3, 4, s.h - y - 14, palette);
+  }
+  for (const x of [4, s.w - depth - 4]) {
+    furnitureLeg(s, x, y + depth, 5, s.h - y - depth - 2, palette);
+  }
+  obliqueBox(s, 2, y, s.w - 4, depth + 7, depth, palette);
+  for (let i = 3; i < depth; i += 4) {
+    line(s, depth - i + 5, y + i, s.w - i - 6, y + i, palette[1]);
+  }
+  dither(s, 7, y + depth + 4, s.w - depth - 12, 2, palette[0]);
+  px(s, depth + 3, y + 1, GLINT);
+}
+
+function leatherSeat(s) {
+  const chair = s.w === 32;
+  const w = s.w;
+  const bottom = s.h - 2;
+  const seat = bottom - 15;
+  for (const x of [6, w - 11]) furnitureLeg(s, x, bottom - 7, 5, 7);
+  polygon(s, [[5, seat], [9, 6], [13, 3], [w - 13, 3], [w - 8, 6],
+    [w - 5, seat], [w - 7, bottom - 4], [6, bottom - 4]], OXBLOOD[0]);
+  polygon(s, [[8, seat], [10, 8], [14, 5], [w - 13, 5], [w - 10, 8],
+    [w - 8, seat]], OXBLOOD[1]);
+  line(s, 13, 5, w - 14, 5, OXBLOOD[2]);
+  for (let y = 9; y < seat - 3; y += 5) {
+    for (let x = 12 + (y % 2) * 2; x < w - 10; x += 8) {
+      line(s, x - 2, y - 1, x, y + 1, OXBLOOD[0]);
+      line(s, x, y + 1, x + 2, y - 1, OXBLOOD[0]);
+      px(s, x, y + 2, OXBLOOD[2]);
+    }
+  }
+  if (chair) {
+    for (const x of [7, 24]) {
+      ellipse(s, x, 13, 4, 8, OXBLOOD[0]);
+      ellipse(s, x - 1, 12, 2, 6, OXBLOOD[1]);
+      px(s, x - 1, 7, OXBLOOD[2]);
+    }
+  }
+  obliqueBox(s, 6, seat - 4, w - 12, 13, 5, OXBLOOD);
+  for (let x = 11; x < w - 13; x += 24) {
+    line(s, x, seat + 2, Math.min(x + 16, w - 14), seat + 2, OXBLOOD[2]);
+  }
+  for (const x of [chair ? 6 : 9, w - (chair ? 7 : 11)]) {
+    const radius = chair ? 4 : 7;
+    rect(s, x - radius, seat - 6, radius * 2, 13, OXBLOOD[0]);
+    ellipse(s, x, seat - 5, radius, 5, OXBLOOD[1]);
+    ellipse(s, x, seat + 2, radius, 6, OXBLOOD[1]);
+    ellipse(s, x - 1, seat + 1, radius - 2, 3, OXBLOOD[2]);
+    px(s, x - 2, seat - 1, GLINT);
+    for (let y = seat + 4; y <= seat + 8; y += 2) px(s, x, y, BRASS[2]);
+  }
+  dither(s, 11, bottom - 7, w - 23, 2, OXBLOOD[1]);
+}
+
+function smallBook(s, x, y, w, palette) {
+  obliqueBox(s, x, y, w, 6, 2, palette);
+  rect(s, x + 2, y + 3, w - 6, 1, '#e5c590');
+}
+
+function readingDesk(s) {
+  tabletop(s, 17, 15, WALNUT);
+  smallBook(s, 58, 19, 16, OXBLOOD);
+  smallBook(s, 59, 16, 13, LEAVES);
+  polygon(s, [[15, 22], [24, 21], [28, 23], [35, 22], [34, 28], [14, 28]], BRASS[0]);
+  polygon(s, [[17, 22], [24, 21], [27, 23], [34, 22], [33, 27], [15, 27]], '#f3dfb3');
+  line(s, 26, 23, 25, 27, BRASS[1]);
+  line(s, 18, 24, 23, 24, BRASS[1]);
+  line(s, 28, 25, 32, 24, BRASS[1]);
+  ellipse(s, 42, 24, 7, 2, BRASS[0]);
+  ellipse(s, 41, 23, 5, 1, BRASS[2]);
+  rect(s, 41, 8, 2, 15, BRASS[1]);
+  polygon(s, [[31, 11], [34, 5], [49, 5], [52, 11], [49, 14], [31, 14]], LEAVES[0]);
+  polygon(s, [[32, 10], [35, 6], [48, 6], [50, 11], [32, 11]], LEAVES[2]);
+  rect(s, 33, 12, 16, 1, '#a9ba77');
+  line(s, 47, 14, 47, 18, BRASS[2]);
+}
+
+function globe(s) {
+  for (const [x, y] of [[4, 36], [12, 38], [19, 36]]) {
+    line(s, 12, 25, x, y, WALNUT[0]);
+    line(s, 11, 25, x - 1, y - 1, WALNUT[2]);
+  }
+  rect(s, 10, 20, 4, 11, WALNUT[1]);
+  ellipse(s, 12, 13, 9, 11, BRASS[0]);
+  ellipse(s, 11, 12, 8, 10, BRASS[2]);
+  ellipse(s, 11, 12, 7, 8, CARS[1][0]);
+  ellipse(s, 10, 11, 6, 7, CARS[1][1]);
+  polygon(s, [[5, 8], [8, 5], [12, 7], [11, 10], [8, 11], [9, 15], [7, 14]], '#d8bb79');
+  polygon(s, [[11, 12], [16, 10], [17, 13], [14, 17], [12, 18]], '#b18c55');
+  line(s, 13, 4, 17, 18, BRASS[1]);
+  px(s, 7, 6, GLINT);
+}
+
+function cardCatalog(s) {
+  for (const x of [5, 30]) furnitureLeg(s, x, 38, 5, 8);
+  obliqueBox(s, 2, 3, 36, 39, 5, WALNUT);
+  for (let y = 10; y < 39; y += 6) {
+    for (let x = 4; x < 32; x += 7) {
+      rect(s, x, y, 7, 6, WALNUT[0]);
+      rect(s, x, y, 6, 5, WALNUT[2]);
+      rect(s, x + 1, y + 1, 5, 4, WALNUT[1]);
+      rect(s, x + 2, y + 1, 3, 2, BRASS[0]);
+      px(s, x + 3, y + 1, BRASS[2]);
+      px(s, x + 3, y + 3, BRASS[1]);
+    }
+  }
+  line(s, 7, 4, 24, 4, BRASS[1]);
+}
+
+function bookSpine(s, x, baseY, w, h, [shade, base, light]) {
+  rect(s, x, baseY - h, w, h, shade);
+  rect(s, x, baseY - h, w - 1, h - 1, base);
+  line(s, x, baseY - h, x + w - 2, baseY - h, light);
+  px(s, x, baseY - 3, BRASS[1]);
+  if (h >= 9) rect(s, x, baseY - h + 2, w - 1, 1, BRASS[0]);
+}
+
+function wheel(s, x, y) {
+  ellipse(s, x, y, 3, 3, '#303043');
+  ellipse(s, x - 1, y - 1, 1.5, 1.5, STEEL[1]);
+}
+
+function bookCart(s) {
+  wheel(s, 8, 31);
+  wheel(s, 30, 31);
+  obliqueBox(s, 3, 23, 34, 8, 4, WALNUT);
+  for (const x of [4, 31]) furnitureLeg(s, x, 8, 4, 22);
+  rect(s, 30, 4, 7, 3, BRASS[1]);
+  for (let i = 0; i < 6; i++) bookSpine(s, 7 + i * 4, 18, 4, 7 + i % 3 * 2, BOOKS[i % 5]);
+  obliqueBox(s, 3, 15, 34, 9, 3, WALNUT);
+  smallBook(s, 10, 23, 13, OXBLOOD);
+  smallBook(s, 20, 24, 10, LEAVES);
+  line(s, 5, 20, 28, 20, WALNUT[2]);
+}
+
+function wallBookcase(s) {
+  rect(s, 3, 3, 78, 65, WALNUT[1]);
+  rect(s, 5, 5, 74, 2, WALNUT[2]);
+  for (let row = 0; row < 4; row++) {
+    const y = 19 + row * 15;
+    rect(s, 7, y - 12, 70, 13, WALNUT[0]);
+    for (let i = 0; i < 13; i++) {
+      const x = 8 + i * 5;
+      const color = BOOKS[(i * 3 + row) % BOOKS.length];
+      if ((i + 3 * row) % 11 === 8) {
+        polygon(s, [[x, y], [x + 2, y - 11], [x + 5, y - 10], [x + 3, y + 1]], color[1]);
+        px(s, x + 2, y - 10, color[2]);
+      } else {
+        bookSpine(s, x, y + 1, 4 + i % 2, 7 + (i * 3 + row * 2) % 6, color);
+      }
+    }
+    rect(s, 5, y + 1, 74, 2, WALNUT[2]);
+    rect(s, 5, y + 3, 74, 1, WALNUT[0]);
+  }
+  rect(s, 36, 64, 12, 3, BRASS[1]);
+  rect(s, 39, 65, 6, 1, BRASS[0]);
+  px(s, 36, 64, GLINT);
+}
+
+function archWindow(s) {
+  ellipse(s, 32, 26, 25, 24, WALNUT[0]);
+  rect(s, 7, 24, 51, 22, WALNUT[0]);
+  ellipse(s, 31, 25, 22, 21, WALNUT[2]);
+  rect(s, 9, 24, 45, 20, WALNUT[2]);
+  ellipse(s, 32, 26, 19, 20, '#1b2440');
+  rect(s, 13, 24, 39, 20, '#1b2440');
+  ellipse(s, 29, 22, 13, 13, '#232d4e');
+  rect(s, 30, 7, 3, 37, WALNUT[0]);
+  rect(s, 13, 26, 39, 2, WALNUT[0]);
+  for (const x of [15, 34]) {
+    for (const y of [21, 32]) {
+      line(s, x, y, x + 7, y + 7, '#495169');
+      line(s, x + 7, y + 7, x + 14, y, '#495169');
+    }
+  }
+  obliqueBox(s, 3, 42, 58, 8, 3, ['#514350', '#81727a', '#baaa9e']);
+  line(s, 8, 44, 34, 44, '#d9c9b7');
+}
+
+function diamond(s, x, y, rx, ry, color) {
+  polygon(s, [[x, y - ry], [x + rx, y], [x, y + ry], [x - rx, y]], color);
+}
+
+function libraryRug(s) {
+  rect(s, 8, 1, 176, 63, '#3a2a3a');
+  rect(s, 10, 3, 172, 59, BRASS[1]);
+  rect(s, 12, 5, 168, 55, OXBLOOD[1]);
+  rect(s, 18, 11, 156, 43, BRASS[2]);
+  rect(s, 19, 12, 154, 41, '#752d45');
+  for (let x = 16; x < 180; x += 8) {
+    for (const y of [8, 57]) diamond(s, x, y, 3, 3, BRASS[2]);
+  }
+  for (const x of [15, 176]) {
+    for (let y = 15; y < 52; y += 7) diamond(s, x, y, 3, 3, BRASS[1]);
+  }
+  for (let y = 4; y < 62; y += 3) {
+    line(s, 2 + y % 2, y, 9, y, '#e7c28d');
+    line(s, 182, y, 189 - y % 2, y, '#e7c28d');
+  }
+  diamond(s, 96, 32, 31, 19, BRASS[2]);
+  diamond(s, 96, 32, 28, 17, '#343451');
+  diamond(s, 96, 32, 18, 12, '#a7515e');
+  diamond(s, 96, 32, 9, 7, BRASS[1]);
+  for (const x of [30, 51, 141, 162]) {
+    for (const y of [21, 43]) {
+      diamond(s, x, y, 6, 5, '#4a3a55');
+      diamond(s, x, y, 3, 3, BRASS[1]);
+    }
+  }
+  for (const x of [46, 146]) {
+    line(s, x - 16, 32, x + 16, 32, BRASS[1]);
+    diamond(s, x, 32, 8, 5, OXBLOOD[2]);
+    px(s, x, 31, BRASS[2]);
+  }
+}
+
+function gameTable(s) {
+  tabletop(s, 15, 17, WOOD);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 5; col++) {
+      const x = 16 - 2 * row + 4 * col;
+      const y = 17 + 3 * row;
+      polygon(s, [[x, y], [x + 4, y], [x + 2, y + 3], [x - 2, y + 3]],
+        (row + col) % 2 ? '#4b9786' : '#f5dfae');
+    }
+  }
+  for (const [x, y, palette] of [[17, 21, CARS[0]], [27, 26, BRASS], [33, 20, CARS[0]]]) {
+    ellipse(s, x, y, 2, 1.5, palette[0]);
+    rect(s, x - 1, y - 3, 2, 3, palette[2]);
+  }
+  polygon(s, [[37, 23], [43, 22], [40, 28], [35, 28]], '#f5dfae');
+  px(s, 39, 25, CARS[0][1]);
+  line(s, 5, 30, 9, 25, '#f5dfae');
+}
+
+function gameBox(s, x, y, w, h, palette) {
+  rect(s, x, y, w, h, palette[0]);
+  rect(s, x, y, w - 1, h - 1, palette[1]);
+  line(s, x, y, x + w - 2, y, palette[2]);
+  rect(s, x + 1, y + 2, Math.max(1, w - 4), 1, '#f2dca9');
+  if (h > 6) diamond(s, x + Math.floor(w / 2), y + h - 4, 2, 2, palette[2]);
+}
+
+function gameShelf(s) {
+  obliqueBox(s, 2, 3, 44, 67, 5, WOOD);
+  for (let row = 0; row < 4; row++) {
+    const y = 21 + 15 * row;
+    rect(s, 5, y - 12, 33, 13, WOOD[0]);
+    gameBox(s, 6, y - 3, 16, 4, CARS[row % 4]);
+    gameBox(s, 7, y - 7, 15, 4, CARS[(row + 2) % 4]);
+    gameBox(s, 9, y - 11, 12, 4, CARS[(row + 1) % 4]);
+    gameBox(s, 23, y - 10, 6, 11, CARS[(row + 3) % 4]);
+    gameBox(s, 30, y - 12, 7, 13, CARS[(row + 2) % 4]);
+    rect(s, 4, y + 1, 35, 2, WOOD[2]);
+  }
+}
+
+function beanbag(s) {
+  polygon(s, [[2, 19], [5, 13], [9, 11], [11, 5], [17, 3], [23, 6],
+    [25, 12], [29, 16], [30, 22], [25, 26], [8, 26], [3, 23]], CARS[2][0]);
+  polygon(s, [[3, 19], [7, 15], [12, 13], [13, 6], [18, 5], [22, 8],
+    [24, 14], [28, 17], [28, 21], [23, 23], [8, 24]], CARS[2][1]);
+  polygon(s, [[6, 17], [13, 13], [14, 7], [18, 6], [20, 8], [18, 14], [11, 19]], CARS[2][2]);
+  line(s, 16, 22, 26, 19, CARS[2][0]);
+  dither(s, 7, 20, 8, 2, CARS[2][2]);
+  px(s, 15, 7, GLINT);
+}
+
+function arcade(s) {
+  polygon(s, [[6, 4], [23, 3], [28, 7], [27, 28], [30, 39], [29, 60],
+    [24, 62], [4, 62], [4, 35], [7, 28], [4, 9]], '#332940');
+  polygon(s, [[22, 5], [27, 7], [26, 29], [29, 40], [28, 59], [23, 61]], '#594158');
+  rect(s, 6, 6, 17, 8, CARS[0][1]);
+  rect(s, 7, 7, 15, 2, CARS[2][2]);
+  rect(s, 8, 16, 14, 16, '#22273e');
+  rect(s, 9, 17, 11, 12, '#3e8d87');
+  line(s, 9, 17, 19, 17, CYAN);
+  diamond(s, 15, 23, 4, 3, CYAN);
+  px(s, 12, 19, GLINT);
+  polygon(s, [[8, 32], [22, 32], [26, 39], [4, 39]], '#ac624d');
+  rect(s, 9, 31, 1, 6, STEEL[2]);
+  ellipse(s, 9, 31, 2, 2, CARS[0][2]);
+  for (const x of [15, 19]) ellipse(s, x, 36, 1.5, 1, BRASS[2]);
+  rect(s, 6, 41, 15, 17, '#494058');
+  for (let i = 0; i < 3; i++) line(s, 23 + i, 51 + i * 2, 28, 43 + i * 3, CARS[i][2]);
+  rect(s, 11, 45, 5, 3, STEEL[0]);
+  px(s, 13, 45, BRASS[2]);
+}
+
+function gameWall(s) {
+  rect(s, 0, 3, s.w, 55, WALNUT[0]);
+  for (let row = 0; row < 3; row++) {
+    const y = 18 + row * 18;
+    gameBox(s, 3, y - 4, 12, 4, CARS[row]);
+    gameBox(s, 4, y - 8, 12, 4, CARS[row + 1]);
+    gameBox(s, 6, y - 12, 9, 4, CARS[(row + 2) % 4]);
+    gameBox(s, 17, y - 13, 6, 13, CARS[(row + 3) % 4]);
+    gameBox(s, 24, y - 10, 6, 10, CARS[row]);
+    rect(s, 0, y, s.w, 5, WOOD[1]);
+    rect(s, 0, y, s.w, 2, WOOD[2]);
+    rect(s, 0, y + 4, s.w, 1, NAVY);
+    line(s, 6, y + 2, 15, y + 2, '#bb8860');
+  }
+}
+
+function monitor(s, x, y, w) {
+  rect(s, x + 1, y + 1, w, 15, STEEL[0]);
+  rect(s, x, y, w, 14, '#303a55');
+  rect(s, x + 1, y + 1, w - 3, 11, '#235b67');
+  line(s, x + 2, y + 2, x + w - 4, y + 2, CYAN);
+  for (let i = 0; i < 3; i++) rect(s, x + 3, y + 5 + i * 2, w - 7 - i * 2, 1, CYAN);
+  px(s, x + 2, y + 2, GLINT);
+  rect(s, x + w / 2 - 1, y + 14, 3, 4, STEEL[0]);
+  rect(s, x + w / 2 - 3, y + 17, 7, 1, STEEL[1]);
+}
+
+function deskMug(s, x, y, palette = CERAMIC) {
+  ellipse(s, x + 3, y + 2, 2, 2, palette[0]);
+  px(s, x + 4, y + 1, palette[2]);
+  rect(s, x - 2, y, 5, 5, palette[1]);
+  ellipse(s, x, y, 2.5, 1.5, palette[2]);
+  rect(s, x - 1, y, 3, 1, COFFEE[0]);
+  px(s, x - 2, y, GLINT);
+}
+
+function keyboard(s, x, y) {
+  polygon(s, [[x + 2, y], [x + 15, y], [x + 13, y + 4], [x, y + 4]], STEEL[0]);
+  dither(s, x + 3, y + 1, 10, 2, CERAMIC[2]);
+}
+
+function studyDesk(s) {
+  tabletop(s, 18, 13, CERAMIC);
+  monitor(s, 14, 7, 16);
+  keyboard(s, 12, 26);
+  deskMug(s, 33, 24, CARS[1]);
+  line(s, 39, 21, 40, 11, STEEL[0]);
+  ellipse(s, 39, 21, 3, 1, STEEL[0]);
+  polygon(s, [[36, 9], [42, 8], [45, 12], [36, 13]], CERAMIC[0]);
+  line(s, 36, 12, 43, 11, GLINT);
+}
+
+function studyPod(s) {
+  tabletop(s, 23, 14, CERAMIC);
+  polygon(s, [[6, 15], [9, 7], [17, 3], [45, 3], [53, 7], [52, 33], [8, 33]], STEEL[0]);
+  polygon(s, [[8, 15], [12, 8], [19, 5], [45, 5], [50, 8], [49, 30], [10, 30]], '#a6b8c6');
+  monitor(s, 20, 12, 18);
+  obliqueBox(s, 8, 30, 43, 14, 6, CERAMIC);
+  keyboard(s, 19, 33);
+  for (const x of [3, 45]) {
+    polygon(s, [[x, 19], [x + 3, 11], [x + 9, 7], [x + 10, 31],
+      [x + 7, 44], [x, 47]], CERAMIC[0]);
+    polygon(s, [[x + 1, 19], [x + 4, 12], [x + 8, 9], [x + 8, 31],
+      [x + 5, 42], [x + 1, 44]], CERAMIC[2]);
+    line(s, x + 2, 25, x + 2, 41, CERAMIC[1]);
+  }
+  line(s, 13, 42, 43, 42, '#448f92');
+  line(s, 14, 43, 42, 43, CYAN);
+}
+
+function whiteboard(s) {
+  for (const x of [7, 44]) {
+    furnitureLeg(s, x - 2, 28, 5, 22, STEEL);
+    ellipse(s, x, 48, 4, 2, STEEL[0]);
+    wheel(s, x, 51);
+  }
+  obliqueBox(s, 3, 4, 46, 34, 4, STEEL);
+  rect(s, 5, 9, 37, 24, CERAMIC[2]);
+  rect(s, 5, 9, 37, 1, '#ffffff');
+  const blue = CARS[3][1];
+  const red = CARS[0][1];
+  line(s, 9, 28, 9, 15, blue);
+  line(s, 9, 28, 23, 28, blue);
+  for (const [x, y, xx, yy] of [[10, 26, 14, 22], [14, 22, 17, 24], [17, 24, 22, 17]]) {
+    line(s, x, y, xx, yy, red);
+  }
+  diamond(s, 32, 18, 5, 4, blue);
+  for (const y of [24, 27, 29]) line(s, 27, y, 37 - y % 3, y, red);
+  rect(s, 9, 35, 23, 2, STEEL[0]);
+  rect(s, 17, 34, 5, 1, red);
+}
+
+function vending(s) {
+  obliqueBox(s, 2, 3, 36, 67, 5, ['#283047', '#455571', '#7796a9']);
+  rect(s, 4, 9, 23, 45, '#28384e');
+  rect(s, 5, 10, 20, 2, CYAN);
+  rect(s, 5, 12, 1, 40, CYAN);
+  for (let row = 0; row < 4; row++) {
+    const y = 20 + row * 9;
+    for (let col = 0; col < 3; col++) {
+      const x = 7 + col * 6;
+      const h = 4 + (row + col) % 3;
+      gameBox(s, x, y - h, 5, h, CARS[(row + col) % CARS.length]);
+    }
+    rect(s, 6, y, 19, 1, STEEL[1]);
+  }
+  line(s, 7, 21, 15, 12, '#a2e9df88');
+  line(s, 7, 25, 19, 12, '#a2e9df66');
+  rect(s, 28, 26, 4, 5, '#263044');
+  line(s, 29, 27, 30, 27, CYAN);
+  for (const y of [33, 35, 37]) px(s, 29, y, CERAMIC[2]);
+  rect(s, 8, 59, 20, 7, '#24283d');
+  rect(s, 10, 60, 16, 1, STEEL[0]);
+  px(s, 6, 10, GLINT);
+}
+
+function coffeeTable(s) {
+  tabletop(s, 8, 10, WOOD);
+  smallBook(s, 11, 10, 14, CARS[1]);
+  smallBook(s, 15, 7, 12, OXBLOOD);
+  rect(s, 18, 8, 6, 1, BRASS[2]);
+  deskMug(s, 33, 10);
+}
+
+function conveyor(s) {
+  rect(s, 0, 7, s.w, 31, NAVY);
+  rect(s, 0, 9, s.w, 14, '#3d4b5d');
+  for (let x = 3; x < s.w - 3; x += 5) {
+    line(s, x + 1, 11, x, 20, '#262f43');
+    line(s, x + 2, 11, x + 1, 20, STEEL[0]);
+  }
+  rect(s, 0, 9, s.w, 2, STEEL[1]);
+  rect(s, 0, 21, s.w, 3, STEEL[2]);
+  rect(s, 0, 24, s.w, 3, '#295461');
+  rect(s, 0, 24, s.w, 1, CYAN);
+  rect(s, 0, 27, s.w, 8, STEEL[0]);
+  rect(s, 0, 27, s.w, 2, STEEL[1]);
+  dither(s, 4, 32, 24, 2, '#3d4b5d');
+  rect(s, 0, 38, s.w, 1, SHADOW);
+  rect(s, 0, 39, s.w, 1, '#14132228');
+}
+
+function crashMat(s) {
+  const red = ['#733447', '#b1444d', '#d75c5a'];
+  polygon(s, [[19, 3], [112, 3], [112, 19], [99, 56], [3, 56], [3, 46]], '#464052');
+  polygon(s, [[20, 5], [110, 5], [99, 46], [5, 46]], red[2]);
+  polygon(s, [[22, 7], [108, 7], [97, 44], [8, 44]], red[1]);
+  line(s, 22, 7, 107, 7, '#f18a76');
+  line(s, 22, 7, 8, 44, '#ee7665');
+  for (const x of [49, 81]) {
+    line(s, x, 7, x - 13, 44, red[0]);
+    line(s, x + 1, 7, x - 12, 44, red[2]);
+  }
+  rect(s, 4, 49, 94, 5, red[0]);
+  for (const x of [33, 65]) {
+    rect(s, x, 44, 7, 9, '#514553');
+    line(s, x + 1, 45, x + 5, 45, '#847181');
+  }
+  dither(s, 8, 51, 9, 2, red[1]);
+}
+
+function climbingHold(s, x, y, rx, ry, palette) {
+  polygon(s, [[x - rx, y], [x - rx + 1, y - ry], [x + rx - 1, y - ry],
+    [x + rx, y + 1], [x, y + ry + 1], [x - rx + 1, y + ry]], palette[0]);
+  ellipse(s, x - 0.5, y - 0.5, rx - 0.5, ry - 0.25, palette[1]);
+  line(s, x - rx + 1, y - 1, x, y - ry + 1, palette[2]);
+  px(s, x + 1, y, '#514553');
+}
+
+function boulder(s) {
+  const plywood = ['#92818a', '#bcaa9a', '#dfcdb6'];
+  polygon(s, [[3, 60], [7, 31], [22, 8], [45, 3], [59, 16],
+    [62, 54], [51, 67], [32, 70], [13, 68]], plywood[0]);
+  polygon(s, [[3, 60], [7, 31], [22, 8], [35, 24], [32, 70], [13, 68]], plywood[1]);
+  polygon(s, [[7, 31], [22, 8], [45, 3], [59, 16], [35, 24]], plywood[2]);
+  polygon(s, [[35, 24], [59, 16], [55, 42], [32, 70]], '#aa9690');
+  line(s, 8, 31, 34, 24, '#f4e1c7');
+  line(s, 35, 25, 32, 68, '#7e6b76');
+  line(s, 34, 45, 56, 38, '#887682');
+  line(s, 6, 47, 33, 42, '#9a8586');
+  const random = seeded(82);
+  for (let i = 0; i < 130; i++) {
+    const x = 4 + Math.floor(random() * 57);
+    const y = 6 + Math.floor(random() * 62);
+    if (opaque(s, x - 1, y) && opaque(s, x + 1, y) && opaque(s, x, y + 1) && opaque(s, x, y - 1)) {
+      px(s, x, y, i % 3 === 0 ? '#f1e2cd' : '#c8b2a4');
+    }
+  }
+  const holds = [[24, 14], [35, 11], [46, 12], [17, 25], [28, 24], [40, 21],
+    [52, 22], [10, 37], [22, 34], [29, 42], [40, 32], [51, 33], [57, 42],
+    [15, 46], [24, 50], [39, 44], [48, 47], [9, 55], [18, 60], [29, 60],
+    [39, 55], [52, 56], [42, 63]];
+  for (const [i, [x, y]] of holds.entries()) {
+    dither(s, x - 2, y + 1, 4, 3, '#e4d4c5');
+    climbingHold(s, x, y, 2 + i % 3, 2 + i % 2, HOLDS[i % HOLDS.length]);
+  }
+}
+
+function holdBin(s) {
+  const plastic = ['#293e53', '#426276', '#7492a0'];
+  obliqueBox(s, 3, 10, 26, 20, 6, plastic);
+  polygon(s, [[10, 12], [27, 12], [22, 16], [5, 16]], plastic[0]);
+  for (const [i, [x, y]] of [[10, 13], [15, 9], [21, 11], [19, 15], [24, 8], [10, 7]].entries()) {
+    climbingHold(s, x, y, 3, 2, HOLDS[i]);
+  }
+  rect(s, 3, 17, 21, 2, plastic[2]);
+  for (let x = 6; x < 23; x += 4) rect(s, x, 21, 2, 5, plastic[0]);
+  line(s, 25, 17, 27, 14, plastic[2]);
+  px(s, 5, 17, GLINT);
+}
+
+function gymBench(s) {
+  tabletop(s, 14, 12, WOOD);
+  rect(s, 22, 8, 6, 12, CARS[3][0]);
+  rect(s, 22, 8, 4, 11, CARS[3][1]);
+  rect(s, 23, 5, 4, 3, CARS[3][2]);
+  line(s, 23, 9, 23, 16, CARS[3][2]);
+  ellipse(s, 52, 18, 7, 4, BRASS[0]);
+  rect(s, 47, 12, 10, 6, BRASS[1]);
+  ellipse(s, 52, 12, 5, 2, BRASS[2]);
+  rect(s, 50, 12, 5, 1, WALNUT[0]);
+  line(s, 56, 13, 61, 16, BRASS[2]);
+}
+
+function climbingShoe(s, x, y, palette) {
+  polygon(s, [[x, y + 2], [x + 4, y + 1], [x + 6, y - 3], [x + 9, y - 3],
+    [x + 10, y + 2], [x + 8, y + 4], [x, y + 4]], '#433846');
+  polygon(s, [[x, y + 2], [x + 5, y], [x + 6, y - 3], [x + 8, y - 3],
+    [x + 9, y + 2], [x, y + 3]], palette[1]);
+  line(s, x + 4, y + 1, x + 7, y, palette[2]);
+  px(s, x + 8, y - 2, '#efd6ae');
+}
+
+function shoeRack(s) {
+  for (const x of [5, 36]) furnitureLeg(s, x, 25, 4, 13);
+  for (const [row, y] of [24, 10].entries()) {
+    obliqueBox(s, 3, y, 42, 10, 5, WOOD);
+    for (let i = 0; i < 2; i++) {
+      const x = 6 + i * 17;
+      const palette = HOLDS[(row * 2 + i) % HOLDS.length];
+      climbingShoe(s, x + 5, y, palette);
+      climbingShoe(s, x, y + 2, palette);
+    }
+  }
+}
+
+function waterCooler(s) {
+  obliqueBox(s, 3, 19, 18, 27, 3, CERAMIC);
+  rect(s, 6, 26, 10, 11, STEEL[0]);
+  rect(s, 7, 27, 8, 8, '#354b63');
+  rect(s, 8, 27, 2, 3, CARS[3][2]);
+  rect(s, 12, 27, 2, 3, CARS[0][2]);
+  line(s, 6, 36, 15, 36, STEEL[2]);
+  polygon(s, [[5, 5], [8, 2], [15, 2], [19, 6], [19, 16], [16, 19],
+    [16, 22], [8, 22], [8, 19], [5, 16]], '#345b84');
+  rect(s, 6, 6, 11, 10, '#518cba');
+  rect(s, 7, 5, 2, 10, '#a8dbef');
+  line(s, 7, 10, 16, 10, '#83c6db');
+  rect(s, 9, 19, 6, 2, '#83c6db');
+  px(s, 8, 5, GLINT);
+}
+
+function rugRound(s) {
+  const rings = [[31, 20, '#3a2a3a'], [30, 19, '#a85450'], [26, 16, '#df8a6e'],
+    [22, 13, '#f4cca2'], [18, 10, '#99504d'], [14, 8, '#df8a6e'],
+    [10, 6, '#eeb48a'], [6, 3, '#a85450']];
+  for (const [rx, ry, color] of rings) ellipse(s, 31.5, 19, rx, ry, color);
+  rect(s, 30, 39, 4, 1, '#3a2a3a');
+  for (const [rx, ry] of [[28, 18], [24, 14.5], [20, 11.5], [12, 7]]) {
+    for (let a = 0; a < 360; a += 11) {
+      const angle = a * Math.PI / 180;
+      px(s, Math.round(31.5 + rx * Math.cos(angle)), Math.round(19 + ry * Math.sin(angle)), '#b96b5c');
+    }
+  }
+}
+
+function rugRunner(s) {
+  rect(s, 7, 0, 82, 28, '#3a2a3a');
+  rect(s, 9, 2, 78, 24, '#3c7974');
+  rect(s, 11, 4, 74, 20, '#edcfa3');
+  rect(s, 12, 5, 72, 18, '#345f61');
+  for (const x of [20, 34, 48, 62, 76]) {
+    diamond(s, x, 14, 7, 7, '#edcfa3');
+    diamond(s, x, 14, 5, 5, '#63948a');
+    diamond(s, x, 14, 2, 3, '#3c7974');
+  }
+  for (let y = 2; y < 27; y += 2) {
+    line(s, 2 + y % 3, y, 8, y, '#edcfa3');
+    line(s, 87, y, 93 - y % 3, y, '#edcfa3');
+  }
+}
+
+function stairPost(s, x, y, h) {
+  rect(s, x - 2, y + 3, 5, h - 3, WALNUT[0]);
+  rect(s, x - 1, y + 3, 2, h - 3, WALNUT[2]);
+  rect(s, x - 3, y + 5, 7, 2, WALNUT[1]);
+  rect(s, x - 3, y + h - 3, 7, 3, WALNUT[1]);
+  ellipse(s, x, y + 2, 3, 2, WALNUT[1]);
+  px(s, x - 1, y + 1, BRASS[1]);
+}
+
+function stairsUp(s) {
+  const rise = Math.floor((s.h - 34) / 7);
+  const first = s.h - 2 - 7 * rise;
+  const left = 6;
+  const right = s.w - 7;
+  const tread = Math.round(rise * 0.58);
+  obliqueBox(s, left, first - 11, right - left + 1, 12, 3, WOOD);
+  for (let i = 0; i < 7; i++) {
+    const y = first + i * rise;
+    const riser = mix(WALNUT[1], WALNUT[0], i / 7);
+    rect(s, left, y, right - left + 1, rise, riser);
+    polygon(s, [[left + 2, y], [right - 2, y], [right, y + tread],
+      [left, y + tread]], '#b98154');
+    line(s, left + 3, y + 2, right - 4, y + 2, '#a76c49');
+    line(s, left, y + tread, right, y + tread, '#dfab73');
+    rect(s, left, y + tread + 1, right - left + 1, 2, WALNUT[2]);
+    dither(s, left + 2, y + rise - 2, right - left - 3, 2, WALNUT[0]);
+  }
+  for (const x of [left, right]) {
+    const outside = x === left ? -1 : 1;
+    const rail = x + outside * 2;
+    for (let i = 0; i <= 7; i++) {
+      const y = first + i * rise;
+      stairPost(s, x, y - 29, 27);
+    }
+    rect(s, rail - 1, first - 27, 3, 7 * rise + 1, WALNUT[0]);
+    line(s, rail - 1, first - 27, rail - 1, first - 27 + 7 * rise, WALNUT[2]);
+    for (let i = 0; i <= 7; i++) {
+      const y = first + i * rise;
+      ellipse(s, x, y - 27, 3, 2, WALNUT[1]);
+      px(s, x - 1, y - 28, BRASS[1]);
+    }
+  }
+}
+
+function stairRope(s) {
+  for (const x of [5, 42]) {
+    ellipse(s, x, 24, 4, 2, BRASS[0]);
+    ellipse(s, x - 1, 23, 3, 1, BRASS[2]);
+    rect(s, x - 1, 6, 3, 17, BRASS[1]);
+    line(s, x - 1, 8, x - 1, 22, BRASS[2]);
+    ellipse(s, x, 5, 3, 3, BRASS[1]);
+    px(s, x - 1, 4, GLINT);
+  }
+  let previous = 8;
+  for (let x = 6; x <= 41; x++) {
+    const y = Math.round(8 + 8 * (1 - ((x - 23.5) / 18.5) ** 2));
+    line(s, x - 1, previous + 1, x, y + 1, OXBLOOD[0]);
+    px(s, x, y, OXBLOOD[2]);
+    previous = y;
+  }
+  ellipse(s, 23, 18, 2, 2, BRASS[2]);
+  rect(s, 21, 19, 6, 5, BRASS[0]);
+  rect(s, 21, 19, 5, 4, BRASS[1]);
+  px(s, 23, 21, WALNUT[0]);
+}
+
+function stairsDown(s) {
+  polygon(s, [[3, 13], [14, 5], [60, 5], [62, 13], [51, 30], [3, 30]], WALNUT[0]);
+  polygon(s, [[14, 7], [53, 7], [49, 26], [10, 26]], '#272233');
+  for (let i = 0; i < 4; i++) {
+    const x = 14 - i * 2;
+    const y = 10 + i * 5;
+    const color = mix(WALNUT[0], WALNUT[2], i / 3);
+    polygon(s, [[x + 2, y], [x + 37, y], [x + 35, y + 4], [x, y + 4]], color);
+    line(s, x, y + 4, x + 35, y + 4, i === 3 ? BRASS[2] : WALNUT[0]);
+  }
+  for (const x of [5, 49]) {
+    stairPost(s, x + 7, 3, 12);
+    stairPost(s, x, 15, 13);
+    line(s, x, 17, x + 7, 5, WALNUT[0]);
+    line(s, x - 1, 16, x + 6, 4, WALNUT[2]);
+    line(s, x, 16, x + 7, 4, WALNUT[1]);
+  }
+  px(s, 16, 29, GLINT);
+}
+
+function climbWall(s) {
+  rect(s, 0, 0, 32, 32, '#b9a99c');
+  rect(s, 1, 1, 30, 30, '#ded1bd');
+  rect(s, 1, 1, 30, 1, '#ede0cb');
+  rect(s, 1, 2, 1, 29, '#e9dbc5');
+  const random = seeded(114);
+  for (let i = 0; i < 115; i++) {
+    const x = 2 + Math.floor(random() * 28);
+    const y = 2 + Math.floor(random() * 28);
+    px(s, x, y, i % 2 ? '#d3c3b2' : '#eaddc7');
+  }
+  for (const y of [5, 13, 21, 29]) {
+    for (const x of [5, 13, 21, 29]) {
+      px(s, x, y, '#625761');
+      px(s, x, y + 1, '#f0e2cb');
+    }
+  }
+  climbingHold(s, 13, 5, 3, 2, CARS[0]);
+  climbingHold(s, 21, 21, 3, 2, CARS[1]);
+  climbingHold(s, 5, 29, 2, 1, CARS[2]);
 }
 
 function counterPanel() {
@@ -1376,13 +2080,13 @@ Object.entries(iconDrawers).forEach(([name, draw], i) => {
 
 const tileNames = [
   'brick', 'brickDark', 'siding', 'roof', 'asphalt', 'laneLine', 'parkingBay', 'sidewalk',
-  'curb', 'grass', 'dirt', 'dirtEdge', 'planks', 'checker', 'wallpaper',
+  'curb', 'grass', 'dirt', 'dirtEdge', 'planks', 'checker', 'wallpaper', 'climbWall',
 ];
 const tileDrawers = {
   brick, brickDark: (s) => brick(s, true), siding, roof, asphalt, laneLine, parkingBay,
-  sidewalk, curb, grass, dirt, dirtEdge, planks, checker, wallpaper,
+  sidewalk, curb, grass, dirt, dirtEdge, planks, checker, wallpaper, climbWall,
 };
-const tiles = atlas('tiles', 160, 96);
+const tiles = atlas('tiles', 160, 128);
 Object.entries(tileDrawers).forEach(([name, draw], i) => {
   const tile = image(32, 32);
   draw(tile);
@@ -1395,8 +2099,14 @@ const propNames = [
   'espresso', 'grinder', 'steamer', 'cupStack', 'sink', 'dishRack', 'assemblyBar',
   'register', 'tablet', 'recipeBook', 'trash', 'table', 'chairR', 'chairL',
   'booth', 'plant', 'floorLamp', 'shelf', 'sofa', 'rug', 'counterFront',
+  'armchair', 'readingDesk', 'globe', 'cardCatalog', 'bookCart', 'chesterfield',
+  'libraryRug', 'wallBookcase', 'archWindow',
+  'gameTable', 'gameShelf', 'beanbag', 'arcade', 'gameWall',
+  'studyDesk', 'studyPod', 'whiteboard', 'vending', 'coffeeTable', 'conveyor',
+  'crashMat', 'boulder', 'holdBin', 'gymBench', 'shoeRack', 'waterCooler',
+  'rugRound', 'rugRunner', 'stairsLong', 'stairsShort', 'stairRope', 'stairsDown',
 ];
-const props = atlas('props', 192, 568);
+const props = atlas('props', 192, 1284);
 const bush = image(32, 32);
 shrub(bush);
 place(props, 'tree', tree(), 0, 0);
@@ -1435,6 +2145,58 @@ place(props, 'shelf', floorProp(48, 72, bookcase, 23), 24, 448);
 place(props, 'sofa', floorProp(64, 56, velvetSofa, 31), 72, 448);
 place(props, 'counterFront', counterPanel(), 136, 448);
 place(props, 'rug', wovenRug(), 0, 520);
+
+for (const [name, x, y, w, h, draw, shadowRadius] of [
+  ['libraryRug', 0, 568, 192, 64, libraryRug],
+  ['armchair', 0, 632, 32, 40, leatherSeat, 14],
+  ['readingDesk', 32, 632, 84, 48, readingDesk, 39],
+  ['globe', 116, 632, 24, 40, globe, 10],
+  ['cardCatalog', 140, 632, 40, 48, cardCatalog, 18],
+  ['bookCart', 0, 680, 40, 36, bookCart, 18],
+  ['chesterfield', 40, 680, 88, 48, leatherSeat, 41],
+  ['archWindow', 128, 680, 64, 52, archWindow, 0],
+  ['wallBookcase', 0, 732, 84, 70, wallBookcase, 0],
+  ['gameShelf', 84, 732, 48, 72, gameShelf, 22],
+  ['gameTable', 132, 732, 52, 48, gameTable, 24],
+  ['gameWall', 0, 804, 32, 60, gameWall],
+  ['arcade', 32, 804, 32, 64, arcade, 14],
+  ['beanbag', 64, 804, 32, 28, beanbag, 14],
+  ['studyDesk', 96, 804, 48, 48, studyDesk, 22],
+  ['coffeeTable', 144, 804, 48, 28, coffeeTable, 22],
+  ['studyPod', 0, 868, 58, 56, studyPod, 26],
+  ['whiteboard', 58, 868, 52, 56, whiteboard, 24],
+  ['vending', 110, 868, 40, 72, vending, 18],
+  ['conveyor', 150, 868, 32, 40, conveyor],
+  ['crashMat', 0, 940, 116, 58, crashMat, 54],
+  ['boulder', 116, 940, 64, 72, boulder, 29],
+  ['holdBin', 0, 1012, 32, 32, holdBin, 14],
+  ['gymBench', 32, 1012, 76, 36, gymBench, 34],
+  ['shoeRack', 108, 1012, 48, 40, shoeRack, 22],
+  ['waterCooler', 156, 1012, 24, 48, waterCooler, 10],
+  ['rugRound', 0, 1060, 64, 40, rugRound],
+  ['rugRunner', 64, 1060, 96, 28, rugRunner],
+  ['stairsLong', 0, 1100, 44, 184, stairsUp, 20],
+  ['stairsShort', 44, 1100, 36, 144, stairsUp, 16],
+  ['stairRope', 80, 1100, 48, 28, stairRope, 22],
+  ['stairsDown', 128, 1100, 64, 32, stairsDown, 0],
+]) {
+  let cell;
+  if (shadowRadius > 0) {
+    cell = floorProp(w, h, draw, shadowRadius, name === 'crashMat');
+    if (name === 'studyPod') {
+      const glow = image(w, h);
+      ellipse(glow, (w - 1) / 2, h - 5, 22, 3, '#55e0d044');
+      blit(glow, cell);
+      cell = glow;
+    }
+  } else if (shadowRadius === 0) {
+    cell = sprite(w, h, draw);
+  } else {
+    cell = image(w, h);
+    draw(cell);
+  }
+  place(props, name, cell, x, y);
+}
 
 function panelAtlas(name, selected) {
   const entry = atlas(name, 24, 24, { slice: 8 });
@@ -1493,6 +2255,18 @@ function verifyPng(metadata, names) {
         }
       }
       assert(visible, label + ' is transparent at x=' + cell);
+    if (['gameWall', 'conveyor', 'climbWall'].includes(name)) {
+      for (let row = y; row < y + h; row++) {
+        const start = row * stride + 1 + x * 4;
+        const end = start + (w - 1) * 4;
+        assert(rows.subarray(start, start + 4).equals(rows.subarray(end, end + 4)), label);
+      }
+    }
+    if (name === 'climbWall') {
+      const top = y * stride + 1 + x * 4;
+      const bottom = top + (h - 1) * stride;
+      assert(rows.subarray(top, top + w * 4).equals(rows.subarray(bottom, bottom + w * 4)), label);
+    }
     }
   }
   if (metadata.slice === 8) {
