@@ -1,4 +1,4 @@
-import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
+import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import type { Dir, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
@@ -234,7 +234,7 @@ function render(t: number) {
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
   if (helpOpen() && me.zone === 'cafe') { // quick info: name everything you can use
-    const spots = [...STATIONS.filter((st) => hasStation(S!, st.kind)), { r: REGISTER, name: 'Register' }, { r: TABLET, name: 'Tablet' }, { r: BOOK, name: 'Recipe book' }];
+    const spots = [...STATIONS.filter((st) => hasStation(S!, st.kind)), { r: REGISTER, name: 'Register' }, { r: PICKUP, name: 'Pickup' }, { r: TABLET, name: 'Tablet' }, { r: BOOK, name: 'Recipe book' }];
     spots.forEach(({ r, name }, i) => label(ctx, name, (r.x + r.w / 2) * T, r.y * T - (r.y < 2 ? 30 : 40) - (i % 2) * 11, '#ffd98a'));
   }
 

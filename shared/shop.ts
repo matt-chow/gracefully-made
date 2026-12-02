@@ -26,7 +26,7 @@ const KEEP_CLEAR: Rect[] = [
   { x: 1.5, y: 4.9, w: 2.4, h: 7 },
   { x: 8.6, y: 10.6, w: 2.8, h: 3 },
   { x: 1, y: 4.9, w: 11, h: 1.2 },
-  { x: 15.2, y: 8.3, w: 3.6, h: 1.6 }, // foot of the stairs up to the library & boardgame café
+  { x: 16.6, y: 8.3, w: 2.6, h: 1.6 }, // foot of the stairs up to the library
   { x: 17.2, y: 9.8, w: 2, h: 2 }, // lounge door on the right wall
 ];
 
@@ -72,3 +72,19 @@ export function deliveries(s: State, dt: number, toasts: string[]) {
   for (const k of Object.keys(SUPPLIES) as Supply[])
     if (s.inv[k] <= SUPPLIES[k].low && !s.deliveries.some((d) => d.item === k) && !s.boxes.some((b) => b.item === k)) order(s, k, true);
 }
+
+/** Older saves can have furniture where the stairs now stand: move it somewhere free, or refund it. */
+export function tidyFurniture(s: State) {
+  for (const f of [...s.furniture]) {
+    if (FURNITURE[f.kind].floor || !ZONES[f.zone].solids.some((r) => rectsOverlap(r, furnRect(f)))) continue;
+    s.furniture = s.furniture.filter((x) => x !== f);
+    const walk = ZONES[f.zone].walk;
+    let spot: { x: number; y: number } | undefined;
+    for (let y = walk.y + walk.h - 1.5; y > walk.y && !spot; y -= 0.5)
+      for (let x = walk.x + 0.5; x < walk.x + walk.w - 1 && !spot; x += 0.5) if (canPlace(s, f.kind, x, y, f.zone)) spot = { x, y };
+    if (spot) s.furniture.push({ ...f, ...spot });
+    else s.money += FURNITURE[f.kind].price;
+  }
+}
+
+const rectsOverlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

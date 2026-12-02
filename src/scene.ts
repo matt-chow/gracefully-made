@@ -2,7 +2,7 @@
 import { randomLook, type Dir, type State, type ZoneId } from '../shared/state.ts';
 import { STREET_DOOR, ZONES } from '../shared/world.ts';
 import { box, brick, drawChar, ink, INK, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
-import { cafeDoors, cafeStairs, zoneGround, zoneProps } from './zones.ts';
+import { cafeDoors, stairsUp, zoneGround, zoneProps } from './zones.ts';
 
 export interface Drawable { y: number; draw: () => void }
 
@@ -26,20 +26,21 @@ export function drawGround(c: Ctx, s: State, zone: ZoneId, t: number) {
 /** Y-sorted scenery for the zone (main.ts merges players/guests in). */
 export function props(c: Ctx, _s: State, zone: ZoneId, t: number): Drawable[] {
   if (zone === 'street') return streetProps(c, t);
-  if (zone !== 'cafe') return zoneProps(c, zone, t);
-  return [{ y: 13.2, draw: () => cafeFrontWall(c) }, ...cafeStairs(c, _s, t)];
+  if (zone !== 'cafe') return zoneProps(c, _s, zone, t);
+  return [{ y: 13.2, draw: () => cafeFrontWall(c) }, ...stairsUp(c, _s, 'cafe', t)];
 }
 
 // ───────────────────────────── Street ─────────────────────────────
 
-interface Building { name: string; x: number; h: number; wall: string; brick?: boolean; awning: [string, string]; trim: string }
+interface Building { name: string; x: number; w: number; h: number; wall: string; brick?: boolean; awning: [string, string]; trim: string }
 export const BUILDINGS: Building[] = [
-  { name: 'Paper Moon Books', x: 0, h: 4.6, wall: '#7d8f6a', awning: ['#2f4a3c', '#e9dcc0'], trim: '#2f4a3c' },
-  { name: 'Suds Laundromat', x: 10, h: 3.9, wall: '#d9c7a0', awning: ['#3f6fb3', '#f4ead5'], trim: '#3f6fb3' },
-  { name: 'Gracefully Made', x: 20, h: 5.3, wall: '#b5543c', brick: true, awning: ['#4f7a5a', '#f4ead5'], trim: '#3b2a22' },
-  { name: 'Petal & Stem', x: 30, h: 4.2, wall: '#e3a6a0', awning: ['#c94f6b', '#fff6ec'], trim: '#8a3a50' },
-  { name: 'Spin Records', x: 40, h: 5.7, wall: '#5a4a6b', brick: true, awning: ['#e0a43a', '#2b2024'], trim: '#2b2024' },
-  { name: 'Crumb Bakery', x: 50, h: 4.0, wall: '#e8c178', awning: ['#b5543c', '#f4ead5'], trim: '#7a3b2a' },
+  { name: 'Paper Moon Books', x: 0, w: 9, h: 4.6, wall: '#7d8f6a', awning: ['#2f4a3c', '#e9dcc0'], trim: '#2f4a3c' },
+  { name: 'Suds Laundromat', x: 9, w: 9, h: 3.9, wall: '#d9c7a0', awning: ['#3f6fb3', '#f4ead5'], trim: '#3f6fb3' },
+  // Ours is wider and taller: three floors (café, library, boardgame café) plus room for the side rooms.
+  { name: 'Gracefully Made', x: 18, w: 14, h: 6.8, wall: '#b5543c', brick: true, awning: ['#4f7a5a', '#f4ead5'], trim: '#3b2a22' },
+  { name: 'Petal & Stem', x: 32, w: 10, h: 4.2, wall: '#e3a6a0', awning: ['#c94f6b', '#fff6ec'], trim: '#8a3a50' },
+  { name: 'Spin Records', x: 42, w: 10, h: 5.7, wall: '#5a4a6b', brick: true, awning: ['#e0a43a', '#2b2024'], trim: '#2b2024' },
+  { name: 'Crumb Bakery', x: 52, w: 10, h: 4.0, wall: '#e8c178', awning: ['#b5543c', '#f4ead5'], trim: '#7a3b2a' },
 ];
 
 const FACADE_Y = 6; // ground line of the building fronts
@@ -87,19 +88,21 @@ function street(c: Ctx, t: number) {
 }
 
 function building(c: Ctx, b: Building, t: number) {
-  const x = (b.x + 0.15) * T, w = 9.7 * T, top = (FACADE_Y - b.h) * T, gy = FACADE_Y * T;
+  const x = (b.x + 0.15) * T, w = (b.w - 0.3) * T, top = (FACADE_Y - b.h) * T, gy = FACADE_Y * T;
   ink(c);
   // roof strip + facade
   box(c, x, top, w, 0.4 * T, 0, '#3b2a22', '#3b2a22');
   rr(c, x, top, w, gy - top, 0, b.brick ? brick(c, b.wall, 'rgba(60,25,20,.45)') : b.wall);
   rr(c, x - 3, top - 4, w + 6, 8, 2, b.trim); // cornice
   // upper windows
+  const nw = Math.round(w / T / 3.2), wx = (w / T - (nw - 1) * 3 - 1.2) / 2;
   for (let wy = top + 0.6 * T; wy < gy - 3.7 * T; wy += 1.5 * T)
-    for (let i = 0; i < 3; i++) win(c, x + (1.2 + i * 3) * T, wy, 1.2 * T, 0.95 * T, b.trim, (i + b.x) % 3 === 0);
+    for (let i = 0; i < nw; i++) win(c, x + (wx + i * 3) * T, wy, 1.2 * T, 0.95 * T, b.trim, (i + b.x) % 3 === 0);
   // shop front
   const cx = x + w / 2;
-  win(c, x + 0.8 * T, gy - 2.3 * T, 3 * T, 1.7 * T, b.trim, true);
-  win(c, cx + 1 * T, gy - 2.3 * T, 3 * T, 1.7 * T, b.trim, true);
+  const sww = w / 2 - 1.85 * T;
+  win(c, x + 0.8 * T, gy - 2.3 * T, sww, 1.7 * T, b.trim, true);
+  win(c, cx + 1 * T, gy - 2.3 * T, sww, 1.7 * T, b.trim, true);
   rr(c, cx - 0.7 * T, gy - 2.1 * T, 1.4 * T, 2.1 * T, 2, '#4a2f22'); // door
   c.fillStyle = '#f7d27a';
   c.fillRect(cx - 0.45 * T, gy - 1.85 * T, 0.9 * T, 0.7 * T);
@@ -107,9 +110,10 @@ function building(c: Ctx, b: Building, t: number) {
   c.beginPath(); c.arc(cx + 0.45 * T, gy - 0.95 * T, 2, 0, 7); c.fillStyle = '#e0a43a'; c.fill();
   // awning: striped, scalloped, gently flapping
   const ay = gy - 2.75 * T;
-  for (let i = 0; i < 12; i++) {
-    const sx = x + 0.4 * T + (i * (w - 0.8 * T)) / 12;
-    const sw = (w - 0.8 * T) / 12;
+  const ns = Math.round(w / (0.8 * T));
+  for (let i = 0; i < ns; i++) {
+    const sx = x + 0.4 * T + (i * (w - 0.8 * T)) / ns;
+    const sw = (w - 0.8 * T) / ns;
     c.beginPath();
     c.moveTo(sx, ay);
     c.lineTo(sx + sw, ay);
@@ -168,8 +172,8 @@ const wrap = (v: number, span: number) => ((v % span) + span) % span;
 function streetProps(c: Ctx, t: number): Drawable[] {
   const W = ZONES.street.w;
   const out: Drawable[] = [];
-  for (const x of [4.5, 15.5, 34.5, 45.5, 56]) out.push({ y: 8.95, draw: () => lamp(c, x * T, 8.95 * T) });
-  for (const x of [9.6, 19.6, 30.5, 50.5]) out.push({ y: 8.7, draw: () => tree(c, x * T, 8.7 * T, t) });
+  for (const x of [4.5, 13.5, 36.5, 47, 57.5]) out.push({ y: 8.95, draw: () => lamp(c, x * T, 8.95 * T) });
+  for (const x of [9, 18.6, 31.4, 52]) out.push({ y: 8.7, draw: () => tree(c, x * T, 8.7 * T, t) });
   out.push({ y: 6.9, draw: () => sandwichBoard(c, 27.3 * T, 6.9 * T) });
   for (const car of CARS) {
     const x = wrap(car.off + t * car.speed, W + 12) - 6;

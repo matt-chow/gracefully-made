@@ -33,7 +33,7 @@ export function steps(s: State, k: string) {
   }
   if (parts.includes('milk')) out.push('Steam milk into the cup at the <b>Milk steamer</b>.');
   if (parts.includes('foam')) out.push('Pop it back on the steamer to froth foam on top.');
-  out.push('Serve it at the <b>Register</b> to the guest who ordered it.');
+  out.push('Hand it over at the <b>Pickup</b> counter, where the guest who ordered it is waiting.');
   return out;
 }
 

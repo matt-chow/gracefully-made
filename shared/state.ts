@@ -60,6 +60,8 @@ export interface State {
   st: Record<StationKind, Station>;
   guests: Guest[];
   mugs: { id: number; x: number; y: number }[];
+  /** Cups players set down on the front counter to free their hands. */
+  counter: { id: number; x: number; parts: string[] }[];
   stains: { id: number; x: number; y: number }[];
   furniture: Furniture[];
   deliveries: { id: number; item: Supply; qty: number; eta: number; auto: boolean }[];
@@ -79,13 +81,13 @@ export const newState = (): State => ({
   drinks: ['espresso', 'latte'],
   upgrades: [],
   st: Object.fromEntries(KINDS.map((k) => [k, station()])) as Record<StationKind, Station>,
-  guests: [], mugs: [], stains: [],
+  guests: [], mugs: [], counter: [], stains: [],
   furniture: [
     { id: 1, kind: 'table', x: 4.5, y: 8, zone: 'cafe' },
     { id: 2, kind: 'table', x: 8, y: 10.3, zone: 'cafe' },
     { id: 3, kind: 'table', x: 13, y: 6.5, zone: 'cafe' },
     { id: 4, kind: 'table', x: 15, y: 10, zone: 'cafe' },
-    { id: 5, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' },
+    { id: 5, kind: 'plant', x: 18, y: 1.3, zone: 'cafe' },
   ],
   deliveries: [], boxes: [], autoRestock: false, workers: [],
   spawnT: 5, nextId: 10,

@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { act, join, MAX_PLAYERS, step, type Fx } from '../shared/sim.ts';
 import { loadState, ROOM_RE, type ClientMsg, type ServerMsg, type State } from '../shared/state.ts';
+import { tidyFurniture } from '../shared/shop.ts';
 
 interface Env { CAFE_ROOM: DurableObjectNamespace<CafeRoom> }
 
@@ -32,6 +33,7 @@ export class CafeRoom extends DurableObject<Env> {
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     const row = ctx.storage.sql.exec<{ v: string }>('SELECT v FROM kv WHERE k = ?', 'state').toArray()[0];
     this.s = loadState(row ? JSON.parse(row.v) : null);
+    tidyFurniture(this.s);
     const live = new Set(ctx.getWebSockets().map(idOf));
     for (const [id, p] of Object.entries(this.s.players)) p.online = live.has(id);
     if (live.size) this.start(); // woke with sockets still attached

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { QUEUE, REGISTER, STATIONS, target } from '../shared/cafe.ts';
+import { PICKUP, PICKUP_SPOT, QUEUE, REGISTER, STATIONS, target } from '../shared/cafe.ts';
 import { act, join, step, type Fx } from '../shared/sim.ts';
-import { canPlace } from '../shared/shop.ts';
+import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
-import { blocked, inRect, R, STAIRS, THEMED, ZONES } from '../shared/world.ts';
+import { below, blocked, inRect, R, STAIRS, THEMED, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
 
@@ -44,6 +44,8 @@ assert.ok(Math.hypot(g.x - QUEUE(0).x, g.y - QUEUE(0).y) < 0.15, 'guest reached 
 p.x = REGISTER.x + 0.6; p.y = 3.5;
 use('Take order');
 g.drink = 'latte';
+run(c, 3);
+assert.ok(Math.hypot(g.x - PICKUP_SPOT(0).x, g.y - PICKUP_SPOT(0).y) < 0.15, 'guest waits at the pickup counter');
 
 at('grinder'); use('Grind beans');
 assert.equal(target(c, 'p1')?.label, '…Grinding');
@@ -54,11 +56,24 @@ at('espresso'); use('Pull shot into cup'); run(c, 4.2); use('Take cup');
 at('steamer'); use('Steam milk into cup'); run(c, 3.2); use('Take cup');
 assert.deepEqual(p.held, { k: 'cup', parts: ['espresso', 'milk'] });
 assert.equal(c.inv.beans, 19); assert.equal(c.inv.milk, 14); assert.equal(c.inv.cups, 19);
-p.x = REGISTER.x + 0.6; p.y = 3.5;
+// park it on the counter, juggle an empty cup, then pick the latte back up
+p.x = 4; p.y = 5.3;
+use('Set down cup');
+assert.equal(c.counter.length, 1); assert.equal(p.held, null);
+at('cups'); use('Grab a cup'); p.x = 5; p.y = 5.3;
+use('Set down cup');
+assert.equal(target(c, 'p1')?.label, 'Pick up empty cup');
+p.x = 4; use('Pick up latte');
+assert.deepEqual(p.held, { k: 'cup', parts: ['espresso', 'milk'] });
+assert.equal(target(c, 'p1')?.label, 'Set down cup', 'the freed spot takes a cup again');
+p.x = PICKUP.x + PICKUP.w / 2; p.y = 5.3;
 const before = c.money;
-use('Serve Latte');
+use('Hand over Latte');
 assert.ok(c.money >= before + 5 && p.held === null);
 assert.equal(g.st, 'drink');
+assert.ok(g.seat, 'served guests go find a seat');
+run(c, 8);
+c.counter = []; c.inv.cups++; // put the spare empty cup back
 
 // addon validation: wrong station / locked addon is ignored
 p.held = { k: 'cup', parts: ['espresso'] };
@@ -137,34 +152,55 @@ assert.ok(!canPlace(z, 'plant', 6.6, 7.8, 'library'), 'doorway stays clear');
 act(z, 'p1', { t: 'place', kind: 'plant', x: 5, y: 5.8, zone: 'library' }, fx());
 assert.equal(z.furniture.at(-1)?.zone, 'library');
 // every themed room has a way in and a way back
-for (const id of Object.keys(THEMED)) {
-  assert.ok(ZONES.cafe.exits.some((e) => e.to === id));
-  assert.ok(ZONES[id as keyof typeof ZONES].exits.some((e) => e.to === 'cafe'));
+for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) {
+  assert.ok(ZONES[below(id)].exits.some((e) => e.to === id));
+  assert.ok(ZONES[id].exits.some((e) => e.to === below(id)));
 }
+// the boardgame café is unlocked from the top of the library
+Object.assign(zp, { zone: 'library', x: THEMED.boardgame.door.x, y: THEMED.boardgame.door.y });
+assert.equal(target(z, 'p1')?.label, '…Boardgame Café: $700 to unlock');
+// with no free seat, a served guest takes their drink to go
+const tg = newState();
+tg.furniture = [];
+tg.guests.push({ id: 1, seed: 1, x: 6, y: 5.6, path: [], st: 'wait', drink: 'latte', seat: null, t: 0 });
+join(tg, 'p1', 'Ana', {});
+Object.assign(tg.players.p1, { zone: 'cafe', x: 6.5, y: 5.3, held: { k: 'cup', parts: ['espresso', 'milk'] } });
+act(tg, 'p1', { t: 'use' }, fx());
+assert.equal(tg.guests[0].st, 'leave');
+run(tg, 15);
+assert.equal(tg.mugs.length, 0);
 // idling for an hour costs nothing
 const idle = newState();
 const idleMoney = idle.money;
 for (let t = 0; t < 3600; t += 1) step(idle, 1, fx());
 assert.ok(idle.money >= idleMoney && idle.guests.length < 20, "no penalties, no runaway crowd");
 
-// ── upstairs: library & boardgame are reached by climbing a flight of the café's split staircase ──
+// ── upstairs: café → library → boardgame café, one flight per floor ──
 for (const id of ['library', 'boardgame'] as const) {
-  const st = STAIRS[id]!, foot = { x: st.x + st.w / 2, y: st.y + st.h + R + 0.02 };
-  assert.ok(blocked(ZONES.cafe, ZONES.cafe.solids, foot.x, st.y + 1), 'stairs are solid');
-  assert.ok(!blocked(ZONES.cafe, ZONES.cafe.solids, foot.x, foot.y), 'foot of the stairs is reachable');
-  const ex = ZONES.cafe.exits.find((e) => e.to === id)!;
+  const { from, r: st } = STAIRS[id]!, z = ZONES[from], foot = { x: st.x + st.w / 2, y: st.y + st.h + R + 0.02 };
+  assert.ok(blocked(z, z.solids, foot.x, st.y + 1), 'stairs are solid');
+  assert.ok(!blocked(z, z.solids, foot.x, foot.y), 'foot of the stairs is reachable');
+  const ex = z.exits.find((e) => e.to === id)!;
   assert.ok(inRect(ex.r, foot.x, foot.y), 'walking into the stairs climbs them');
-  const back = ZONES[id].exits.find((e) => e.to === 'cafe')!;
-  assert.ok(!inRect(ex.r, back.spawn.x, back.spawn.y) && !blocked(ZONES.cafe, ZONES.cafe.solids, back.spawn.x, back.spawn.y), 'coming down lands clear of the stairs');
+  const back = ZONES[id].exits.find((e) => e.to === from)!;
+  assert.ok(!inRect(ex.r, back.spawn.x, back.spawn.y) && !blocked(z, z.solids, back.spawn.x, back.spawn.y), 'coming down lands clear of the stairs');
+  assert.ok(!newState().furniture.some((f) => f.zone === from && z.solids.some((r) => inRect(r, f.x, f.y, 1))), 'nothing tucked behind the stairs');
 }
-assert.ok(ZONES.cafe.exits.every((e) => e.to === 'street' || !(['library', 'boardgame'] as string[]).includes(e.to) || e.r.x < 18.5), 'no side-wall doors left for upstairs rooms');
+assert.equal(ZONES.cafe.exits.filter((e) => e.to in STAIRS).length, 1, 'one staircase in the café');
+// old saves: furniture where the stairs now stand gets moved somewhere free
+const old = newState();
+old.furniture.push({ id: 99, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' });
+const oldMoney = old.money;
+tidyFurniture(old);
+const moved = old.furniture.find((f) => f.id === 99);
+assert.ok(old.money > oldMoney || (moved && !ZONES.cafe.solids.some((r) => inRect(r, moved.x + 0.4, moved.y + 0.4, 0.4))), 'moved or refunded');
 
 // ── recipe book ──
 const bk = newState();
 join(bk, 'p1', 'Ana', {});
 Object.assign(bk.players.p1, { zone: 'cafe', x: 9.35, y: 5.3 });
 assert.equal(target(bk, 'p1')?.label, BOOK_LABEL);
-assert.match(steps(bk, 'latte').join(' '), /Grinder.*Espresso machine.*Milk steamer.*Register/);
+assert.match(steps(bk, 'latte').join(' '), /Grinder.*Espresso machine.*Milk steamer.*Pickup/);
 assert.ok(!steps(bk, 'coldbrew').join(' ').includes('Grinder'), 'cold brew has no espresso step');
 bk.drinks = Object.keys(DRINKS);
 assert.ok(steps(bk, 'mocha').join(' ').includes('press <kbd>2</kbd> to add chocolate'), 'hotkeys match the assembly bar');

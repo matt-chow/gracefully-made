@@ -1,7 +1,7 @@
 // The four unlockable rooms: shared shell (floor, walls, doorway) plus a themed set and ambient regulars.
 import { unlocked } from '../shared/cafe.ts';
-import { randomLook, type Dir, type Look, type State } from '../shared/state.ts';
-import { STAIRS, THEMED, ZONES, type Themed } from '../shared/world.ts';
+import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
+import { below, STAIRS, THEMED, ZONES, type Themed } from '../shared/world.ts';
 import { box, drawChar, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
 
@@ -21,7 +21,7 @@ export function zoneGround(c: Ctx, zone: Themed, t: number) {
   c.fillStyle = th.floor(c);
   c.fillRect(T, T, W - 2 * T, H - 2 * T);
   if (STAIRS[zone]) {
-    // Upstairs rooms: the doorway is a stairwell dropping back down to the café.
+    // Upstairs rooms: the doorway is a stairwell dropping back down a floor.
     for (let i = 0; i < 4; i++) rr(c, 6 * T, (8.3 + i * 0.22) * T, 2 * T, 0.3 * T, 0, ['#8a6a4a', '#6b4a33', '#4e3424', '#2f2019'][i]);
   } else rr(c, 6 * T, 8.7 * T, 2 * T, 0.6 * T, 4, th.trim);
   box(c, 0, 0, W, T, th.wallH * T, th.top, th.wall);
@@ -32,20 +32,23 @@ export function zoneGround(c: Ctx, zone: Themed, t: number) {
   DECOR[zone].floor?.(c, t);
 }
 
-export function zoneProps(c: Ctx, zone: Themed, t: number): Drawable[] {
+export function zoneProps(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
   const th = THEMES[zone];
   const front = { y: 9.2, draw: () => {
     ink(c);
     box(c, 0, 9 * T, 6 * T, T, 0.6 * T, th.top, th.wall);
     box(c, 8 * T, 9 * T, 6 * T, T, 0.6 * T, th.top, th.wall);
-    if (STAIRS[zone]) label(c, '▼ Downstairs to the café', 7 * T, 8.2 * T);
+    const down = below(zone);
+    if (STAIRS[zone]) label(c, `▼ Downstairs to the ${down === 'cafe' ? 'café' : THEMED[down as Themed].name}`, 7 * T, 8.2 * T);
   } };
-  return [front, ...ZONES[zone].solids.map((r, i) => ({ y: r.y + r.h, draw: () => DECOR[zone].solid(c, r.x * T, r.y * T, r.w * T, r.h * T, i, t) })), ...regulars(c, zone, t)];
+  const stairs = Object.values(STAIRS).map((st) => st!.r);
+  const decor = ZONES[zone].solids.filter((r) => !stairs.includes(r));
+  return [front, ...decor.map((r, i) => ({ y: r.y + r.h, draw: () => DECOR[zone].solid(c, r.x * T, r.y * T, r.w * T, r.h * T, i, t) })), ...stairsUp(c, s, zone, t), ...regulars(c, zone, t)];
 }
 
-/** Split staircase in the café: one flight per upstairs room. Locked flights are roped off with a price tag. */
-export function cafeStairs(c: Ctx, s: State, t: number): Drawable[] {
-  return (Object.entries(STAIRS) as [Themed, NonNullable<(typeof STAIRS)[Themed]>][]).map(([z, r], n) => ({ y: r.y + r.h, draw: () => {
+/** The flight of stairs up out of `zone`, if any. Locked flights are roped off with a price tag. */
+export function stairsUp(c: Ctx, s: State, zone: ZoneId, t: number): Drawable[] {
+  return (Object.entries(STAIRS) as [Themed, NonNullable<(typeof STAIRS)[Themed]>][]).filter(([, st]) => st.from === zone).map(([z, { r }]) => ({ y: r.y + r.h, draw: () => {
     const x = r.x * T, w = r.w * T, N = 7, sh = (r.h * T) / N, rise = 0.24 * T;
     const open = unlocked(s, z), room = THEMED[z];
     ink(c);
@@ -74,7 +77,7 @@ export function cafeStairs(c: Ctx, s: State, t: number): Drawable[] {
       ink(c);
       rr(c, x + w / 2 - 5, fy - 8, 10, 9, 2, '#e0a43a');
     }
-    const ly = top - 8 - (n ? 0 : 30); // flights sit side by side: stagger so the labels don't overlap
+    const ly = top - 8;
     label(c, `▲ ${room.name}`, x + w / 2, ly, '#f4ead5');
     if (!open) label(c, `$${room.price} to unlock`, x + w / 2, ly + 14, '#e9dcc0');
   } }));

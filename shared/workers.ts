@@ -6,6 +6,7 @@ import type { Guest, Job, State, Supply, Worker } from './state.ts';
 const SPEED = 1.6;
 const at = (kind: string) => { const r = STATIONS.find((s) => s.kind === kind)!.r; return { x: r.x + r.w / 2, y: 2.35 }; };
 const BEHIND_REGISTER = { x: 2.6, y: 3.4 };
+const BEHIND_PICKUP = { x: 6.7, y: 3.4 };
 const HOME = { barista: { x: 8.3, y: 2.6 }, cleaner: { x: 14.5, y: 6 } };
 
 /** Straight lines, except staff go round the end of the counter instead of through it. */
@@ -82,7 +83,7 @@ function recipe(s: State, drink: string): Job[] | null {
   if (parts.includes('foam')) jobs.push({ k: 'carry', ...at('steamer'), secs: 2.5, part: 'foam' });
   const extras = parts.filter((p) => !['espresso', 'milk', 'foam'].includes(p));
   if (extras.length) jobs.push({ k: 'carry', ...at('assembly'), secs: 2 + extras.length, part: extras.join(',') });
-  jobs.push({ k: 'serve', ...BEHIND_REGISTER, secs: 0.5, drink });
+  jobs.push({ k: 'serve', ...BEHIND_PICKUP, secs: 0.5, drink });
   return jobs;
 }
 

@@ -1,7 +1,7 @@
 // Café rules + layout. `target()` is the single source of truth for "what does E do here":
 // the client shows its label, the server runs it.
 import type { Held, State, StationKind, Supply, ZoneId } from './state.ts';
-import { distToRect, THEMED, ZONES, type Rect, type Themed } from './world.ts';
+import { below, distToRect, THEMED, ZONES, type Rect, type Themed } from './world.ts';
 
 export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
 
@@ -36,7 +36,7 @@ export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
   { kind: 'assembly', r: S(7.4, 1.8), name: 'Assembly bar' },
   { kind: 'trash', r: S(9.6, 0.8), name: 'Bin' },
   { kind: 'sink', r: S(13.6, 1.6), name: 'Sink' },
-  { kind: 'dishReturn', r: S(16, 1.4), name: 'Dish return' },
+  { kind: 'dishReturn', r: S(15.6, 1.4), name: 'Dish return' },
 ];
 export const COUNTER: Rect = { x: 1, y: 4, w: 10.6, h: 0.9 };
 export const REGISTER: Rect = { x: 2, y: 4, w: 1.2, h: 0.9 };
@@ -46,8 +46,12 @@ export const BOOK: Rect = { x: 8.9, y: 4, w: 0.9, h: 0.9 };
 export const BOOK_LABEL = 'Read the recipe book';
 export const DOOR = { x: 10, y: 12.5 };
 export const QUEUE = (i: number) => ({ x: 2.6, y: 5.5 + i * 0.85 });
-export const STANDING = (i: number) => ({ x: 5 + (i % 6) * 0.9, y: 5.6 });
-export const DISH_RETURN_SPOT = { x: 16.7, y: 2.4 };
+/** Where finished drinks are handed over; guests who've ordered wait in front of it. */
+export const PICKUP: Rect = { x: 4.8, y: 4, w: 3.8, h: 0.9 };
+export const PICKUP_SPOT = (i: number) => ({ x: 5.2 + (i % 5) * 0.75, y: 5.6 + Math.floor(i / 5) * 0.7 });
+/** Cups set down on the counter sit between the register and the recipe book. */
+const SHELF = { x0: 3.6, x1: 8.4, max: 8 };
+export const DISH_RETURN_SPOT = { x: 16.3, y: 2.4 };
 
 export interface FurnitureDef { name: string; price: number; attr: number; w: number; h: number; seats?: [number, number][]; floor?: boolean }
 export const FURNITURE: Record<string, FurnitureDef> = {
@@ -114,13 +118,24 @@ const REACH = 0.85;
 /** Everything the player could do right now, nearest first. Labels starting with "…" are status-only. */
 export function targets(s: State, pid: string): Target[] {
   const p = s.players[pid];
-  if (!p || p.zone !== 'cafe') return [];
+  if (!p) return [];
   const h = p.held;
   const out: (Target & { d: number })[] = [];
   const add = (r: Rect, label: string | null, run: () => string | void = () => {}) => {
     const d = distToRect(r, p.x, p.y);
     if (label && d <= REACH) out.push({ label, x: r.x + r.w / 2, y: r.y, run, d });
   };
+  for (const [z, room] of Object.entries(THEMED) as [Themed, (typeof THEMED)[Themed]][]) {
+    if (unlocked(s, z) || below(z) !== p.zone) continue;
+    const door = { x: room.door.x - 0.5, y: room.door.y - 0.5, w: 1, h: 1 };
+    add(door, s.money >= room.price ? `Unlock ${room.name} ($${room.price})` : `…${room.name}: $${room.price} to unlock`, () => {
+      if (s.money < room.price) return;
+      s.money -= room.price;
+      s.upgrades.push(`zone:${z}`);
+      return `🔑 The ${room.name} is open!`;
+    });
+  }
+  if (p.zone !== 'cafe') return out;
   const cup = h?.k === 'cup' ? h.parts : null;
 
   for (const { kind, r } of STATIONS) {
@@ -170,8 +185,17 @@ export function targets(s: State, pid: string): Target[] {
   if (cup) {
     const d = drinkFor(cup);
     const g = d && s.guests.filter((g) => g.st === 'wait' && g.drink === d).sort((a, b) => a.id - b.id)[0];
-    add(REGISTER, g ? `Serve ${DRINKS[d!].name}` : '…Nobody ordered this', () => { if (g) { p.held = null; return serve(s, g); } });
+    add(PICKUP, g ? `Hand over ${DRINKS[d!].name}` : '…Nobody ordered this', () => { if (g) { p.held = null; return serve(s, g); } });
+    // Park the cup on the counter to free your hands; a matching hand-over takes priority.
+    const x = Math.min(SHELF.x1, Math.max(SHELF.x0, Math.round(p.x * 2) / 2));
+    const handing = g && distToRect(PICKUP, p.x, p.y) <= REACH;
+    if (!handing && s.counter.length < SHELF.max && !s.counter.some((c) => Math.abs(c.x - x) < 0.3))
+      add({ x: x - 0.2, y: COUNTER.y, w: 0.4, h: COUNTER.h }, 'Set down cup', () => { s.counter.push({ id: s.nextId++, x, parts: cup }); p.held = null; });
   }
+  for (const c of s.counter) if (!h) add({ x: c.x - 0.2, y: COUNTER.y, w: 0.4, h: COUNTER.h }, `Pick up ${cupName(c.parts).toLowerCase()}`, () => {
+    s.counter = s.counter.filter((x) => x !== c);
+    p.held = { k: 'cup', parts: c.parts };
+  });
   for (const m of s.mugs) if (!h || (h.k === 'mugs' && h.n < 6)) add({ x: m.x, y: m.y, w: 0, h: 0 }, 'Pick up mug', () => {
     s.mugs = s.mugs.filter((x) => x !== m);
     p.held = { k: 'mugs', n: (h?.k === 'mugs' ? h.n : 0) + 1 };
@@ -180,16 +204,6 @@ export function targets(s: State, pid: string): Target[] {
     s.inv[b.item] += b.qty;
     s.boxes = s.boxes.filter((x) => x !== b);
   });
-  for (const [z, room] of Object.entries(THEMED) as [Themed, (typeof THEMED)[Themed]][]) {
-    if (unlocked(s, z)) continue;
-    const door = { x: room.door.x - 0.5, y: room.door.y - 0.5, w: 1, h: 1 };
-    add(door, s.money >= room.price ? `Unlock ${room.name} ($${room.price})` : `…${room.name}: $${room.price} to unlock`, () => {
-      if (s.money < room.price) return;
-      s.money -= room.price;
-      s.upgrades.push(`zone:${z}`);
-      return `🔑 The ${room.name} is open!`;
-    });
-  }
   add(TABLET, TABLET_LABEL); // client opens the tablet panel; nothing to do server-side
   add(BOOK, BOOK_LABEL); // likewise the recipe book
   for (const st of s.stains) if (!h) add({ x: st.x, y: st.y, w: 0, h: 0 }, 'Scrub stain', () => { s.stains = s.stains.filter((x) => x !== st); });
@@ -210,11 +224,7 @@ export function takeOrder(s: State, g: State['guests'][number]) {
   g.drink = s.drinks[Math.floor(Math.random() * s.drinks.length)];
   g.st = 'wait';
   g.t = 0;
-  const taken = new Set(s.guests.map((x) => x.seat));
-  const seat = seats(s).find((x) => !taken.has(x.key));
-  g.seat = seat?.key ?? null;
-  const waiting = s.guests.filter((x) => x.st === 'wait' && !x.seat).length;
-  g.path = [seat ?? STANDING(waiting)];
+  g.seat = null;
   return `Order: ${DRINKS[g.drink].name}`;
 }
 
@@ -223,7 +233,12 @@ export function serve(s: State, g: State['guests'][number]) {
   const tip = Math.round(d.price * Math.min(0.5, attraction(s) / 200) * 100) / 100;
   s.money += d.price + tip;
   s.revenue += d.price;
-  g.st = 'drink';
+  // Find a seat to enjoy it at; with none free they take it to go (no mug left behind).
+  const taken = new Set(s.guests.map((x) => x.seat));
+  const seat = seats(s).find((x) => x.key === g.seat || !taken.has(x.key));
+  g.seat = seat?.key ?? null;
+  g.st = seat ? 'drink' : 'leave';
+  g.path = [seat ?? DOOR];
   g.t = 18 + Math.random() * 10;
   return `+$${(d.price + tip).toFixed(2)}${tip ? ' (incl. tip)' : ''}`;
 }

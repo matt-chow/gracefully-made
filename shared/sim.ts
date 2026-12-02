@@ -1,5 +1,5 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, FURNITURE, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
+import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, FURNITURE, PICKUP_SPOT, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, isNum, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
@@ -49,6 +49,7 @@ export function step(s: State, dt: number, fx: Fx) {
 
 function guests(s: State, dt: number) {
   const queue = s.guests.filter((g) => g.st === 'queue').sort((a, b) => a.id - b.id);
+  const waiting = s.guests.filter((g) => g.st === 'wait').sort((a, b) => a.id - b.id);
   for (const g of s.guests) {
     const to = g.path[0];
     if (to) {
@@ -56,13 +57,12 @@ function guests(s: State, dt: number) {
       if (d <= m) { g.x = to.x; g.y = to.y; g.path.shift(); } else { g.x += (dx / d) * m; g.y += (dy / d) * m; }
     }
     // Patience is generous and leaving costs nothing but the sale — idling is never punished.
-    if (g.st === 'queue') {
-      const spot = QUEUE(queue.indexOf(g));
+    if (g.st === 'queue' || g.st === 'wait') {
+      const spot = g.st === 'queue' ? QUEUE(queue.indexOf(g)) : PICKUP_SPOT(waiting.indexOf(g));
       const goal = g.path.at(-1) ?? g;
       if (Math.hypot(goal.x - spot.x, goal.y - spot.y) > 0.01) g.path = [spot];
-      if ((g.t += dt) > 120) leave(s, g, false);
-    } else if (g.st === 'wait' && (g.t += dt) > 200) leave(s, g, false);
-    else if (g.st === 'drink' && !g.path.length && (g.t -= dt) <= 0) leave(s, g, true);
+      if ((g.t += dt) > (g.st === 'queue' ? 120 : 200)) leave(s, g, false);
+    } else if (g.st === 'drink' && !g.path.length && (g.t -= dt) <= 0) leave(s, g, true);
   }
   s.guests = s.guests.filter((g) => !(g.st === 'leave' && !g.path.length));
 }

@@ -1,5 +1,5 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, drawChar, ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
@@ -8,6 +8,20 @@ const looks = new Map<number, Look>();
 const lookFor = (seed: number) => looks.get(seed) ?? (looks.set(seed, randomLook(rng(seed))), looks.get(seed)!);
 
 const TOP = '#e9dcc0', FRONT = '#6b4a33';
+
+// The server moves guests and staff in 5 Hz steps. Replay each step over one tick so they glide
+// instead of hopping (they render ~200 ms behind, which nobody notices on NPCs).
+const TICK = 0.2;
+const glide = new Map<number, { x: number; y: number; fx: number; fy: number; tx: number; ty: number; t0: number }>();
+function smooth(e: { id: number; x: number; y: number }, t: number) {
+  let g = glide.get(e.id);
+  if (!g || Math.hypot(e.x - g.tx, e.y - g.ty) > 3) glide.set(e.id, (g = { x: e.x, y: e.y, fx: e.x, fy: e.y, tx: e.x, ty: e.y, t0: t }));
+  else if (e.x !== g.tx || e.y !== g.ty) Object.assign(g, { fx: g.x, fy: g.y, tx: e.x, ty: e.y, t0: t });
+  const k = Math.min(1, (t - g.t0) / TICK);
+  g.x = g.fx + (g.tx - g.fx) * k;
+  g.y = g.fy + (g.ty - g.fy) * k;
+  return { x: g.x, y: g.y, moving: k < 1 };
+}
 const STATION_H = 0.75 * T;
 
 export function drawStains(c: Ctx, s: State) {
@@ -27,30 +41,34 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const { r, kind } = st;
     out.push({ y: r.y + r.h, draw: () => station(c, kind, s.st[kind], r.x * T, r.y * T, r.w * T, r.h * T, t) });
   }
-  out.push({ y: COUNTER.y + COUNTER.h, draw: () => counter(c) });
+  out.push({ y: COUNTER.y + COUNTER.h, draw: () => counter(c, s) });
 
   out.push(...furnitureProps(c, s, 'cafe', t));
   for (const seat of seats(s)) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
   for (const m of s.mugs) out.push({ y: m.y + 0.7, draw: () => mug(c, m.x * T, m.y * T - 0.5 * T) });
 
   for (const b of s.boxes) out.push({ y: b.y, draw: () => crate(c, b.x * T, b.y * T, b.item) });
-  for (const w of s.workers) out.push({ y: w.y, draw: () => {
-    const to = w.path[0];
+  const live = new Set([...s.workers, ...s.guests].map((e) => e.id));
+  for (const id of glide.keys()) if (!live.has(id)) glide.delete(id);
+  for (const w of s.workers) {
+    const to = w.path[0], p = smooth(w, t);
     const dir = to ? (Math.abs(to.x - w.x) > Math.abs(to.y - w.y) ? (to.x < w.x ? 1 : 2) : to.y < w.y ? 3 : 0) : w.y < 4 ? 3 : 0;
-    drawChar(c, w.x * T, w.y * T, lookFor(w.seed), dir, t + w.id, !!to, true);
-    drawHeld(c, w.x * T, w.y * T, w.held, dir);
-    label(c, w.kind === 'barista' ? 'Barista' : 'Cleaner', w.x * T, w.y * T - 50, '#e9dcc0');
-  } });
+    out.push({ y: p.y, draw: () => {
+      drawChar(c, p.x * T, p.y * T, lookFor(w.seed), dir, t + w.id, !!to || p.moving, true);
+      drawHeld(c, p.x * T, p.y * T, w.held, dir);
+      label(c, w.kind === 'barista' ? 'Barista' : 'Cleaner', p.x * T, p.y * T - 50, '#e9dcc0');
+    } });
+  }
 
   for (const g of s.guests) {
-    const to = g.path[0];
-    const moving = !!to;
-    const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat ? (seatFacing(s, g.seat) ?? 0) : 3;
-    out.push({ y: g.y, draw: () => {
-      drawChar(c, g.x * T, g.y * T, lookFor(g.seed), dir, t + g.id, moving);
-      if (g.st === 'drink' && !moving) drawHeld(c, g.x * T, g.y * T, { k: 'cup', parts: DRINKS[g.drink!].parts }, dir);
-      if (g.st === 'wait') bubble(c, g.x * T, g.y * T - 50, g.drink!);
-      if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, g.x * T, g.y * T - 50, null);
+    const to = g.path[0], p = smooth(g, t);
+    const moving = !!to || p.moving;
+    const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat && g.st === 'drink' ? (seatFacing(s, g.seat) ?? 0) : 3;
+    out.push({ y: p.y, draw: () => {
+      drawChar(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving);
+      if (g.st === 'drink' && !moving) drawHeld(c, p.x * T, p.y * T, { k: 'cup', parts: DRINKS[g.drink!].parts }, dir);
+      if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!);
+      if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, p.x * T, p.y * T - 50, null);
     } });
   }
   return out;
@@ -165,11 +183,16 @@ function bubbles(c: Ctx, x: number, y: number, t: number) {
   ink(c);
 }
 
-function counter(c: Ctx) {
+function counter(c: Ctx, s: State) {
   ink(c);
   const { x, y, w, h } = COUNTER;
   box(c, x * T, y * T, w * T, h * T, 0.85 * T, '#e9dcc0', '#7a4f33');
   for (let px = x * T + 0.9 * T; px < (x + w) * T - 8; px += 1.2 * T) rr(c, px, (y + h) * T - 0.85 * T + 5, 0.9 * T, 0.85 * T - 10, 2, '#86593b');
+  // pickup mat along the front edge, where waiting guests collect their drinks
+  const py = (PICKUP.y + PICKUP.h) * T - 0.85 * T;
+  rr(c, PICKUP.x * T + 4, py - 0.42 * T, PICKUP.w * T - 8, 0.36 * T, 3, '#4f7a5a');
+  label(c, 'PICKUP', (PICKUP.x + PICKUP.w / 2) * T, py + 0.62 * T, '#f4ead5');
+  for (const cup of s.counter) drawCup(c, cup.x * T, (y + 0.45) * T - 0.85 * T, cup.parts);
   const rx = REGISTER.x * T, ry = REGISTER.y * T - 0.85 * T;
   rr(c, rx + 6, ry + 2, REGISTER.w * T - 12, 14, 2, '#2f3a3f');
   rr(c, rx + 8, ry - 14, REGISTER.w * T - 16, 15, 2, '#2f3a3f');
