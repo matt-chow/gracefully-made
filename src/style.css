@@ -29,7 +29,7 @@ button { font: inherit; cursor: pointer; }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .btn.primary { background: var(--brick); color: var(--cream); }
 .btn:disabled { opacity: .5; cursor: default; }
-.mini { border: 2px solid var(--ink); border-radius: 6px; background: var(--cream-2); padding: 1px 6px; font-size: 12px; }
+.mini { border: 2px solid var(--ink); border-radius: 6px; background: var(--cream-2); color: var(--text); padding: 1px 6px; font-size: 12px; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 /* Lobby */
