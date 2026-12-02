@@ -1,7 +1,7 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
 import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, FURNITURE, PICKUP_SPOT, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
-import { cleanLook, cleanName, isNum, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
+import { cleanLook, cleanName, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
 import { distToRect, inRect, ZONES } from './world.ts';
 
@@ -17,8 +17,23 @@ export function join(s: State, id: string, name: unknown, look: unknown) {
   else s.players[id] = { name: cleanName(name), look: cleanLook(look), x: 23 + Math.random() * 4, y: 7.6, zone: 'street', dir: 0, online: true, held: null };
 }
 
+/** Wipes the café back to a fresh starter shop; everyone who was here rejoins out on the street. */
+export function reset(old: State): State {
+  const s = newState();
+  s.test = old.test;
+  for (const [id, p] of Object.entries(old.players)) {
+    join(s, id, p.name, p.look);
+    s.players[id].online = p.online;
+  }
+  return s;
+}
+
 export function step(s: State, dt: number, fx: Fx) {
   s.time += dt;
+  if (s.test) {
+    s.money = 999_999;
+    for (const k of Object.keys(s.inv) as Supply[]) s.inv[k] = Math.max(s.inv[k], 99);
+  }
 
   for (const k of Object.keys(s.st) as StationKind[]) {
     const st = s.st[k];

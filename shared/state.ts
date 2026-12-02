@@ -70,6 +70,8 @@ export interface State {
   workers: Worker[];
   spawnT: number;
   nextId: number;
+  /** The `TEST` room: endless money and stock for trying things out. */
+  test?: boolean;
 }
 
 const station = (): Station => ({ t: 0, dur: 0, cup: null, n: 0, ready: false });
@@ -138,7 +140,8 @@ export type ClientMsg =
   | { t: 'place'; kind: string; x: number; y: number; zone: ZoneId }
   | { t: 'sell'; id: number }
   | { t: 'hire'; kind: string }
-  | { t: 'upgrade'; k: string };
+  | { t: 'upgrade'; k: string }
+  | { t: 'reset' };
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; s: State }

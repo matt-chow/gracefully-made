@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 const base = process.argv[2] ?? 'ws://localhost:8787';
 const code = 'T' + Math.random().toString(36).slice(2, 5).toUpperCase();
 
-function client(id: string) {
-  const ws = new WebSocket(`${base}/ws/${code}`);
+function client(id: string, room = code) {
+  const ws = new WebSocket(`${base}/ws/${room}`);
   const msgs: any[] = [];
   const next = (t: string) => new Promise<any>((res, rej) => {
     const hit = msgs.find((m) => m.t === t);
@@ -44,5 +44,16 @@ assert.equal(w.s.players.playeraaa.zone, 'cafe');
 assert.equal(w.s.players.playeraaa.x, 7);
 assert.equal(w.s.players.playerbbb.online, false);
 a2.ws.close();
+
+// lowercase "test" is the sandbox room; reset wipes it and re-welcomes everyone
+const t = client('playertst', 'test');
+await t.hello();
+const st = await t.next('s');
+assert.equal(st.s.money, 999_999);
+assert.equal(st.s.test, true);
+t.send({ t: 'reset' });
+const fresh = (await new Promise<any>((res) => t.ws.addEventListener('message', (e) => { const m = JSON.parse(e.data as string); if (m.t === 'welcome') res(m); })));
+assert.deepEqual([fresh.s.test, fresh.s.upgrades, fresh.s.players.playertst.zone], [true, [], 'street']);
+t.ws.close();
 console.log(`smoke ok (room ${code})`);
 process.exit(0);

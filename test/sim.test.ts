@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { PICKUP, PICKUP_SPOT, QUEUE, REGISTER, STATIONS, target } from '../shared/cafe.ts';
-import { act, join, step, type Fx } from '../shared/sim.ts';
+import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
 import { below, blocked, inRect, R, STAIRS, THEMED, ZONES } from '../shared/world.ts';
@@ -204,4 +204,14 @@ assert.match(steps(bk, 'latte').join(' '), /Grinder.*Espresso machine.*Milk stea
 assert.ok(!steps(bk, 'coldbrew').join(' ').includes('Grinder'), 'cold brew has no espresso step');
 bk.drinks = Object.keys(DRINKS);
 assert.ok(steps(bk, 'mocha').join(' ').includes('press <kbd>2</kbd> to add chocolate'), 'hotkeys match the assembly bar');
+// ── test room + reset ──
+const tr = newState();
+tr.test = true;
+join(tr, 'p1', 'Ana', {});
+Object.assign(tr.players.p1, { zone: 'cafe', x: 5, y: 5, held: { k: 'grounds' } });
+tr.money = 0; tr.inv.milk = 0; tr.upgrades.push('zone:gym');
+run(tr, 0.2);
+assert.deepEqual([tr.money, tr.inv.milk], [999_999, 99]);
+const fresh = reset(tr);
+assert.deepEqual([fresh.test, fresh.upgrades, fresh.players.p1.zone, fresh.players.p1.held, fresh.players.p1.name], [true, [], 'street', null, 'Ana']);
 console.log('sim ok');

@@ -182,7 +182,7 @@ function hud() {
   if (!S) return;
   html('money', `$${Math.floor(S.money)}`);
   const inv = S.inv;
-  html('extra-stats', `<span class="stat" title="Attraction">✨ ${attraction(S)}</span><span class="stat" title="Cleanliness">🧽 ${Math.round(cleanliness(S) * 100)}%</span>`);
+  html('extra-stats', `${S.test ? '<span class="stat" title="Test room: endless money and stock">🧪 Test</span>' : ''}<span class="stat" title="Attraction">✨ ${attraction(S)}</span><span class="stat" title="Cleanliness">🧽 ${Math.round(cleanliness(S) * 100)}%</span>`);
   html('hud-right', `<span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.syrup} 🍵 ${inv.matcha} 🥤 ${inv.cups}</span>`
     + `<span class="stat menu" title="Unlocked recipes">${S.drinks.map((d) => `${DRINKS[d].name} $${DRINKS[d].price}`).join(' · ')}</span>`);
   const s = local();
@@ -305,6 +305,9 @@ lobby().then(({ code, name, look }) => {
   $('book-btn').onclick = () => (bookOpen() ? closeBook() : openBook(S?.drinks.at(-1)));
   $('help-btn').onclick = () => toggleHelp();
   $('help-close').onclick = () => toggleHelp(false);
+  $('reset-btn').onclick = () => {
+    if (confirm('Reset this café for everyone? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.')) send({ t: 'reset' });
+  };
   send = connect(code, () => ({ t: 'hello', id: myId, name, look }), onMsg, (s) => ($('status').textContent = s));
   requestAnimationFrame(frame);
 });

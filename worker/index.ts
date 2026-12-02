@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { act, join, MAX_PLAYERS, step, type Fx } from '../shared/sim.ts';
+import { act, join, MAX_PLAYERS, reset, step, type Fx } from '../shared/sim.ts';
 import { loadState, ROOM_RE, type ClientMsg, type ServerMsg, type State } from '../shared/state.ts';
 import { tidyFurniture } from '../shared/shop.ts';
 
@@ -39,7 +39,8 @@ export class CafeRoom extends DurableObject<Env> {
     if (live.size) this.start(); // woke with sockets still attached
   }
 
-  async fetch(_req: Request) {
+  async fetch(req: Request) {
+    if (new URL(req.url).pathname.toUpperCase() === '/WS/TEST') this.s.test = true;
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
@@ -52,6 +53,7 @@ export class CafeRoom extends DurableObject<Env> {
     if (m?.t === 'hello') return this.hello(ws, m);
     const id = idOf(ws);
     if (!id) return;
+    if (m.t === 'reset') return this.reset();
     const fx: Fx = { toasts: [] };
     act(this.s, id, m, fx);
     if (m.t === 'pos') {
@@ -93,6 +95,17 @@ export class CafeRoom extends DurableObject<Env> {
       this.timer = null;
     }
     this.save();
+  }
+
+  /** Any player can wipe the room (the client confirms first). Everyone gets a fresh welcome. */
+  reset() {
+    this.s = reset(this.s);
+    this.save();
+    for (const w of this.ctx.getWebSockets()) {
+      const id = idOf(w);
+      if (id) send(w, { t: 'welcome', id, s: this.s });
+    }
+    this.broadcast({ t: 'toast', msg: 'Café progress was reset. Fresh start!' });
   }
 
   start() {
