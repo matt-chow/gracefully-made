@@ -39,6 +39,15 @@ export interface Guest {
 
 export interface Furniture { id: number; kind: string; x: number; y: number; zone: ZoneId }
 
+export type Job =
+  | { k: 'order' | 'wash' | 'sink' | 'idle'; x: number; y: number; secs: number }
+  | { k: 'serve'; x: number; y: number; secs: number; drink: string }
+  | { k: 'mug' | 'stain'; x: number; y: number; secs: number; id: number }
+  | { k: 'carry'; x: number; y: number; secs: number; part?: string };
+
+/** Hired help: walks a list of jobs, one at a time, at a gentle pace. */
+export interface Worker { id: number; kind: 'barista' | 'cleaner'; seed: number; x: number; y: number; path: { x: number; y: number }[]; todo: Job[]; t: number; held: Held | null }
+
 export interface State {
   v: 1;
   time: number; // seconds of café time played
@@ -53,6 +62,10 @@ export interface State {
   mugs: { id: number; x: number; y: number }[];
   stains: { id: number; x: number; y: number }[];
   furniture: Furniture[];
+  deliveries: { id: number; item: Supply; qty: number; eta: number; auto: boolean }[];
+  boxes: { id: number; item: Supply; qty: number; x: number; y: number }[];
+  autoRestock: boolean;
+  workers: Worker[];
   spawnT: number;
   nextId: number;
 }
@@ -74,6 +87,7 @@ export const newState = (): State => ({
     { id: 4, kind: 'table', x: 15, y: 10, zone: 'cafe' },
     { id: 5, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' },
   ],
+  deliveries: [], boxes: [], autoRestock: false, workers: [],
   spawnT: 5, nextId: 10,
 });
 
@@ -116,7 +130,13 @@ export type ClientMsg =
   | { t: 'hello'; id: string; name: string; look: Look }
   | { t: 'pos'; x: number; y: number; zone: ZoneId; dir: Dir; moving: boolean }
   | { t: 'use' }
-  | { t: 'addon'; k: string };
+  | { t: 'addon'; k: string }
+  | { t: 'order'; item: string }
+  | { t: 'auto'; on: boolean }
+  | { t: 'place'; kind: string; x: number; y: number }
+  | { t: 'sell'; id: number }
+  | { t: 'hire'; kind: string }
+  | { t: 'upgrade'; k: string };
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; s: State }

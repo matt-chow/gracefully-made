@@ -1,0 +1,71 @@
+// Everything bought from the tablet: supply deliveries, furniture, staff and upgrades.
+import { DOOR, FURNITURE, furnRect, solids } from './cafe.ts';
+import type { State, Supply, ZoneId } from './state.ts';
+import { inRect, ZONES, type Rect } from './world.ts';
+
+export const SUPPLIES: Record<Supply, { name: string; qty: number; price: number; low: number }> = {
+  beans: { name: 'Coffee beans', qty: 10, price: 8, low: 5 },
+  milk: { name: 'Milk', qty: 10, price: 6, low: 5 },
+  syrup: { name: 'Chocolate syrup', qty: 6, price: 5, low: 2 },
+  matcha: { name: 'Matcha powder', qty: 6, price: 8, low: 2 },
+  cups: { name: 'Cups', qty: 20, price: 5, low: 6 },
+};
+export const DELIVERY_SECS = 25;
+
+export const STAFF: Record<string, { name: string; price: number; max: number; blurb: string }> = {
+  barista: { name: 'Barista', price: 350, max: 2, blurb: 'Takes orders and makes drinks, unhurried.' },
+  cleaner: { name: 'Cleaner', price: 150, max: 2, blurb: 'Buses mugs, washes up and scrubs stains.' },
+};
+
+export const UPGRADES: Record<string, { name: string; price: number; blurb: string }> = {
+  dishReturn: { name: 'Dish-return station', price: 120, blurb: 'Guests bring their own mugs back to the sink.' },
+};
+
+/** Places nobody may build on: the queue lane, the doorway and the walk to the counter. */
+const KEEP_CLEAR: Rect[] = [
+  { x: 1.5, y: 4.9, w: 2.4, h: 7 },
+  { x: 8.6, y: 10.6, w: 2.8, h: 3 },
+  { x: 1, y: 4.9, w: 11, h: 1.2 },
+];
+
+export function canPlace(s: State, kind: string, x: number, y: number, zone: ZoneId = 'cafe') {
+  const d = FURNITURE[kind];
+  if (!d) return false;
+  const r = furnRect({ kind, x, y });
+  const walk = ZONES[zone].walk;
+  const inside = (px: number, py: number) => inRect(walk, px, py);
+  if (!inside(r.x, r.y) || !inside(r.x + r.w, r.y + r.h)) return false;
+  if (zone === 'cafe' && r.y < 5.4) return false;
+  const overlap = (a: Rect, m = 0) => a.x < r.x + r.w + m && r.x < a.x + a.w + m && a.y < r.y + r.h + m && r.y < a.y + a.h + m;
+  if (!d.floor && zone === 'cafe' && KEEP_CLEAR.some((k) => overlap(k))) return false;
+  // Rugs only collide with other rugs; everything else needs a little walking room.
+  const others = d.floor ? s.furniture.filter((f) => f.zone === zone && FURNITURE[f.kind].floor).map(furnRect) : solids(s, zone);
+  if (others.some((o) => overlap(o, d.floor ? 0 : 0.35))) return false;
+  return (d.seats ?? []).every(([dx, dy]) => inside(x + dx, y + dy) && !solids(s, zone).some((o) => inRect(o, x + dx, y + dy, 0.2)));
+}
+
+export function order(s: State, item: Supply, auto = false) {
+  const sup = SUPPLIES[item];
+  if (!sup || s.money < sup.price) return false;
+  s.money -= sup.price;
+  s.deliveries.push({ id: s.nextId++, item, qty: sup.qty, eta: DELIVERY_SECS, auto });
+  return true;
+}
+
+/** Called every tick: counts down deliveries and (if on) re-orders anything running low. */
+export function deliveries(s: State, dt: number, toasts: string[]) {
+  for (const d of s.deliveries) {
+    if ((d.eta -= dt) > 0) continue;
+    // Auto-restock is the hands-off option, so it stocks the shelves directly.
+    if (d.auto) s.inv[d.item] += d.qty;
+    else {
+      const n = s.boxes.length;
+      s.boxes.push({ id: d.id, item: d.item, qty: d.qty, x: DOOR.x - 1.4 + (n % 4) * 0.7 + (n % 4 > 1 ? 1.4 : 0), y: 11.9 - Math.floor(n / 4) * 0.7 });
+      toasts.push(`📦 ${SUPPLIES[d.item].name} delivered at the door!`);
+    }
+  }
+  s.deliveries = s.deliveries.filter((d) => d.eta > 0);
+  if (!s.autoRestock) return;
+  for (const k of Object.keys(SUPPLIES) as Supply[])
+    if (s.inv[k] <= SUPPLIES[k].low && !s.deliveries.some((d) => d.item === k) && !s.boxes.some((b) => b.item === k)) order(s, k, true);
+}

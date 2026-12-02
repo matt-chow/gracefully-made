@@ -1,11 +1,13 @@
-import { addonsFor, attraction, cleanliness, DRINKS, heldName, solids, target } from '../shared/cafe.ts';
+import { addonsFor, attraction, cleanliness, DRINKS, FURNITURE, furnRect, heldName, solids, TABLET_LABEL, target } from '../shared/cafe.ts';
+import { canPlace } from '../shared/shop.ts';
 import type { Dir, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
-import { cafeProps, drawHeld, drawStains } from './cafeView.ts';
+import { cafeProps, drawFurniture, drawHeld, drawStains } from './cafeView.ts';
 import { drawChar, label, T } from './draw.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
+import { closeTablet, initTablet, openTablet, renderTablet, tabletOpen } from './tablet.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 /** Only touch the DOM when the HUD text actually changes (called every frame). */
@@ -60,7 +62,13 @@ function remote(id: string, x: number, y: number, zone: ZoneId, dir: Dir) {
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
   const k = e.key.toLowerCase();
-  if (!keys.has(k) && S && (k === 'e' || k === ' ')) { syncPos(); send({ t: 'use' }); e.preventDefault(); }
+  if (k === 'escape') { closeTablet(); build = null; }
+  if (k === 't' && S) tabletOpen() ? closeTablet() : openTablet();
+  if (!keys.has(k) && S && (k === 'e' || k === ' ')) {
+    e.preventDefault();
+    if (target(local(), myId)?.label === TABLET_LABEL) openTablet();
+    else { syncPos(); send({ t: 'use' }); }
+  }
   const addon = S && /^[1-9]$/.test(k) ? addonsFor(S)[+k - 1] : undefined;
   if (addon) send({ t: 'addon', k: addon });
   keys.add(k);
@@ -72,6 +80,36 @@ const SPEED = 4.2;
 let lastSent = '';
 let sendTimer = 0;
 let fade = 0; // black fade after walking through a door
+let build: string | null = null; // furniture kind being placed, or 'sell'
+const mouse = { sx: -1, sy: -1, x: 0, y: 0 }; // screen px → world tiles (see toWorld)
+const view = { cx: 0, cy: 0, zoom: 1 };
+
+canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy = e.clientY; });
+canvas.addEventListener('pointerdown', (e) => {
+  mouse.sx = e.clientX; mouse.sy = e.clientY;
+  toWorld();
+  if (!S || !build || me.zone !== 'cafe') return;
+  if (build === 'sell') {
+    const f = S.furniture.find((f) => f.zone === 'cafe' && inRect(furnRect(f), mouse.x, mouse.y));
+    if (f) send({ t: 'sell', id: f.id });
+  } else {
+    const g = ghost(build);
+    if (!canPlace(S, build, g.x, g.y)) return toast("Can't place that there");
+    send({ t: 'place', kind: build, ...g });
+  }
+  if (!e.shiftKey) build = null;
+});
+
+function toWorld() {
+  mouse.x = (mouse.sx / view.zoom + view.cx) / T;
+  mouse.y = (mouse.sy / view.zoom + view.cy) / T;
+}
+
+/** Furniture snaps to quarter tiles, centred on the mouse. */
+function ghost(kind: string) {
+  const d = FURNITURE[kind];
+  return { x: Math.round((mouse.x - d.w / 2) * 4) / 4, y: Math.round((mouse.y - d.h / 2) * 4) / 4 };
+}
 const TOP = 3; // tiles of wall/sky visible above y=0
 
 function update(dt: number) {
@@ -129,6 +167,11 @@ function hud() {
   const t = target(s, myId);
   const held = S.players[myId]?.held;
   const text = t ? (t.label.startsWith('…') ? t.label.slice(1) : t.label.startsWith('[') ? t.label : `<kbd>E</kbd> ${t.label}`) : '';
+  if (build) {
+    const what = build === 'sell' ? 'Click furniture to sell it' : `Click to place ${FURNITURE[build].name} ($${FURNITURE[build].price})`;
+    html('prompt', me.zone === 'cafe' ? `${what} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside the café to arrange furniture').classList.remove('hidden');
+    return;
+  }
   const pr = html('prompt', (held ? `<span class="held">Holding: ${heldName(held)}</span>` : '') + text.replace(/\[(\d)\]/g, '<kbd>$1</kbd>'));
   pr.classList.toggle('hidden', !pr.innerHTML);
 }
@@ -151,6 +194,8 @@ function render(t: number) {
   ctx.fillStyle = '#2a1f1a';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(zoom * dpr, 0, 0, zoom * dpr, -Math.round(cx * zoom * dpr), -Math.round(cy * zoom * dpr));
+  Object.assign(view, { cx, cy, zoom });
+  toWorld();
 
   ctx.imageSmoothingEnabled = false;
   drawGround(ctx, S, me.zone, t);
@@ -165,6 +210,15 @@ function render(t: number) {
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
+
+  if (build && build !== 'sell' && me.zone === 'cafe' && mouse.sx >= 0) {
+    const g = ghost(build), d = FURNITURE[build];
+    ctx.globalAlpha = 0.65;
+    drawFurniture(ctx, build, g.x * T, g.y * T, d.w * T, d.h * T, t);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = canPlace(S, build, g.x, g.y) ? 'rgba(79,122,90,.35)' : 'rgba(200,85,61,.4)';
+    ctx.fillRect(g.x * T, g.y * T, d.w * T, d.h * T);
+  }
 
   if (fade > 0) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -181,12 +235,14 @@ function frame(now: number) {
   fade = Math.max(0, fade - dt * 2.5);
   render(now / 1000);
   hud();
+  if (S) renderTablet(S);
   requestAnimationFrame(frame);
 }
 
 lobby().then(({ code, name, look }) => {
   $('room-code').textContent = code;
   $('copy-link').onclick = () => navigator.clipboard.writeText(location.href).then(() => toast('Invite link copied!'));
+  initTablet((m) => send(m), (kind) => (build = kind));
   send = connect(code, () => ({ t: 'hello', id: myId, name, look }), onMsg, (s) => ($('status').textContent = s));
   requestAnimationFrame(frame);
 });

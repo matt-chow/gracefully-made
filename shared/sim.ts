@@ -1,6 +1,8 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
-import { cleanLook, cleanName, isNum, type ClientMsg, type Guest, type State, type StationKind } from './state.ts';
+import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, FURNITURE, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
+import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
+import { cleanLook, cleanName, isNum, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
+import { stepWorkers } from './workers.ts';
 import { distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
@@ -35,6 +37,8 @@ export function step(s: State, dt: number, fx: Fx) {
     }
 
   guests(s, dt);
+  stepWorkers(s, dt);
+  deliveries(s, dt, fx.toasts);
 
   if ((s.spawnT -= dt) <= 0) {
     s.spawnT = Math.max(6, 45 / (1 + attraction(s) / 15));
@@ -104,5 +108,56 @@ export function act(s: State, id: string, m: ClientMsg, fx: Fx) {
     if (!addonsFor(s).includes(m.k) || p.held.parts.includes(m.k) || (cost && s.inv[cost] <= 0)) return;
     if (cost) s.inv[cost]--;
     p.held.parts.push(m.k);
+  } else {
+    const msg = shop(s, m);
+    if (msg) fx.toasts.push(msg);
+  }
+}
+
+/** Tablet purchases. Returns a toast for anything that happened (or didn't). */
+function shop(s: State, m: ClientMsg): string | undefined {
+  const broke = (price: number) => (s.money < price ? `Need $${price} for that` : null);
+  if (m.t === 'order') {
+    const sup = SUPPLIES[m.item as Supply];
+    if (!sup) return;
+    return order(s, m.item as Supply) ? `Ordered ${sup.name} — arriving in a moment` : broke(sup.price)!;
+  }
+  if (m.t === 'auto') {
+    s.autoRestock = m.on === true;
+    return `Auto-restock ${s.autoRestock ? 'on' : 'off'}`;
+  }
+  if (m.t === 'place') {
+    const d = FURNITURE[m.kind];
+    if (!d || !isNum(m.x) || !isNum(m.y)) return;
+    if (broke(d.price)) return broke(d.price)!;
+    if (!canPlace(s, m.kind, m.x, m.y)) return "That spot's taken";
+    s.money -= d.price;
+    s.furniture.push({ id: s.nextId++, kind: m.kind, x: m.x, y: m.y, zone: 'cafe' });
+    return `Placed ${d.name} (+${d.attr} attraction)`;
+  }
+  if (m.t === 'sell') {
+    const f = s.furniture.find((f) => f.id === m.id);
+    if (!f) return;
+    if (s.guests.some((g) => g.seat?.startsWith(`${f.id}:`))) return 'Someone is using that';
+    s.furniture = s.furniture.filter((x) => x !== f);
+    s.money += Math.floor(FURNITURE[f.kind].price / 2);
+    return `Sold ${FURNITURE[f.kind].name}`;
+  }
+  if (m.t === 'hire') {
+    const st = STAFF[m.kind];
+    if (!st) return;
+    if (s.workers.filter((w) => w.kind === m.kind).length >= st.max) return `You already have ${st.max} ${st.name.toLowerCase()}s`;
+    if (broke(st.price)) return broke(st.price)!;
+    s.money -= st.price;
+    s.workers.push({ id: s.nextId++, kind: m.kind as 'barista' | 'cleaner', seed: Math.floor(Math.random() * 1e6), x: DOOR.x, y: DOOR.y, path: [], todo: [], t: 0, held: null });
+    return `A new ${st.name.toLowerCase()} joined the team!`;
+  }
+  if (m.t === 'upgrade') {
+    const u = UPGRADES[m.k];
+    if (!u || s.upgrades.includes(m.k)) return;
+    if (broke(u.price)) return broke(u.price)!;
+    s.money -= u.price;
+    s.upgrades.push(m.k);
+    return `Installed ${u.name}!`;
   }
 }

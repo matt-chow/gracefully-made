@@ -1,5 +1,5 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, REGISTER, seats, STATIONS } from '../shared/cafe.ts';
+import { COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
 import { randomLook, type Held, type Look, type State, type Station } from '../shared/state.ts';
 import { box, drawChar, ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
@@ -32,10 +32,19 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
   for (const f of s.furniture) {
     if (f.zone !== 'cafe') continue;
     const d = FURNITURE[f.kind];
-    out.push({ y: d.floor ? -99 : f.y + d.h, draw: () => furniture(c, f.kind, f.x * T, f.y * T, d.w * T, d.h * T, t) });
+    out.push({ y: d.floor ? -99 : f.y + d.h, draw: () => drawFurniture(c, f.kind, f.x * T, f.y * T, d.w * T, d.h * T, t) });
   }
   for (const seat of seats(s)) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
   for (const m of s.mugs) out.push({ y: m.y + 0.7, draw: () => mug(c, m.x * T, m.y * T - 0.5 * T) });
+
+  for (const b of s.boxes) out.push({ y: b.y, draw: () => crate(c, b.x * T, b.y * T, b.item) });
+  for (const w of s.workers) out.push({ y: w.y, draw: () => {
+    const to = w.path[0];
+    const dir = to ? (Math.abs(to.x - w.x) > Math.abs(to.y - w.y) ? (to.x < w.x ? 1 : 2) : to.y < w.y ? 3 : 0) : w.y < 4 ? 3 : 0;
+    drawChar(c, w.x * T, w.y * T, lookFor(w.seed), dir, t + w.id, !!to, true);
+    drawHeld(c, w.x * T, w.y * T, w.held, dir);
+    label(c, w.kind === 'barista' ? 'Barista' : 'Cleaner', w.x * T, w.y * T - 50, '#e9dcc0');
+  } });
 
   for (const g of s.guests) {
     const to = g.path[0];
@@ -163,14 +172,45 @@ function counter(c: Ctx) {
   rr(c, rx + 8, ry - 14, REGISTER.w * T - 16, 15, 2, '#2f3a3f');
   c.fillStyle = '#7bd36a';
   c.fillRect(rx + 11, ry - 11, REGISTER.w * T - 22, 9);
+  const tx = TABLET.x * T + 6, ty = TABLET.y * T - 0.85 * T - 4;
+  rr(c, tx, ty - 12, TABLET.w * T - 12, 16, 3, '#2f3a3f');
+  c.fillStyle = '#a9d0de';
+  c.fillRect(tx + 3, ty - 9, TABLET.w * T - 18, 10);
 }
 
-function furniture(c: Ctx, kind: string, x: number, y: number, w: number, d: number, t: number) {
+export function drawFurniture(c: Ctx, kind: string, x: number, y: number, w: number, d: number, t: number) {
   ink(c);
   if (kind === 'table') {
     shadow(c, x + w / 2, y + d - 2, w / 2, 5);
     rr(c, x + w / 2 - 3, y + d - 0.55 * T, 6, 0.55 * T - 4, 1, '#5a3a26');
     box(c, x - 2, y + 4, w + 4, d - 8, 0.55 * T, '#c08a55', '#8a5a3c');
+  } else if (kind === 'rug') {
+    rr(c, x, y, w, d, 6, '#9b5d9a');
+    rr(c, x + 6, y + 6, w - 12, d - 12, 4, '#c8553d', false);
+    c.strokeStyle = '#e0a43a';
+    c.strokeRect(x + 12, y + 12, w - 24, d - 24);
+  } else if (kind === 'lamp') {
+    c.fillStyle = 'rgba(255,220,150,.18)';
+    c.beginPath(); c.ellipse(x + w / 2, y + d, 26, 10, 0, 0, 7); c.fill();
+    shadow(c, x + w / 2, y + d - 2, w / 2, 3);
+    rr(c, x + w / 2 - 2, y + d - 44, 4, 40, 1, '#2f3a3f');
+    c.beginPath(); c.moveTo(x - 2, y + d - 44); c.lineTo(x + w + 2, y + d - 44); c.lineTo(x + w - 4, y + d - 60); c.lineTo(x + 4, y + d - 60); c.closePath();
+    c.fillStyle = '#f2d9a0'; c.fill(); c.stroke();
+  } else if (kind === 'shelf') {
+    shadow(c, x + w / 2, y + d, w / 2, 4);
+    box(c, x, y, w, d, 1.6 * T, '#8a5a3c', '#6b4a33');
+    const top = y + d - 1.6 * T;
+    const books = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a'];
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) {
+      c.fillStyle = books[(i + r * 2) % books.length];
+      c.fillRect(x + 4 + i * ((w - 8) / 6), top + 6 + r * 16, (w - 8) / 6 - 1, 12);
+    }
+  } else if (kind === 'sofa') {
+    shadow(c, x + w / 2, y + d, w / 2, 5);
+    box(c, x, y, w, d * 0.4, 0.95 * T, '#8c4763', '#6e3550');
+    box(c, x, y + d * 0.4, w, d * 0.6, 0.45 * T, '#7a3b55', '#5e2c41');
+    box(c, x - 4, y, 8, d, 0.6 * T, '#6e3550', '#5e2c41');
+    box(c, x + w - 4, y, 8, d, 0.6 * T, '#6e3550', '#5e2c41');
   } else if (kind === 'plant') {
     shadow(c, x + w / 2, y + d - 2, w / 2, 4);
     box(c, x + 4, y + 6, w - 8, d - 8, 12, '#c8553d', '#9a3f2c');
@@ -179,6 +219,15 @@ function furniture(c: Ctx, kind: string, x: number, y: number, w: number, d: num
       c.beginPath(); c.arc(x + w / 2 + dx + sway, y + d / 2 + dy, r, 0, 7); c.fillStyle = '#5e8a4f'; c.fill(); c.stroke();
     }
   }
+}
+
+function crate(c: Ctx, x: number, y: number, item: string) {
+  ink(c);
+  shadow(c, x, y, 12, 4);
+  box(c, x - 10, y - 8, 20, 10, 14, '#d9a86c', '#b8844f');
+  c.fillStyle = '#8a5a3c';
+  c.fillRect(x - 2, y - 22, 4, 10);
+  label(c, item, x, y - 26);
 }
 
 function chair(c: Ctx, x: number, y: number, facingRight: boolean) {

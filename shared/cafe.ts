@@ -40,6 +40,8 @@ export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
 ];
 export const COUNTER: Rect = { x: 1, y: 4, w: 10.6, h: 0.9 };
 export const REGISTER: Rect = { x: 2, y: 4, w: 1.2, h: 0.9 };
+export const TABLET: Rect = { x: 10.3, y: 4, w: 0.9, h: 0.9 };
+export const TABLET_LABEL = 'Use tablet (shop & staff)';
 export const DOOR = { x: 10, y: 12.5 };
 export const QUEUE = (i: number) => ({ x: 2.6, y: 5.5 + i * 0.85 });
 export const STANDING = (i: number) => ({ x: 5 + (i % 6) * 0.9, y: 5.6 });
@@ -49,6 +51,10 @@ export interface FurnitureDef { name: string; price: number; attr: number; w: nu
 export const FURNITURE: Record<string, FurnitureDef> = {
   table: { name: 'Café table', price: 40, attr: 2, w: 1, h: 1, seats: [[-0.65, 0.5], [1.65, 0.5]] },
   plant: { name: 'Potted fern', price: 15, attr: 2, w: 0.8, h: 0.8 },
+  lamp: { name: 'Floor lamp', price: 25, attr: 2, w: 0.6, h: 0.6 },
+  rug: { name: 'Woven rug', price: 30, attr: 3, w: 2.2, h: 1.4, floor: true },
+  shelf: { name: 'Bookshelf', price: 70, attr: 4, w: 1.4, h: 0.6 },
+  sofa: { name: 'Velvet sofa', price: 90, attr: 5, w: 2, h: 0.9 },
 };
 
 export const hasStation = (s: State, k: StationKind) => k !== 'dishReturn' || s.upgrades.includes('dishReturn');
@@ -165,6 +171,11 @@ export function targets(s: State, pid: string): Target[] {
     s.mugs = s.mugs.filter((x) => x !== m);
     p.held = { k: 'mugs', n: (h?.k === 'mugs' ? h.n : 0) + 1 };
   });
+  for (const b of s.boxes) if (!h) add({ x: b.x - 0.3, y: b.y - 0.3, w: 0.6, h: 0.6 }, `Unpack ${b.qty} ${b.item}`, () => {
+    s.inv[b.item] += b.qty;
+    s.boxes = s.boxes.filter((x) => x !== b);
+  });
+  add(TABLET, TABLET_LABEL); // client opens the tablet panel; nothing to do server-side
   for (const st of s.stains) if (!h) add({ x: st.x, y: st.y, w: 0, h: 0 }, 'Scrub stain', () => { s.stains = s.stains.filter((x) => x !== st); });
 
   return out.sort((a, b) => a.d - b.d);
