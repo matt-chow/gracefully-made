@@ -83,7 +83,7 @@ export const newState = (): State => ({
   furniture: [
     { id: 1, kind: 'table', x: 4.5, y: 8, zone: 'cafe' },
     { id: 2, kind: 'table', x: 8, y: 10.3, zone: 'cafe' },
-    { id: 3, kind: 'table', x: 14.5, y: 6.5, zone: 'cafe' },
+    { id: 3, kind: 'table', x: 13, y: 6.5, zone: 'cafe' },
     { id: 4, kind: 'table', x: 15, y: 10, zone: 'cafe' },
     { id: 5, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' },
   ],

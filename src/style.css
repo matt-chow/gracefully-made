@@ -88,3 +88,39 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .locked { opacity: .75; }
 .tablet h3 { margin: 10px 0 2px; font-size: 15px; }
 .mini.off { opacity: .5; text-decoration: line-through; }
+
+/* recipe book: an open leather-bound spread */
+.book { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto;
+  background: #7a2e2e; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 5px 0 var(--ink); padding: 12px; }
+.pages { display: grid; grid-template-columns: 1fr 1fr; background: #fffaf0; border: 3px solid var(--ink); border-radius: 6px; }
+.page { position: relative; padding: 16px 18px 28px; min-height: 320px; font-size: 14px; line-height: 1.45; }
+.page + .page { border-left: 2px solid #c9b48f; box-shadow: inset 8px 0 10px -8px rgba(31, 23, 32, .35); }
+.page h2 { margin: 0; font-size: 22px; color: #7a2e2e; }
+.page .head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.page canvas { width: 72px; height: 72px; background: var(--cream-2); border: 2px solid var(--ink); border-radius: 50%; image-rendering: pixelated; flex: none; }
+.page .price { margin: 0; font-weight: 600; color: var(--moss); }
+.page ol { margin: 6px 0 0; padding-left: 20px; }
+.page li { margin: 5px 0; }
+.page kbd, .help kbd, .hint kbd { background: var(--ink); color: var(--cream); border-radius: 4px; padding: 0 5px; font-family: inherit; font-size: .9em; }
+.page .lock { margin: 4px 0; padding: 4px 8px; border-radius: 6px; background: var(--cream-2); font-weight: 600; }
+.page.locked h2, .page.locked ol { opacity: .78; }
+.page .num { position: absolute; bottom: 4px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12px; color: #6b5a50; }
+.page.intro .kicker { margin: 0; text-transform: uppercase; letter-spacing: 2px; font-size: 12px; font-weight: 700; color: var(--moss); }
+.page.intro h2 { font-size: 28px; margin-bottom: 8px; }
+.page.intro .sig { margin-top: 18px; color: #6b5a50; }
+.book-nav { display: flex; justify-content: space-between; margin-top: 10px; }
+.book-nav .mini { font-size: 14px; padding: 3px 12px; }
+.book-nav .mini:disabled { opacity: .5; }
+.hint { margin: 0 0 6px; font-size: 13px; }
+@media (max-width: 640px) { .pages { grid-template-columns: 1fr; } .page + .page { border-left: 0; border-top: 2px solid #c9b48f; box-shadow: none; } .page { min-height: 0; } }
+
+/* quick info guide: sits to the side so the labelled café stays visible */
+.help { position: absolute; left: 16px; top: 64px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 140px); overflow: auto; padding: 12px 16px; font-size: 14px; line-height: 1.45; }
+.help-head { display: flex; justify-content: space-between; align-items: center; }
+.help h2 { margin: 0; font-size: 20px; color: var(--brick); }
+.help h3 { margin: 10px 0 2px; font-size: 15px; }
+.help p { margin: 6px 0; }
+.help ul.keys { list-style: none; padding: 0; margin: 4px 0; }
+.help ul.keys li { margin: 3px 0; }
+.help ol { margin: 4px 0; padding-left: 20px; }
+.help .tip { background: var(--cream-2); border-radius: 6px; padding: 4px 8px; }

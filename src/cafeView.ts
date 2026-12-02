@@ -1,5 +1,5 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, drawChar, ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
@@ -179,6 +179,15 @@ function counter(c: Ctx) {
   rr(c, tx, ty - 12, TABLET.w * T - 12, 16, 3, '#2f3a3f');
   c.fillStyle = '#a9d0de';
   c.fillRect(tx + 3, ty - 9, TABLET.w * T - 18, 10);
+  // open recipe book: leather cover peeking out under two cream pages
+  const bx = BOOK.x * T + 3, by = BOOK.y * T - 0.85 * T - 2, bw = BOOK.w * T - 6;
+  rr(c, bx - 2, by - 10, bw + 4, 13, 3, '#7a2e2e');
+  rr(c, bx, by - 12, bw / 2, 12, 2, '#fffaf0');
+  rr(c, bx + bw / 2, by - 12, bw / 2, 12, 2, '#fffaf0');
+  c.fillStyle = '#c9b48f';
+  for (let i = 0; i < 3; i++) { c.fillRect(bx + 3, by - 9 + i * 3, bw / 2 - 6, 1); c.fillRect(bx + bw / 2 + 3, by - 9 + i * 3, bw / 2 - 6, 1); }
+  c.fillStyle = '#e0a43a';
+  c.fillRect(bx + bw / 2 - 1, by - 12, 2, 16); // ribbon bookmark
 }
 
 export function drawFurniture(c: Ctx, kind: string, x: number, y: number, w: number, d: number, t: number) {

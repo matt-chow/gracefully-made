@@ -9,10 +9,17 @@ export const STREET_DOOR = { x: 25, y: 6.4 };
 
 export type Themed = 'library' | 'boardgame' | 'lounge' | 'gym';
 
-/** Unlockable rooms off the café. `door` is where their doorway sits on the café's side walls. */
+/** Upstairs rooms: one flight each of a split staircase in the café's back-right corner (solid; walk into its foot to climb). */
+// shortcut: guests path in straight lines and old saves may have furniture here, so both can overlap the stairs; add pathing/migration if it bothers players.
+export const STAIRS: Partial<Record<Themed, Rect>> = {
+  library: { x: 15.4, y: 4.4, w: 1.4, h: 4 },
+  boardgame: { x: 17.2, y: 4.4, w: 1.4, h: 4 },
+};
+
+/** Unlockable rooms off the café. `door` is where you stand to enter: a side-wall doorway, or the foot of the stairs. */
 export const THEMED: Record<Themed, { name: string; price: number; attr: number; door: { x: number; y: number } }> = {
-  library: { name: 'Dark Academia Library', price: 400, attr: 8, door: { x: 19, y: 6.4 } },
-  boardgame: { name: 'Boardgame Café', price: 700, attr: 10, door: { x: 19, y: 8.6 } },
+  library: { name: 'Dark Academia Library', price: 400, attr: 8, door: { x: 16.1, y: 8.9 } },
+  boardgame: { name: 'Boardgame Café', price: 700, attr: 10, door: { x: 17.9, y: 8.9 } },
   lounge: { name: 'Overnight Study Lounge', price: 1200, attr: 12, door: { x: 19, y: 10.8 } },
   gym: { name: 'Rock Climbing Gym', price: 1800, attr: 15, door: { x: 1, y: 11.4 } },
 };
@@ -34,7 +41,7 @@ export const ZONES: Record<ZoneId, Zone> = {
   cafe: {
     w: 20, h: 14,
     walk: { x: 1.3, y: 1.4, w: 17.4, h: 11.4 },
-    solids: [],
+    solids: Object.values(STAIRS),
     exits: [{ r: { x: 9, y: 12.65, w: 2, h: 0.6 }, to: 'street', spawn: { x: STREET_DOOR.x, y: 7.3 }, dir: 0 }],
   },
   library: room([{ x: 2.4, y: 4, w: 2.6, h: 1 }, { x: 9, y: 4, w: 2.6, h: 1 }, { x: 5.6, y: 1, w: 2.8, h: 0.9 }]),
@@ -43,11 +50,16 @@ export const ZONES: Record<ZoneId, Zone> = {
   gym: room([{ x: 9.4, y: 6.6, w: 2.4, h: 0.7 }]),
 };
 
-// Themed rooms all enter from their bottom doorway and lead back to their door in the café.
+// Themed rooms all enter from their bottom doorway and lead back to their door (or stair foot) in the café.
 for (const [id, z] of Object.entries(THEMED) as [Themed, (typeof THEMED)[Themed]][]) {
-  const left = z.door.x < 10;
-  ZONES.cafe.exits.push({ r: { x: left ? 0.7 : 18.5, y: z.door.y - 0.45, w: 0.8, h: 0.9 }, to: id, spawn: { x: 7, y: 8.2 }, dir: 3 });
-  ZONES[id].exits.push({ r: { x: 6, y: 8.65, w: 2, h: 0.6 }, to: 'cafe', spawn: { x: left ? 2 : 18, y: z.door.y }, dir: left ? 2 : 1 });
+  const left = z.door.x < 10, st = STAIRS[id];
+  const r = st ? { x: st.x + 0.1, y: st.y + st.h, w: st.w - 0.2, h: 0.4 } : { x: left ? 0.7 : 18.5, y: z.door.y - 0.45, w: 0.8, h: 0.9 };
+  ZONES.cafe.exits.push({ r, to: id, spawn: { x: 7, y: 8.2 }, dir: 3 });
+  ZONES[id].exits.push({
+    r: { x: 6, y: 8.65, w: 2, h: 0.6 }, to: 'cafe',
+    spawn: st ? { x: z.door.x, y: z.door.y + 0.6 } : { x: left ? 2 : 18, y: z.door.y },
+    dir: st ? 0 : left ? 2 : 1,
+  });
 }
 
 export const R = 0.3; // character collision radius

@@ -2,7 +2,7 @@
 import { randomLook, type Dir, type State, type ZoneId } from '../shared/state.ts';
 import { STREET_DOOR, ZONES } from '../shared/world.ts';
 import { box, brick, drawChar, ink, INK, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
-import { cafeDoors, zoneGround, zoneProps } from './zones.ts';
+import { cafeDoors, cafeStairs, zoneGround, zoneProps } from './zones.ts';
 
 export interface Drawable { y: number; draw: () => void }
 
@@ -27,7 +27,7 @@ export function drawGround(c: Ctx, s: State, zone: ZoneId, t: number) {
 export function props(c: Ctx, _s: State, zone: ZoneId, t: number): Drawable[] {
   if (zone === 'street') return streetProps(c, t);
   if (zone !== 'cafe') return zoneProps(c, zone, t);
-  return [{ y: 13.2, draw: () => cafeFrontWall(c) }];
+  return [{ y: 13.2, draw: () => cafeFrontWall(c) }, ...cafeStairs(c, _s, t)];
 }
 
 // ───────────────────────────── Street ─────────────────────────────

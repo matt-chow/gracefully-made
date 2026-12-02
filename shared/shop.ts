@@ -26,7 +26,8 @@ const KEEP_CLEAR: Rect[] = [
   { x: 1.5, y: 4.9, w: 2.4, h: 7 },
   { x: 8.6, y: 10.6, w: 2.8, h: 3 },
   { x: 1, y: 4.9, w: 11, h: 1.2 },
-  { x: 17.2, y: 5.6, w: 2, h: 6 }, // themed-room doors on the right wall
+  { x: 15.2, y: 8.3, w: 3.6, h: 1.6 }, // foot of the stairs up to the library & boardgame café
+  { x: 17.2, y: 9.8, w: 2, h: 2 }, // lounge door on the right wall
 ];
 
 export function canPlace(s: State, kind: string, x: number, y: number, zone: ZoneId = 'cafe') {

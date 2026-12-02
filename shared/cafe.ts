@@ -42,6 +42,8 @@ export const COUNTER: Rect = { x: 1, y: 4, w: 10.6, h: 0.9 };
 export const REGISTER: Rect = { x: 2, y: 4, w: 1.2, h: 0.9 };
 export const TABLET: Rect = { x: 10.3, y: 4, w: 0.9, h: 0.9 };
 export const TABLET_LABEL = 'Use tablet (shop & staff)';
+export const BOOK: Rect = { x: 8.9, y: 4, w: 0.9, h: 0.9 };
+export const BOOK_LABEL = 'Read the recipe book';
 export const DOOR = { x: 10, y: 12.5 };
 export const QUEUE = (i: number) => ({ x: 2.6, y: 5.5 + i * 0.85 });
 export const STANDING = (i: number) => ({ x: 5 + (i % 6) * 0.9, y: 5.6 });
@@ -189,6 +191,7 @@ export function targets(s: State, pid: string): Target[] {
     });
   }
   add(TABLET, TABLET_LABEL); // client opens the tablet panel; nothing to do server-side
+  add(BOOK, BOOK_LABEL); // likewise the recipe book
   for (const st of s.stains) if (!h) add({ x: st.x, y: st.y, w: 0, h: 0 }, 'Scrub stain', () => { s.stains = s.stains.filter((x) => x !== st); });
 
   return out.sort((a, b) => a.d - b.d);

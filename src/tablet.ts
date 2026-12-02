@@ -37,7 +37,7 @@ function body(s: State) {
       `<div class="row"><span class="grow">${u.name}<small>${u.blurb}</small></span>${s.upgrades.includes(k) ? '✓' : buy('upgrade', k, u.price)}</div>`).join('');
     return `${staff}<h3>Upgrades</h3>${ups}`;
   }
-  return Object.entries(DRINKS).map(([k, d]) => {
+  return '<p class="hint">📖 Step-by-step instructions are in the recipe book on the counter (<kbd>B</kbd>).</p>' + Object.entries(DRINKS).map(([k, d]) => {
     const on = s.drinks.includes(k);
     return `<div class="row ${on ? '' : 'locked'}"><span class="grow">${d.name} — $${d.price}<small>${on ? d.parts.join(' + ') : `Unlocks at $${d.unlock} revenue (${Math.floor(s.revenue)} so far)`}</small></span></div>`;
   }).join('');

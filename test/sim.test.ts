@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { QUEUE, REGISTER, STATIONS, target } from '../shared/cafe.ts';
 import { act, join, step, type Fx } from '../shared/sim.ts';
 import { canPlace } from '../shared/shop.ts';
-import { attraction } from '../shared/cafe.ts';
-import { THEMED, ZONES } from '../shared/world.ts';
+import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
+import { blocked, inRect, R, STAIRS, THEMED, ZONES } from '../shared/world.ts';
+import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
 
 const fx = (): Fx => ({ toasts: [] });
@@ -123,7 +124,7 @@ assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
 const z = newState();
 join(z, 'p1', 'Ana', {});
 const zp = z.players.p1;
-Object.assign(zp, { zone: 'cafe', x: 18.4, y: THEMED.library.door.y });
+Object.assign(zp, { zone: 'cafe', x: THEMED.library.door.x, y: THEMED.library.door.y });
 assert.equal(target(z, 'p1')?.label, '…Dark Academia Library: $400 to unlock');
 assert.ok(!canPlace(z, 'plant', 5, 5, 'library'), 'cannot furnish a locked room');
 z.money = 500;
@@ -145,4 +146,26 @@ const idle = newState();
 const idleMoney = idle.money;
 for (let t = 0; t < 3600; t += 1) step(idle, 1, fx());
 assert.ok(idle.money >= idleMoney && idle.guests.length < 20, "no penalties, no runaway crowd");
+
+// ── upstairs: library & boardgame are reached by climbing a flight of the café's split staircase ──
+for (const id of ['library', 'boardgame'] as const) {
+  const st = STAIRS[id]!, foot = { x: st.x + st.w / 2, y: st.y + st.h + R + 0.02 };
+  assert.ok(blocked(ZONES.cafe, ZONES.cafe.solids, foot.x, st.y + 1), 'stairs are solid');
+  assert.ok(!blocked(ZONES.cafe, ZONES.cafe.solids, foot.x, foot.y), 'foot of the stairs is reachable');
+  const ex = ZONES.cafe.exits.find((e) => e.to === id)!;
+  assert.ok(inRect(ex.r, foot.x, foot.y), 'walking into the stairs climbs them');
+  const back = ZONES[id].exits.find((e) => e.to === 'cafe')!;
+  assert.ok(!inRect(ex.r, back.spawn.x, back.spawn.y) && !blocked(ZONES.cafe, ZONES.cafe.solids, back.spawn.x, back.spawn.y), 'coming down lands clear of the stairs');
+}
+assert.ok(ZONES.cafe.exits.every((e) => e.to === 'street' || !(['library', 'boardgame'] as string[]).includes(e.to) || e.r.x < 18.5), 'no side-wall doors left for upstairs rooms');
+
+// ── recipe book ──
+const bk = newState();
+join(bk, 'p1', 'Ana', {});
+Object.assign(bk.players.p1, { zone: 'cafe', x: 9.35, y: 5.3 });
+assert.equal(target(bk, 'p1')?.label, BOOK_LABEL);
+assert.match(steps(bk, 'latte').join(' '), /Grinder.*Espresso machine.*Milk steamer.*Register/);
+assert.ok(!steps(bk, 'coldbrew').join(' ').includes('Grinder'), 'cold brew has no espresso step');
+bk.drinks = Object.keys(DRINKS);
+assert.ok(steps(bk, 'mocha').join(' ').includes('press <kbd>2</kbd> to add chocolate'), 'hotkeys match the assembly bar');
 console.log('sim ok');

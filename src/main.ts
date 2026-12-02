@@ -1,10 +1,11 @@
-import { addonsFor, attraction, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, heldName, solids, TABLET_LABEL, target } from '../shared/cafe.ts';
+import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import type { Dir, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
 import { cafeProps, drawFurniture, drawHeld, drawStains, furnitureProps } from './cafeView.ts';
 import { drawChar, label, T } from './draw.ts';
 import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
+import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
@@ -41,6 +42,7 @@ function onMsg(m: ServerMsg) {
     const p = S.players[myId];
     Object.assign(me, { x: p.x, y: p.y, zone: p.zone, dir: p.dir });
     $('hud').classList.remove('hidden');
+    if (!localStorage.getItem('gm.help')) { toggleHelp(true); localStorage.setItem('gm.help', '1'); }
   } else if (m.t === 's') {
     S = m.s;
     for (const [id, p] of Object.entries(S.players)) if (id !== myId) remote(id, p.x, p.y, p.zone, p.dir);
@@ -66,6 +68,8 @@ const IDLE_MS = 30_000;
 let lastInput = performance.now();
 let ambientNow = false, ambientOn = false;
 const wake = () => { lastInput = performance.now(); ambientOn = false; };
+const helpOpen = () => !$('help').classList.contains('hidden');
+const toggleHelp = (on = !helpOpen()) => $('help').classList.toggle('hidden', !on);
 addEventListener('pointerdown', wake);
 
 addEventListener('keydown', (e) => {
@@ -75,11 +79,16 @@ addEventListener('keydown', (e) => {
   wake();
   startAudio();
   if (k === 'i' && !wasAmbient) ambientOn = true;
-  if (k === 'escape') { closeTablet(); build = null; }
+  if (k === 'escape') { closeTablet(); closeBook(); toggleHelp(false); build = null; }
   if (k === 't' && S) tabletOpen() ? closeTablet() : openTablet();
+  if (k === 'b' && S) bookOpen() ? closeBook() : openBook(S.drinks.at(-1));
+  if (k === 'h' || k === '?') toggleHelp();
+  if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
   if (!keys.has(k) && S && (k === 'e' || k === ' ')) {
     e.preventDefault();
-    if (target(local(), myId)?.label === TABLET_LABEL) openTablet();
+    const label = target(local(), myId)?.label;
+    if (label === TABLET_LABEL) openTablet();
+    else if (label === BOOK_LABEL) openBook();
     else { syncPos(); send({ t: 'use' }); }
   }
   const addon = S && /^[1-9]$/.test(k) ? addonsFor(S)[+k - 1] : undefined;
@@ -224,6 +233,10 @@ function render(t: number) {
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
+  if (helpOpen() && me.zone === 'cafe') { // quick info: name everything you can use
+    const spots = [...STATIONS.filter((st) => hasStation(S!, st.kind)), { r: REGISTER, name: 'Register' }, { r: TABLET, name: 'Tablet' }, { r: BOOK, name: 'Recipe book' }];
+    spots.forEach(({ r, name }, i) => label(ctx, name, (r.x + r.w / 2) * T, r.y * T - (r.y < 2 ? 30 : 40) - (i % 2) * 11, '#ffd98a'));
+  }
 
   if (build && build !== 'sell' && me.zone !== 'street' && mouse.sx >= 0) {
     const g = ghost(build), d = FURNITURE[build];
@@ -265,8 +278,9 @@ function frame(now: number) {
   fade = Math.max(0, fade - dt * 2.5);
   render(now / 1000);
   hud();
-  if (S) renderTablet(S);
-  const amb = ambientOn || now - lastInput > IDLE_MS;
+  if (S) { renderTablet(S); renderBook(S); }
+  // Don't fade the HUD out from under someone who's reading.
+  const amb = ambientOn || (now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen());
   if (amb !== ambientNow || me.zone !== moodZone) {
     ambientNow = amb;
     moodZone = me.zone;
@@ -287,6 +301,10 @@ lobby().then(({ code, name, look }) => {
   music.onclick = () => { toggleMusic(); showMusic(); };
   $('ambient-btn').onclick = (e) => { e.stopPropagation(); ambientOn = true; };
   $('shop-btn').onclick = () => (tabletOpen() ? closeTablet() : openTablet());
+  initBook();
+  $('book-btn').onclick = () => (bookOpen() ? closeBook() : openBook(S?.drinks.at(-1)));
+  $('help-btn').onclick = () => toggleHelp();
+  $('help-close').onclick = () => toggleHelp(false);
   send = connect(code, () => ({ t: 'hello', id: myId, name, look }), onMsg, (s) => ($('status').textContent = s));
   requestAnimationFrame(frame);
 });

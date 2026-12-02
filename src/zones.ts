@@ -1,7 +1,7 @@
 // The four unlockable rooms: shared shell (floor, walls, doorway) plus a themed set and ambient regulars.
 import { unlocked } from '../shared/cafe.ts';
 import { randomLook, type Dir, type Look, type State } from '../shared/state.ts';
-import { THEMED, ZONES, type Themed } from '../shared/world.ts';
+import { STAIRS, THEMED, ZONES, type Themed } from '../shared/world.ts';
 import { box, drawChar, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
 
@@ -20,7 +20,10 @@ export function zoneGround(c: Ctx, zone: Themed, t: number) {
   ink(c);
   c.fillStyle = th.floor(c);
   c.fillRect(T, T, W - 2 * T, H - 2 * T);
-  rr(c, 6 * T, 8.7 * T, 2 * T, 0.6 * T, 4, th.trim);
+  if (STAIRS[zone]) {
+    // Upstairs rooms: the doorway is a stairwell dropping back down to the café.
+    for (let i = 0; i < 4; i++) rr(c, 6 * T, (8.3 + i * 0.22) * T, 2 * T, 0.3 * T, 0, ['#8a6a4a', '#6b4a33', '#4e3424', '#2f2019'][i]);
+  } else rr(c, 6 * T, 8.7 * T, 2 * T, 0.6 * T, 4, th.trim);
   box(c, 0, 0, W, T, th.wallH * T, th.top, th.wall);
   rr(c, 0, 0.5 * T, W, 0.5 * T, 0, th.trim);
   DECOR[zone].wall(c, t);
@@ -35,13 +38,52 @@ export function zoneProps(c: Ctx, zone: Themed, t: number): Drawable[] {
     ink(c);
     box(c, 0, 9 * T, 6 * T, T, 0.6 * T, th.top, th.wall);
     box(c, 8 * T, 9 * T, 6 * T, T, 0.6 * T, th.top, th.wall);
+    if (STAIRS[zone]) label(c, '▼ Downstairs to the café', 7 * T, 8.2 * T);
   } };
   return [front, ...ZONES[zone].solids.map((r, i) => ({ y: r.y + r.h, draw: () => DECOR[zone].solid(c, r.x * T, r.y * T, r.w * T, r.h * T, i, t) })), ...regulars(c, zone, t)];
+}
+
+/** Split staircase in the café: one flight per upstairs room. Locked flights are roped off with a price tag. */
+export function cafeStairs(c: Ctx, s: State, t: number): Drawable[] {
+  return (Object.entries(STAIRS) as [Themed, NonNullable<(typeof STAIRS)[Themed]>][]).map(([z, r], n) => ({ y: r.y + r.h, draw: () => {
+    const x = r.x * T, w = r.w * T, N = 7, sh = (r.h * T) / N, rise = 0.24 * T;
+    const open = unlocked(s, z), room = THEMED[z];
+    ink(c);
+    shadow(c, x + w / 2, (r.y + r.h) * T, w / 2 + 4, 5);
+    for (let i = 0; i < N; i++) { // back (tallest) to front so each riser overlaps the one behind it
+      const k = i / (N - 1);
+      box(c, x, r.y * T + i * sh, w, sh, (N - i) * rise, i % 2 ? '#a9784e' : '#b98657', `rgb(${110 - k * 25},${74 - k * 18},${50 - k * 12})`);
+    }
+    const top = r.y * T - N * rise;
+    const tread = (i: number) => r.y * T + i * sh - (N - i) * rise; // y of step i's top surface
+    c.strokeStyle = '#3b2418'; c.lineWidth = 2;
+    for (const rx of [x + 3, x + w - 3]) { // banisters: posts on every other step, rail across their tops
+      c.beginPath(); c.moveTo(rx, tread(0) - 14); c.lineTo(rx, tread(N - 1) - 14);
+      for (let i = 0; i < N; i += 2) { c.moveTo(rx, tread(i)); c.lineTo(rx, tread(i) - 14); }
+      c.stroke();
+    }
+    ink(c);
+    if (open) {
+      c.fillStyle = `rgba(255,217,138,${0.3 + 0.12 * Math.sin(t * 2)})`;
+      c.fillRect(x + 4, top + 2, w - 8, sh * 2);
+    } else {
+      const fy = (r.y + r.h) * T - rise - 6;
+      for (const px of [x + 3, x + w - 3]) rr(c, px - 3, fy - 16, 6, 18, 2, '#e0a43a');
+      c.strokeStyle = '#a8323a'; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(x + 3, fy - 12); c.quadraticCurveTo(x + w / 2, fy, x + w - 3, fy - 12); c.stroke();
+      ink(c);
+      rr(c, x + w / 2 - 5, fy - 8, 10, 9, 2, '#e0a43a');
+    }
+    const ly = top - 8 - (n ? 0 : 30); // flights sit side by side: stagger so the labels don't overlap
+    label(c, `▲ ${room.name}`, x + w / 2, ly, '#f4ead5');
+    if (!open) label(c, `$${room.price} to unlock`, x + w / 2, ly + 14, '#e9dcc0');
+  } }));
 }
 
 /** Doorways on the café's side walls; locked ones get a padlock and a price tag. */
 export function cafeDoors(c: Ctx, s: State, t: number) {
   for (const [z, room] of Object.entries(THEMED) as [Themed, (typeof THEMED)[Themed]][]) {
+    if (STAIRS[z]) continue;
     const x = (room.door.x < 10 ? 0 : 19) * T, y = (room.door.y - 0.5) * T;
     const open = unlocked(s, z);
     ink(c);
