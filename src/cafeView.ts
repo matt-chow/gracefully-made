@@ -3,6 +3,7 @@ import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, PICKUP, REGISTE
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, drawChar, ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
+import { icon, iconFor, npc } from './sprites.ts';
 
 const looks = new Map<number, Look>();
 const lookFor = (seed: number) => looks.get(seed) ?? (looks.set(seed, randomLook(rng(seed))), looks.get(seed)!);
@@ -65,7 +66,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const moving = !!to || p.moving;
     const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat && g.st === 'drink' ? (seatFacing(s, g.seat) ?? 0) : 3;
     out.push({ y: p.y, draw: () => {
-      drawChar(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving);
+      npc(c, g.seed, dir, t + g.id, moving, p.x * T, p.y * T) || drawChar(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving);
       if (g.st === 'drink' && !moving) drawHeld(c, p.x * T, p.y * T, { k: 'cup', parts: DRINKS[g.drink!].parts }, dir);
       if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!);
       if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, p.x * T, p.y * T - 50, null);
@@ -295,6 +296,7 @@ export function drawCup(c: Ctx, x: number, y: number, parts: string[]) {
 export function drawHeld(c: Ctx, x: number, y: number, h: Held | null, dir: number) {
   if (!h) return;
   const hx = x + (dir === 1 ? -11 : dir === 2 ? 11 : 0), hy = y - 14;
+  if (icon(c, iconFor(h), Math.round(hx) - 8, Math.round(hy) - 12, 16)) return;
   if (h.k === 'cup') drawCup(c, hx, hy, h.parts);
   else if (h.k === 'grounds') { ink(c); portafilter(c, hx, hy); }
   else { ink(c); for (let i = 0; i < Math.min(h.n, 4); i++) mug(c, hx, hy - i * 6); }
@@ -304,7 +306,7 @@ export function drawHeld(c: Ctx, x: number, y: number, h: Held | null, dir: numb
 export function drawIcon(c: Ctx, h: Held | null) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, 32, 32);
-  if (!h) return;
+  if (!h || icon(c, iconFor(h), 0, 0)) return;
   c.setTransform(2, 0, 0, 2, 0, 0);
   drawHeld(c, 8, h.k === 'mugs' ? 26 : 22, h, 0);
 }

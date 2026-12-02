@@ -2,7 +2,11 @@
 import { randomLook, type Dir, type State, type ZoneId } from '../shared/state.ts';
 import { STREET_DOOR, ZONES } from '../shared/world.ts';
 import { box, brick, drawChar, ink, INK, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
+import { car as carSprite, fillTile, npc, tree as treeSprite } from './sprites.ts';
 import { cafeDoors, stairsUp, zoneGround, zoneProps } from './zones.ts';
+
+/** Brick face from the tileset (keeps the procedural fill underneath until it loads). */
+const brickFace = (c: Ctx, x: number, y: number, w: number, h: number) => { if (fillTile(c, 'brick', x, y, w, h)) c.strokeRect(x, y, w, h); };
 
 export interface Drawable { y: number; draw: () => void }
 
@@ -67,6 +71,9 @@ function street(c: Ctx, t: number) {
   });
   c.fillRect(0, FACADE_Y * T, W, 3.2 * T);
   c.fillRect(0, 13.2 * T, W, 2.8 * T);
+  fillTile(c, 'sidewalk', 0, FACADE_Y * T, W, 3.2 * T);
+  fillTile(c, 'sidewalk', 0, 13.2 * T, W, 2.8 * T);
+  fillTile(c, 'curb', 0, 9.25 * T - 32, W, 32);
   // curbs
   c.fillStyle = '#8a8378';
   c.fillRect(0, 9.05 * T, W, 0.2 * T);
@@ -77,14 +84,18 @@ function street(c: Ctx, t: number) {
     g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(5, 9, 2, 2); g.fillRect(21, 25, 2, 1); g.fillRect(14, 3, 1, 1);
   });
   c.fillRect(0, 9.25 * T, W, 3.9 * T);
-  c.fillStyle = '#e9c45a';
-  for (let x = 0; x < W; x += 2 * T) c.fillRect(x + 8, 11.15 * T, T, 4);
+  if (fillTile(c, 'asphalt', 0, 9.25 * T, W, 3.9 * T)) fillTile(c, 'laneLine', 0, 11.15 * T + 2 - 16, W, 32);
+  else {
+    c.fillStyle = '#e9c45a';
+    for (let x = 0; x < W; x += 2 * T) c.fillRect(x + 8, 11.15 * T, T, 4);
+  }
   // crosswalk in front of the café
   c.fillStyle = '#e9e2d4';
   for (let y = 9.5; y < 13; y += 0.55) c.fillRect((STREET_DOOR.x - 1.2) * T, y * T, 2.4 * T, 0.3 * T);
   // far hedge
   c.lineWidth = 2;
   box(c, 0, 15.2 * T, W, 0.8 * T, 0.7 * T, '#5e8a4f', '#46703c');
+  if (fillTile(c, 'grass', 0, 14.5 * T, W, 1.5 * T)) fillTile(c, 'shrub', 0, 14.3 * T, W, T);
 }
 
 function building(c: Ctx, b: Building, t: number) {
@@ -93,6 +104,8 @@ function building(c: Ctx, b: Building, t: number) {
   // roof strip + facade
   box(c, x, top, w, 0.4 * T, 0, '#3b2a22', '#3b2a22');
   rr(c, x, top, w, gy - top, 0, b.brick ? brick(c, b.wall, 'rgba(60,25,20,.45)') : b.wall);
+  if (b.name === 'Gracefully Made') brickFace(c, x, top, w, gy - top);
+  fillTile(c, 'roof', x - 4, top - 0.6 * T, w + 8, 0.6 * T); // pitched roof edge above the cornice
   rr(c, x - 3, top - 4, w + 6, 8, 2, b.trim); // cornice
   // upper windows
   const nw = Math.round(w / T / 3.2), wx = (w / T - (nw - 1) * 3 - 1.2) / 2;
@@ -175,14 +188,14 @@ function streetProps(c: Ctx, t: number): Drawable[] {
   for (const x of [4.5, 13.5, 36.5, 47, 57.5]) out.push({ y: 8.95, draw: () => lamp(c, x * T, 8.95 * T) });
   for (const x of [9, 18.6, 31.4, 52]) out.push({ y: 8.7, draw: () => tree(c, x * T, 8.7 * T, t) });
   out.push({ y: 6.9, draw: () => sandwichBoard(c, 27.3 * T, 6.9 * T) });
-  for (const car of CARS) {
+  CARS.forEach((car, i) => {
     const x = wrap(car.off + t * car.speed, W + 12) - 6;
-    out.push({ y: car.lane, draw: () => drawCar(c, x * T, car.lane * T, car.color, car.speed < 0, t) });
-  }
-  for (const p of PEDS) {
-    const x = wrap(p.off + t * p.speed, W + 6) - 3;
-    out.push({ y: p.y, draw: () => drawChar(c, x * T, p.y * T, p.look, (p.speed < 0 ? 1 : 2) as Dir, t + p.off, true) });
-  }
+    out.push({ y: car.lane, draw: () => carSprite(c, i, x * T, car.lane * T + 8, car.speed < 0) || drawCar(c, x * T, car.lane * T, car.color, car.speed < 0, t) });
+  });
+  PEDS.forEach((p, i) => {
+    const x = wrap(p.off + t * p.speed, W + 6) - 3, dir = (p.speed < 0 ? 1 : 2) as Dir;
+    out.push({ y: p.y, draw: () => npc(c, i, dir, t + p.off, true, x * T, p.y * T) || drawChar(c, x * T, p.y * T, p.look, dir, t + p.off, true) });
+  });
   return out;
 }
 
@@ -195,6 +208,7 @@ function lamp(c: Ctx, x: number, y: number) {
 }
 
 function tree(c: Ctx, x: number, y: number, t: number) {
+  if (treeSprite(c, x, y)) return;
   ink(c);
   shadow(c, x, y, 18, 6);
   box(c, x - 14, y - 10, 28, 10, 8, '#6b4a33', '#8a5a3c'); // planter
@@ -263,6 +277,7 @@ function cafe(c: Ctx, _s: State, t: number) {
   // back wall: tall brick face with wainscot, chalkboard, string lights
   ink(c);
   box(c, 0, 0, W, T, WALL_H * T, '#3b2a22', brick(c, '#a9503a', 'rgba(60,25,20,.5)'));
+  brickFace(c, 0, T - WALL_H * T, W, WALL_H * T);
   rr(c, 0, 0.35 * T, W, 0.65 * T, 0, '#6b4a33');
   rr(c, 13.4 * T, -1.2 * T, 3.4 * T, 1.5 * T, 3, '#2f3a3f'); // chalkboard
   c.fillStyle = '#f4ead5';
@@ -299,4 +314,6 @@ function cafeFrontWall(c: Ctx) {
   const face = brick(c, '#a9503a', 'rgba(60,25,20,.5)');
   box(c, 0, (H - 1) * T, 9 * T, T, 0.6 * T, '#3b2a22', face);
   box(c, 11 * T, (H - 1) * T, 9 * T, T, 0.6 * T, '#3b2a22', face);
+  brickFace(c, 0, (H - 0.6) * T, 9 * T, 0.6 * T);
+  brickFace(c, 11 * T, (H - 0.6) * T, 9 * T, 0.6 * T);
 }

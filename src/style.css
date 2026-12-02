@@ -132,3 +132,18 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .slot canvas { width: 48px; height: 48px; image-rendering: pixelated; }
 .slot kbd { position: absolute; left: 3px; top: 1px; font: 600 11px Fredoka, system-ui, sans-serif; opacity: .7; }
 .slot b { position: absolute; right: 4px; bottom: 1px; font-size: 13px; text-shadow: 1px 1px 0 var(--cream); }
+
+/* Pixel-art frames: HUD panels, toasts and hotbar slots use the baked nine-slice panels (lobby card stays cream). */
+.panel:not(.card), .toast, .slot {
+  background: #3d4a63; color: var(--cream); border: 8px solid transparent; border-radius: 0;
+  border-image: url(/assets/panel.png) 8 fill / 8px stretch; image-rendering: pixelated; box-shadow: 0 3px 0 rgba(20, 19, 34, .55);
+}
+.slot { width: 64px; height: 64px; }
+.slot.on { background: #3d4a63; outline: none; border-image-source: url(/assets/panel-on.png); }
+.slot kbd { left: 1px; top: -3px; opacity: .85; }
+.slot b { right: 1px; bottom: -3px; text-shadow: 1px 1px 0 var(--ink); }
+.toast { padding: 2px 6px; }
+.status { color: #f7cf71; }
+.help h2 { color: #f7cf71; }
+.help .tip { color: var(--text); }
+.row { border-bottom-color: rgba(233, 220, 192, .35); }

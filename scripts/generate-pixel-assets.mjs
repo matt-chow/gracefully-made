@@ -582,16 +582,15 @@ tileDrawers.forEach((draw, i) => {
 const cars = image(480, 48);
 CARS.forEach((paint, i) => blit(cars, car(paint), i * 96));
 
-const ui = image(48, 24);
-blit(ui, panel(false));
-blit(ui, panel(true), 24);
 
 const assets = [
   ['icons.png', icons, 384, 32],
   ['chars.png', chars, 256, 288],
   ['tiles.png', tiles, 288, 32],
   ['cars.png', cars, 480, 48],
-  ['ui.png', ui, 48, 24],
+  // Separate files so CSS border-image can nine-slice them directly.
+  ['panel.png', panel(false), 24, 24],
+  ['panel-on.png', panel(true), 24, 24],
   ['tree.png', tree(), 64, 96],
 ];
 const directory = new URL('../public/assets/', import.meta.url);
@@ -605,5 +604,5 @@ for (const [name, , width, height] of assets) {
   assert.equal(file.readUInt32BE(16), width, name);
   assert.equal(file.readUInt32BE(20), height, name);
 }
-console.log('Generated and verified six PNGs in public/assets/');
+console.log(`Generated and verified ${assets.length} PNGs in public/assets/`);
 for (const [name, , width, height] of assets) console.log(`  ${name}  ${width}x${height}`);

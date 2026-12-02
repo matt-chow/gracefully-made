@@ -1,6 +1,7 @@
 import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
+import { iconsReady } from './sprites.ts';
 import type { Dir, Held, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
 import { cafeProps, drawFurniture, drawHeld, drawIcon, drawStains, furnitureProps } from './cafeView.ts';
@@ -218,7 +219,7 @@ function hotbar() {
   for (let i = 0; i < SLOTS; i++) {
     const on = i === (p.slot ?? 0);
     const h: Held | null = on ? p.held : p.bag?.[i] ?? null;
-    const key = `${on}${JSON.stringify(h)}`;
+    const key = `${on}${iconsReady()}${JSON.stringify(h)}`;
     if (slotKeys[i] === key) continue;
     slotKeys[i] = key;
     const b = bar.children[i] as HTMLElement;
