@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 const NAVY = '#141322';
 const GLINT = '#fff8e6';
-const SHADOW = '#00000050';
+const SHADOW = '#14132250';
 // Each ramp runs from shade to base to light.
 const STEEL = ['#526278', '#899fb0', '#c9dde0'];
 const CERAMIC = ['#8d9bb0', '#d5dfe3', '#f6f1df'];
@@ -21,15 +21,6 @@ const CARS = [
   ['#3b4579', '#5b6fb5', '#8f9fda'],
   ['#a99d99', '#f2ede1', '#fff9e9'],
 ];
-const PEOPLE = [
-  [['#a65d51', '#db9272', '#f6b58c'], ['#422936', '#67383a', '#955346'], CARS[1]],
-  [['#643e42', '#995f4d', '#c2815c'], ['#211a2c', '#39263a', '#573b52'], CARS[2]],
-  [['#ad6f62', '#e0a181', '#ffca9a'], ['#815143', '#ba8755', '#e8b974'], CARS[3], CARS[0]],
-  [['#825044', '#b47456', '#dfa178'], ['#302334', '#523044', '#794857'], CARS[0]],
-  [['#b07062', '#e9ac8e', '#ffd3a6'], ['#545568', '#85838e', '#b9afb0'], CARS[1], CARS[3]],
-  [['#57333d', '#845043', '#b07558'], ['#37253a', '#593447', '#875069'], CARS[4]],
-];
-
 const image = (w, h) => ({ w, h, data: Buffer.alloc(w * h * 4) });
 const colors = new Map();
 
@@ -136,15 +127,19 @@ function beans(s) {
 }
 
 function grounds(s) {
-  polygon(s, [[8, 20], [11, 15], [14, 14], [16, 9], [19, 12], [21, 17], [24, 20], [22, 24], [10, 24]], COFFEE[0]);
-  polygon(s, [[9, 21], [12, 16], [15, 15], [16, 10], [19, 13], [21, 18], [23, 21], [17, 23]], COFFEE[1]);
+  rect(s, 7, 14, 19, 5, COFFEE[0]);
+  ellipse(s, 16, 19, 9, 5, COFFEE[0]);
+  ellipse(s, 16, 14, 9, 5, COFFEE[1]);
   const random = seeded(14);
-  for (let y = 12; y < 23; y++) {
-    for (let x = 9; x < 24; x++) {
-      if (opaque(s, x, y) && random() < 0.26) px(s, x, y, COFFEE[2]);
+  for (let y = 10; y < 19; y++) {
+    for (let x = 8; x < 25; x++) {
+      if (((x - 16) / 8) ** 2 + ((y - 14) / 4) ** 2 < 1 && random() < 0.32) {
+        px(s, x, y, COFFEE[2]);
+      }
     }
   }
-  px(s, 15, 15, PAPER[2]);
+  line(s, 9, 13, 12, 11, COFFEE[2]);
+  px(s, 12, 11, PAPER[2]);
 }
 
 function portafilter(s) {
@@ -201,8 +196,10 @@ const emptyCup = (s) => mug(s, STEEL);
 const espresso = (s) => mug(s, COFFEE, true);
 function latte(s) {
   mug(s, FOAM);
-  rect(s, 12, 8, 4, 1, CERAMIC[2]);
-  rect(s, 13, 9, 2, 1, CERAMIC[2]);
+  line(s, 11, 8, 14, 9, CERAMIC[2]);
+  line(s, 17, 8, 14, 9, CERAMIC[2]);
+  line(s, 12, 9, 14, 10, CERAMIC[2]);
+  line(s, 16, 9, 14, 10, CERAMIC[2]);
   px(s, 14, 10, CERAMIC[2]);
 }
 const matcha = (s) => mug(s, MATCHA);
@@ -271,61 +268,6 @@ function icon(draw) {
   return result;
 }
 
-function character([skin, hair, outfit, hat], facing, frame) {
-  const result = image(32, 48);
-  const s = image(32, 48);
-  const side = facing === 1 ? -1 : facing === 2 ? 1 : 0;
-  const back = facing === 3;
-  const head = 16 + side;
-  ellipse(result, 16, 45, 12, 2, SHADOW);
-
-  const stride = frame ? 2 : 0;
-  for (const sign of [-1, 1]) {
-    const foot = 16 + sign * (side ? 2 + stride : 4);
-    const end = (sign === -1) === Boolean(frame) ? 44 : 42;
-    rect(s, foot - 2, 35, 5, end - 35, '#384057');
-    ellipse(s, foot, end - 1, 2.5, 1, '#2b2538');
-    px(s, foot - 1, end - 1, '#686578');
-  }
-  ellipse(s, 16, 31, 8, 8, outfit[0]);
-  ellipse(s, 15, 29, 7, 7, outfit[1]);
-  line(s, 11, 27, 10, 32, outfit[2]);
-  dither(s, 14, 34, 6, 2, outfit[0]);
-  const arm = side ? 16 - side * 4 : 8;
-  const armY = frame ? 33 : 31;
-  ellipse(s, arm, armY - 2, 3, 4, outfit[0]);
-  ellipse(s, arm - 1, armY, 2, 2, skin[1]);
-  if (!side) ellipse(s, 23, frame ? 30 : 33, 2, 3, skin[0]);
-  ellipse(s, head, 16, 10, 11, hair[0]);
-  if (back) {
-    ellipse(s, head - 1, 15, 8, 9, hair[1]);
-    line(s, head - 6, 11, head - 2, 8, hair[2]);
-    line(s, head + 2, 14, head + 3, 22, hair[0]);
-    rect(s, head - 2, 25, 5, 2, skin[0]);
-  } else {
-    ellipse(s, head + side * 2, 18, side ? 8 : 9, 8, skin[0]);
-    ellipse(s, head + side * 2 - 1, 17, side ? 7 : 8, 7, skin[1]);
-    line(s, head - 4, 19, head - 3, 21, skin[2]);
-    ellipse(s, head - side * 2, 11, 8, 5, hair[1]);
-    line(s, head - 6, 10, head - 2, 8, hair[2]);
-    if (side) {
-      rect(s, head + side * 5, 16, 2, 2, NAVY);
-    } else {
-      rect(s, head - 5, 16, 2, 2, NAVY);
-      rect(s, head + 3, 16, 2, 2, NAVY);
-    }
-    rect(s, head + side * 6 - 1, 22, 2, 1, skin[0]);
-  }
-  if (hat) {
-    ellipse(s, head, 9, 10, 5, hat[0]);
-    ellipse(s, head - 1, 8, 8, 4, hat[1]);
-    line(s, head - 6, 7, head - 3, 5, hat[2]);
-    rect(s, head + (side < 0 ? -11 : -7), 11, back ? 14 : 18, 2, hat[2]);
-  }
-  outlined(result, s);
-  return result;
-}
-
 function texture(s, seed, ramp, density) {
   const random = seeded(seed);
   rect(s, 0, 0, 32, 32, ramp[1]);
@@ -342,10 +284,13 @@ function wrapPx(s, x, y, color) {
   px(s, (x + 32) % 32, (y + 32) % 32, color);
 }
 
-function brick(s) {
+function brick(s, dark = false) {
+  const [mortar, shade, light, ...reds] = dark
+    ? ['#322632', '#493141', '#876273', '#624552', '#70505e', '#795360']
+    : ['#402b35', '#673c3b', '#bc745c', '#83473e', '#995446', '#a65b4a'];
   const random = seeded(23);
-  rect(s, 0, 0, 32, 32, '#402b35');
-  const reds = ['#83473e', '#995446', '#a65b4a'];
+  rect(s, 0, 0, 32, 32, mortar);
+
   for (let row = 0; row < 4; row++) {
     for (let column = 0; column < 2; column++) {
       const start = column * 16 - 8 * (row % 2);
@@ -353,7 +298,7 @@ function brick(s) {
       for (let y = 1; y < 8; y++) {
         for (let x = 1; x < 16; x++) {
           const worn = random();
-          const color = y === 1 || worn < 0.05 ? '#bc745c' : y === 7 || worn > 0.89 ? '#673c3b' : base;
+          const color = y === 1 || worn < 0.05 ? light : y === 7 || worn > 0.89 ? shade : base;
           wrapPx(s, start + x, row * 8 + y, color);
         }
       }
@@ -482,29 +427,12 @@ function car(paint) {
   return result;
 }
 
-function panel(selected) {
-  const s = image(24, 24);
-  const light = selected ? '#e0a43a' : '#879bb3';
-  const corner = selected ? '#f7cf71' : '#becad6';
-  rect(s, 0, 0, 24, 24, NAVY);
-  rect(s, 2, 2, 20, 20, '#293449');
-  rect(s, 2, 2, 20, 3, light);
-  rect(s, 2, 2, 3, 20, light);
-  line(s, 3, 3, 20, 3, corner);
-  line(s, 3, 3, 3, 20, corner);
-  rect(s, 5, 5, 14, 14, '#52617a');
-  rect(s, 6, 6, 13, 13, '#3d4a63');
-  line(s, 6, 19, 19, 19, NAVY);
-  line(s, 19, 6, 19, 19, NAVY);
-  return s;
-}
-
 function tree() {
   const result = image(64, 96);
   const s = image(64, 96);
   ellipse(result, 32, 91, 24, 4, SHADOW);
-  polygon(s, [[29, 49], [36, 49], [36, 78], [38, 86], [43, 92], [32, 92], [29, 90], [21, 92], [26, 85]], WOOD[0]);
-  polygon(s, [[30, 52], [34, 54], [33, 78], [35, 87], [37, 91], [31, 88], [25, 90], [29, 82]], WOOD[1]);
+  polygon(s, [[29, 49], [36, 49], [36, 78], [38, 86], [43, 91], [32, 91], [29, 89], [21, 91], [26, 85]], WOOD[0]);
+  polygon(s, [[30, 52], [34, 54], [33, 78], [35, 87], [37, 90], [31, 88], [25, 89], [29, 82]], WOOD[1]);
   line(s, 30, 68, 29, 85, WOOD[2]);
   line(s, 32, 72, 33, 83, WOOD[0]);
   ellipse(s, 32, 37, 27, 26, LEAVES[0]);
@@ -558,51 +486,665 @@ function png(s) {
   return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND')]);
 }
 
-const icons = image(384, 32);
-const iconDrawers = [beans, grounds, portafilter, milk, steamedMilk, emptyCup, espresso, latte, matcha, iced, dirtyMug, sponge];
-iconDrawers.forEach((draw, i) => blit(icons, icon(draw), i * 32));
 
-const chars = image(256, 288);
-PEOPLE.forEach((person, row) => {
-  for (let facing = 0; facing < 4; facing++) {
-    for (let frame = 0; frame < 2; frame++) {
-      blit(chars, character(person, facing, frame), (facing * 2 + frame) * 32, row * 48);
+const PANTS = ['#2e3b55', '#4a3a2c', '#5e6b45', '#262226', '#8a8f99'];
+const SHIRTS = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#f2ede1', '#2f3a3f'];
+const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];
+const HAIRS = ['#2b1d16', '#5a3420', '#a0612f', '#e3b25a', '#c94f3b', '#6f6a7a', '#3f6fb3'];
+const GARMENTS = ['shirt', 'hoodie', 'jacket', 'sweater'];
+const OVERLAYS = { apron: '#efe4cc', vestTeal: '#2f8f86', vestNavy: '#2e3b6b' };
+const DIRS = 4;
+const FRAMES = 5;
+
+function mix(a, b, weight) {
+  const from = Buffer.from(a.slice(1), 'hex');
+  const to = Buffer.from(b.slice(1), 'hex');
+  return '#' + Buffer.from(Array.from(from, (value, i) =>
+    Math.round(value + (to[i] - value) * weight))).toString('hex');
+}
+
+function ramp(base) {
+  return [mix(base, '#362137', 0.33), base, mix(base, '#fff0c9', 0.26)];
+}
+
+function sprite(w, h, draw, shadow) {
+  const result = image(w, h);
+  const art = image(w, h);
+  if (shadow) ellipse(result, ...shadow, SHADOW);
+  draw(art);
+  outlined(result, art);
+  return result;
+}
+
+function pose(dir, frame) {
+  const side = [0, -1, 1, 0][dir];
+  const seated = frame === 4;
+  const stride = [0, 1, 0, -1, 0][frame];
+  const body = seated ? 5 : 0;
+  const hands = [
+    [side ? 16 - side * 5 : 8, 29 + body - stride],
+    [side ? 16 + side * 6 : 24, 29 + body + stride],
+  ];
+  return {
+    side, seated, stride, body, hands, passing: frame === 2,
+    back: dir === 3,
+    headX: 16 + side * 2,
+    headY: body - Math.abs(stride),
+  };
+}
+
+function legs(s, { side, seated, stride, passing }, [shade, base, light]) {
+  for (const sign of [-1, 1]) {
+    const step = stride * sign;
+    const x = 16 + sign * (seated ? 5 : 2) + side * step * 3;
+    const bottom = seated ? 37 : 35 + step - Number(passing && sign === -1);
+    rect(s, x - 2, bottom - (seated ? 4 : 7), 5, seated ? 4 : 7, shade);
+    rect(s, x - 2, bottom - (seated ? 4 : 7), 3, seated ? 3 : 6, base);
+    px(s, x - 2, bottom - 3, light);
+    rect(s, x - 2 + Math.min(side, 0), bottom - 1, 5 + Math.abs(side), 2, '#282538');
+    px(s, x - 2, bottom - 1, '#615565');
+  }
+}
+
+function torso(s, { side, back, body }, [shade, base, light], garment) {
+  const y = 21 + body;
+  if (garment === 'hoodie') ellipse(s, 16 - side * 3, y, 7, 3, shade);
+  polygon(s, [[10, y], [22, y], [25, y + 4], [24, y + 8], [21, y + 11],
+    [11, y + 11], [8, y + 8], [7, y + 4]], shade);
+  polygon(s, [[10, y], [21, y], [23, y + 4], [21, y + 8], [11, y + 9],
+    [9, y + 7], [8, y + 4]], base);
+  line(s, 10, y + 2, 9, y + 5, light);
+  line(s, 11, y + 7, 11, y + 9, shade);
+  const front = 16 + side * 4;
+  if (garment === 'jacket' && !back) {
+    rect(s, front - 2, y + 3, 4, 7, shade);
+    rect(s, front - 1, y + 3, 2, 7, '#dfceb5');
+    line(s, front - 4, y + 2, front - 2, y + 5, light);
+    line(s, front + 3, y + 3, front + 2, y + 5, light);
+  }
+  if (garment === 'hoodie' && !back) {
+    rect(s, front - 3, y + 7, 6, 2, shade);
+    rect(s, front - 2, y + 7, 4, 1, light);
+    px(s, front - 2, y + 5, '#f2ede1');
+    px(s, front + 1, y + 6, '#f2ede1');
+  }
+  if (garment === 'sweater') {
+    dither(s, 12, y + 4, 8, 4, light);
+    dither(s, 11, y + 9, 10, 2, base);
+    px(s, 9, y + 6, light);
+    px(s, 22, y + 6, light);
+  }
+}
+
+function overlay(s, { side, back, body }, [shade, base, light], name) {
+  const x = 16 + side * 3;
+  const y = 23 + body;
+  if (name === 'apron') {
+    if (back) {
+      line(s, 12, y, 20, y + 6, base);
+      line(s, 20, y, 12, y + 6, light);
+      rect(s, 10, y + 7, 12, 1, base);
+      rect(s, 15, y + 7, 3, 2, light);
+      return;
+    }
+    line(s, x - 3, y + 3, x - 2, y - 1, light);
+    line(s, x + 2, y - 1, x + 3, y + 3, base);
+    polygon(s, [[x - 3, y + 2], [x + 3, y + 2], [x + 5, y + 9], [x - 5, y + 9]], base);
+    rect(s, x - 1, y + 6, 5, 2, shade);
+    rect(s, x - 1, y + 6, 5, 1, light);
+  } else {
+    polygon(s, [[x - 5, y], [x + 4, y], [x + 6, y + 8], [x - 6, y + 8]], shade);
+    rect(s, x - 4, y + 1, 8, 6, base);
+    line(s, x - 4, y + 1, x - 5, y + 6, light);
+    if (!back) {
+      line(s, x, y + 3, x, y + 7, shade);
+      px(s, x + 2, y + 5, light);
     }
   }
+}
+
+function head(s, { side, back, headX: x, headY: y, hands }, [shade, base, light]) {
+  polygon(s, [[x - 5, y + 4], [x + 5, y + 4], [x + 9, y + 8], [x + 10, y + 16],
+    [x + 8, y + 21], [x + 4, y + 23], [x - 5, y + 23], [x - 9, y + 20],
+    [x - 10, y + 16], [x - 9, y + 8]], shade);
+  polygon(s, [[x - 5, y + 5], [x + 4, y + 5], [x + 8, y + 9], [x + 9, y + 16],
+    [x + 6, y + 21], [x - 5, y + 21], [x - 8, y + 18], [x - 9, y + 12],
+    [x - 8, y + 8]], base);
+  line(s, x - 7, y + 10, x - 8, y + 15, light);
+  if (!back) {
+    for (const eye of side ? [x + side * 4 - 1] : [x - 5, x + 3]) {
+      rect(s, eye, y + 16, 2, 3, NAVY);
+    }
+    px(s, x - 6, y + 19, mix(base, '#d77865', 0.32));
+    px(s, x + 6, y + 19, mix(base, '#d77865', 0.32));
+    line(s, x + side * 4 - 1, y + 20, x + side * 4, y + 20, shade);
+  }
+  for (const [hx, hy] of hands) {
+    rect(s, hx - 1, hy - 1, 3, 3, shade);
+    rect(s, hx - 1, hy - 1, 2, 2, base);
+    px(s, hx - 1, hy - 1, light);
+  }
+}
+
+function hair(s, { side, back, headX: x, headY: y }, [shade, base, light], style) {
+  if (style === 1) {
+    for (const sign of [-1, 1]) {
+      const edge = x + (side === sign ? 10 : 9) * sign;
+      ellipse(s, edge, y + 18, 3, 9, shade);
+      line(s, edge - 1, y + 13, edge - 1, y + 24, base);
+    }
+  }
+  if (style === 2) {
+    ellipse(s, x + 2, y + 4, 4, 2, shade);
+    line(s, x, y + 3, x + 3, y + 3, light);
+  }
+  if (back && (style < 4 || style === 6)) {
+    ellipse(s, x, y + 13, 9, 9, shade);
+    ellipse(s, x - 1, y + 12, 8, 8, base);
+    line(s, x + 4, y + 14, x + 4, y + 19, shade);
+  }
+  if (back && (style === 4 || style === 5)) {
+    ellipse(s, x, y + 10, 9, 6, shade);
+    rect(s, x - 6, y + 12, 12, 2, base);
+  }
+  const top = style === 4 ? 7 : 8;
+  ellipse(s, x, y + top, 10, 4, shade);
+  ellipse(s, x - 1, y + top - 1, 8, 3, base);
+  line(s, x - 6, y + top - 2, x - 2, y + top - 3, light);
+  px(s, x - 5, y + top - 2, mix(light, GLINT, 0.22));
+  if (style === 0 || style === 1 || style === 2) {
+    const temple = side ? x - side * 8 : x - 8;
+    line(s, temple, y + 11, temple, y + 16, shade);
+  }
+  if (style === 3) {
+    polygon(s, [[x - 9, y + 9], [x - 7, y + 3], [x - 4, y + 5], [x - 1, y + 2],
+      [x + 2, y + 5], [x + 6, y + 4], [x + 9, y + 9]], base);
+    line(s, x - 7, y + 5, x - 5, y + 7, light);
+    px(s, x - 1, y + 3, light);
+  }
+  if (style === 4) {
+    dither(s, x - 5, y + 6, 10, 4, light);
+    rect(s, x - 9, y + 11, 19, 2, '#efe4cc');
+    rect(s, x - 8, y + 13, 17, 1, '#b7a791');
+  }
+  if (style === 5) {
+    const brim = x + (side < 0 ? -12 : -5);
+    rect(s, brim, y + 12, back ? 11 : 12, 2, base);
+    if (!back) line(s, brim, y + 12, brim + 7, y + 12, light);
+    if (back) rect(s, x - 3, y + 12, 7, 2, shade);
+    px(s, x - 1, y + 4, light);
+  }
+  if (style === 6) {
+    line(s, x - 7, y + 10, x + 1, y + 6, light);
+    line(s, x - 4, y + 11, x + 5, y + 7, light);
+    line(s, x - 5, y + 9, x - 2, y + 8, mix(light, GLINT, 0.48));
+  }
+}
+
+
+function espressoTin(s) {
+  const [shade, base, light] = CARS[2];
+  rect(s, 9, 10, 14, 11, base);
+  ellipse(s, 16, 21, 7, 4, shade);
+  ellipse(s, 16, 19, 7, 3, base);
+  rect(s, 19, 11, 4, 10, shade);
+  rect(s, 10, 12, 2, 8, light);
+  ellipse(s, 16, 10, 8, 4, light);
+  ellipse(s, 16, 10, 5, 2, base);
+  rect(s, 13, 14, 6, 5, '#f2e2b7');
+  ellipse(s, 16, 16, 2, 1, COFFEE[0]);
+  px(s, 10, 9, GLINT);
+}
+
+function dirtyDishes(s) {
+  ellipse(s, 16, 22, 10, 4, CERAMIC[0]);
+  ellipse(s, 16, 20, 10, 4, CERAMIC[2]);
+  ellipse(s, 16, 20, 7, 2, CERAMIC[1]);
+  ellipse(s, 16, 17, 9, 4, CERAMIC[0]);
+  ellipse(s, 16, 15, 9, 4, CERAMIC[2]);
+  ellipse(s, 15, 15, 6, 2, FOAM[1]);
+  rect(s, 12, 8, 9, 6, CERAMIC[1]);
+  ellipse(s, 16, 8, 5, 3, CERAMIC[2]);
+  ellipse(s, 16, 8, 3, 1, COFFEE[1]);
+  rect(s, 18, 10, 2, 3, FOAM[0]);
+  px(s, 12, 7, GLINT);
+}
+
+function chocolate(s) {
+  rect(s, 9, 6, 14, 20, COFFEE[0]);
+  for (const x of [10, 16]) {
+    for (const y of [7, 12, 17, 22]) {
+      rect(s, x, y, 5, 3, COFFEE[1]);
+      line(s, x, y, x + 3, y, COFFEE[2]);
+    }
+  }
+  polygon(s, [[9, 17], [13, 19], [17, 18], [23, 21], [23, 26], [9, 26]], CARS[0][0]);
+  line(s, 10, 21, 19, 24, CARS[0][2]);
+  px(s, 10, 7, GLINT);
+}
+
+function pastry(s) {
+  polygon(s, [[5, 21], [7, 14], [11, 10], [19, 9], [24, 12], [27, 20],
+    [24, 23], [20, 20], [15, 18], [10, 21], [7, 24]], PAPER[0]);
+  for (const [x, y, rx, ry] of [[10, 16, 4, 5], [15, 14, 5, 5], [21, 15, 4, 5], [24, 18, 2, 3]]) {
+    ellipse(s, x, y, rx, ry, PAPER[1]);
+    line(s, x - 2, y - 1, x, y - 3, PAPER[2]);
+  }
+  dither(s, 12, 16, 7, 2, PAPER[2]);
+  px(s, 14, 11, GLINT);
+}
+
+function syrup(s) {
+  polygon(s, [[13, 9], [19, 9], [19, 12], [22, 15], [22, 24], [20, 26],
+    [12, 26], [10, 24], [10, 15], [13, 12]], PAPER[0]);
+  rect(s, 12, 15, 8, 9, PAPER[1]);
+  rect(s, 12, 15, 2, 8, PAPER[2]);
+  rect(s, 13, 17, 7, 5, '#e6d9a9');
+  px(s, 15, 19, COFFEE[1]);
+  rect(s, 14, 5, 4, 5, STEEL[0]);
+  rect(s, 14, 5, 8, 2, STEEL[1]);
+  px(s, 14, 5, GLINT);
+}
+
+function cups(s) {
+  polygon(s, [[9, 8], [23, 8], [20, 25], [12, 25]], CERAMIC[1]);
+  polygon(s, [[19, 9], [23, 8], [20, 25], [17, 25]], CERAMIC[0]);
+  for (const y of [8, 12, 16, 20]) line(s, 9 + (y - 8) / 4, y, 23 - (y - 8) / 4, y, CERAMIC[2]);
+  ellipse(s, 16, 8, 7, 3, CERAMIC[2]);
+  ellipse(s, 16, 8, 5, 1, PAPER[1]);
+  px(s, 11, 7, GLINT);
+}
+
+function mop(s) {
+  rect(s, 15, 4, 3, 17, WOOD[0]);
+  rect(s, 15, 4, 1, 16, WOOD[2]);
+  rect(s, 13, 17, 7, 4, STEEL[1]);
+  polygon(s, [[13, 20], [20, 20], [24, 26], [21, 28], [11, 28], [8, 26]], CERAMIC[0]);
+  for (const x of [10, 13, 16, 19, 22]) line(s, Math.round((x + 16) / 2), 21, x, 26, CERAMIC[2]);
+  px(s, 13, 18, GLINT);
+}
+
+function siding(s) {
+  for (let y = 0; y < 32; y += 8) {
+    rect(s, 0, y, 32, 1, '#14132252');
+    rect(s, 0, y + 1, 32, 1, '#fff0cf43');
+    rect(s, 0, y + 7, 32, 1, '#14132220');
+  }
+}
+
+function parkingBay(s) {
+  asphalt(s);
+  rect(s, 0, 0, 3, 32, '#9d9997');
+  rect(s, 0, 0, 2, 32, '#e8dfcb');
+  dither(s, 1, 0, 1, 32, '#c8bfb0');
+}
+
+function dirtEdge(s) {
+  const soil = image(32, 32);
+  dirt(soil);
+  grass(s);
+  for (let x = 0; x < 32; x++) {
+    const edge = Math.round(16 + 2 * Math.sin(x * Math.PI / 8) + Math.cos(x * Math.PI / 4));
+    for (let y = edge + (x % 2); y < 32; y++) {
+      const offset = (y * 32 + x) * 4;
+      soil.data.copy(s.data, offset, offset, offset + 4);
+    }
+    px(s, x, edge - 1, '#405b3d');
+  }
+}
+
+function planks(s) {
+  const random = seeded(53);
+  for (let y = 0; y < 32; y += 8) {
+    const start = (y / 8 % 2) * 8;
+    for (let board = 0; board < 2; board++) {
+      const x = start + board * 16;
+      const base = ['#a56c49', '#b87b53', '#ad714e'][Math.floor(random() * 3)];
+      for (let dx = 0; dx < 16; dx++) {
+        for (let dy = 0; dy < 8; dy++) {
+          const color = dy === 0 || dx === 0 ? '#67443b' : dy === 1 ? '#d09a6a' : base;
+          wrapPx(s, x + dx, y + dy, color);
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        const grainX = x + 2 + Math.floor(random() * 9);
+        const grainY = y + 2 + Math.floor(random() * 5);
+        for (let j = 0; j < 4; j++) wrapPx(s, grainX + j, grainY, mix(base, WOOD[0], 0.25));
+      }
+    }
+  }
+}
+
+function checker(s) {
+  for (const y of [0, 16]) {
+    for (const x of [0, 16]) {
+      const [shade, base, light] = x === y
+        ? ['#b5a48d', '#ede0c5', '#fbefd6'] : ['#23212d', '#36323d', '#4d4651'];
+      rect(s, x, y, 16, 16, shade);
+      rect(s, x, y, 15, 15, light);
+      rect(s, x + 1, y + 1, 14, 14, base);
+      dither(s, x + 11, y + 13, 3, 2, shade);
+    }
+  }
+}
+
+function wallpaper(s) {
+  texture(s, 54, ['#e3cfad', '#efdfc1', '#f9ead0'], 0.065);
+  for (let x = 3; x < 32; x += 8) {
+    rect(s, x, 0, 1, 32, '#e6d3b3');
+    rect(s, x + 1, 0, 1, 32, '#f7e8cb');
+  }
+}
+
+function windowSprite(lit) {
+  const glass = lit ? ['#a46c4c', '#e7ad61', '#f5cf87'] : ['#2b354e', '#425974', '#638095'];
+  return sprite(32, 32, (s) => {
+    rect(s, 5, 4, 22, 22, WOOD[0]);
+    rect(s, 6, 5, 20, 19, WOOD[2]);
+    for (const x of [8, 17]) {
+      rect(s, x, 7, 7, 16, glass[0]);
+      rect(s, x, 7, 6, 14, glass[1]);
+      line(s, x, 13, x + 5, 8, glass[2]);
+      line(s, x, 16, x + 5, 11, glass[2]);
+    }
+    rect(s, 3, 25, 26, 4, WOOD[1]);
+    rect(s, 3, 25, 25, 1, WOOD[2]);
+    px(s, 9, 9, lit ? GLINT : STEEL[2]);
+  });
+}
+
+function door() {
+  return sprite(32, 48, (s) => {
+    rect(s, 5, 4, 22, 41, WOOD[0]);
+    rect(s, 6, 5, 20, 39, WOOD[2]);
+    rect(s, 8, 7, 16, 36, WOOD[1]);
+    rect(s, 10, 9, 12, 18, WOOD[0]);
+    rect(s, 11, 10, 10, 16, '#af865e');
+    line(s, 11, 18, 19, 10, '#e7c58e');
+    line(s, 13, 21, 20, 14, '#d0a574');
+    rect(s, 10, 32, 12, 9, WOOD[0]);
+    rect(s, 11, 32, 10, 7, WOOD[2]);
+    rect(s, 12, 33, 8, 5, WOOD[1]);
+    rect(s, 20, 28, 3, 2, '#e0a43a');
+    px(s, 20, 28, GLINT);
+    rect(s, 5, 43, 22, 2, STEEL[0]);
+  });
+}
+
+function lamp() {
+  return sprite(16, 96, (s) => {
+    rect(s, 6, 19, 4, 70, STEEL[0]);
+    rect(s, 6, 19, 1, 69, STEEL[1]);
+    rect(s, 5, 84, 6, 6, STEEL[0]);
+    rect(s, 3, 89, 10, 3, STEEL[0]);
+    rect(s, 3, 89, 8, 1, STEEL[1]);
+    polygon(s, [[2, 11], [13, 11], [11, 23], [5, 23]], '#a8754c');
+    polygon(s, [[3, 12], [12, 12], [10, 21], [5, 21]], '#f7cf71');
+    rect(s, 5, 13, 2, 6, '#fff2b6');
+    line(s, 10, 12, 9, 21, '#c48950');
+    polygon(s, [[2, 11], [5, 7], [7, 6], [10, 7], [13, 11], [13, 13], [2, 13]], STEEL[0]);
+    line(s, 4, 10, 7, 7, STEEL[2]);
+    px(s, 5, 14, GLINT);
+  }, [8, 92, 7, 2]);
+}
+
+function crate() {
+  return sprite(32, 32, (s) => {
+    polygon(s, [[4, 11], [12, 5], [28, 7], [28, 23], [20, 28], [4, 26]], WOOD[0]);
+    polygon(s, [[4, 11], [12, 5], [28, 7], [20, 13]], WOOD[2]);
+    polygon(s, [[4, 12], [20, 14], [20, 27], [4, 25]], WOOD[1]);
+    polygon(s, [[21, 14], [27, 9], [27, 23], [21, 27]], '#895a43');
+    line(s, 5, 12, 12, 6, '#d49868');
+    line(s, 9, 11, 16, 6, WOOD[1]);
+    line(s, 15, 12, 22, 7, WOOD[1]);
+    for (const y of [16, 20, 24]) line(s, 5, y, 19, y + 2, WOOD[0]);
+    line(s, 7, 14, 17, 25, WOOD[2]);
+    px(s, 7, 14, GLINT);
+    px(s, 17, 25, NAVY);
+  }, [16, 27, 14, 3]);
+}
+
+function carEnd([shade, base, light], rear) {
+  return sprite(48, 48, (s) => {
+    for (const x of [8, 34]) rect(s, x, 31, 6, 12, '#312b3c');
+    for (const x of [3, 39]) {
+      rect(s, x, 20, 6, 3, shade);
+      rect(s, x, 20, 5, 1, light);
+    }
+    polygon(s, [[6, 25], [11, 20], [14, 10], [19, 7], [31, 7], [35, 10],
+      [38, 20], [42, 25], [42, 38], [38, 41], [10, 41], [6, 38]], base);
+    polygon(s, [[11, 21], [15, 10], [33, 10], [37, 21], [33, 23], [15, 23]], light);
+    polygon(s, [[13, 20], [16, 12], [32, 12], [35, 20], [32, 21], [16, 21]], '#33455b');
+    line(s, 15, 19, 18, 13, '#7195a3');
+    line(s, 19, 13, 24, 13, '#7195a3');
+    if (rear) line(s, 16, 18, 33, 18, '#52697a');
+    line(s, 18, 9, 28, 9, light);
+    px(s, 18, 9, GLINT);
+    line(s, 10, 25, 36, 25, light);
+    rect(s, 7, 31, 35, 7, shade);
+    rect(s, 10, 38, 29, 2, STEEL[0]);
+    for (const x of [9, 32]) {
+      rect(s, x, 31, 8, 4, rear ? '#a6303b' : '#e6bb77');
+      rect(s, x, 31, 7, 1, rear ? '#f17a68' : GLINT);
+    }
+    rect(s, 18, 32, 12, 5, '#302c3a');
+    rect(s, 21, 34, 6, 3, '#f2ede1');
+    px(s, 23, 35, STEEL[1]);
+  }, [24, 42, 22, 4]);
+}
+
+function panel(selected) {
+  const s = image(24, 24);
+  rect(s, 0, 0, 24, 24, NAVY);
+  rect(s, 2, 2, 20, 20, selected ? '#9b6836' : '#33475c');
+  rect(s, 2, 2, 19, 19, selected ? '#e0a43a' : '#b9d0e6');
+  rect(s, 3, 3, 18, 18, selected ? '#876544' : '#4a6580');
+  rect(s, 3, 3, 18, 13, selected ? '#ab8152' : '#63839f');
+  rect(s, 3, 3, 18, 5, selected ? '#c99c60' : '#7ea2c4');
+  return s;
+}
+
+
+function atlas(name, width, height, extra = {}) {
+  return {
+    art: image(width, height),
+    metadata: { image: name + '.png', size: [width, height], sprites: {}, ...extra },
+  };
+}
+
+function place({ art, metadata }, name, cell, x, y) {
+  assert(!Object.hasOwn(metadata.sprites, name), 'Duplicate sprite: ' + name);
+  assert(x >= 0 && y >= 0 && x + cell.w <= art.w && y + cell.h <= art.h, name);
+  metadata.sprites[name] = [x, y, cell.w, cell.h];
+  blit(art, cell, x, y);
+}
+
+function indexed(prefix, count) {
+  return Array.from({ length: count }, (_, i) => prefix + '/' + i);
+}
+
+const characterNames = [
+  'shadow', ...indexed('legs', 5), ...GARMENTS.flatMap((name) => indexed(name, 7)),
+  'apron', 'vestTeal', 'vestNavy', ...indexed('head', 5),
+  ...Array.from({ length: 7 }, (_, i) => indexed('hair/' + i, 7)).flat(),
+];
+const chars = atlas('chars', 640, 40 * characterNames.length, {
+  cell: [32, 40],
+  frames: FRAMES,
+  origin: [16, 37],
+  hand: Array.from({ length: DIRS }, (_, dir) => Array.from({ length: FRAMES }, (_, frame) => {
+    const { hands } = pose(dir, frame);
+    const [x, y] = hands[1];
+    return [dir === 0 || dir === 3 ? x - 3 : x, y + 1];
+  })),
+  order: ['shadow', 'legs', 'torso', 'overlay', 'head', 'hair'],
 });
 
-const tiles = image(288, 32);
-const tileDrawers = [brick, roof, asphalt, laneLine, sidewalk, curb, grass, dirt, shrub];
-tileDrawers.forEach((draw, i) => {
+function characterStrip(name, draw) {
+  const strip = image(640, 40);
+  for (let dir = 0; dir < DIRS; dir++) {
+    for (let frame = 0; frame < FRAMES; frame++) {
+      const cell = draw(pose(dir, frame));
+      blit(strip, cell, (dir * FRAMES + frame) * 32);
+    }
+  }
+  place(chars, name, strip, 0, Object.keys(chars.metadata.sprites).length * 40);
+}
+
+function characterLayer(name, base, draw, variant) {
+  const colors = ramp(base);
+  characterStrip(name, (state) => sprite(32, 40, (s) => draw(s, state, colors, variant)));
+}
+
+characterStrip('shadow', () => {
+  const cell = image(32, 40);
+  ellipse(cell, 16, 37, 12, 2, '#14132232');
+  ellipse(cell, 16, 37, 9, 1, SHADOW);
+  return cell;
+});
+PANTS.forEach((base, i) => characterLayer('legs/' + i, base, legs));
+for (const name of GARMENTS) {
+  SHIRTS.forEach((base, i) => characterLayer(name + '/' + i, base, torso, name));
+}
+for (const [name, base] of Object.entries(OVERLAYS)) characterLayer(name, base, overlay, name);
+SKINS.forEach((base, i) => characterLayer('head/' + i, base, head));
+for (let style = 0; style < 7; style++) {
+  HAIRS.forEach((base, i) => characterLayer('hair/' + style + '/' + i, base, hair, style));
+}
+
+const iconNames = [
+  'beans', 'grounds', 'portafilter', 'milk', 'steamedMilk', 'emptyCup', 'espresso', 'latte',
+  'matcha', 'iced', 'espressoTin', 'mug', 'dirtyMug', 'dirtyDishes', 'chocolate', 'pastry',
+  'syrup', 'cups', 'sponge', 'mop',
+];
+const iconDrawers = {
+  beans, grounds, portafilter, milk, steamedMilk, emptyCup, espresso, latte, matcha, iced,
+  espressoTin, mug: (s) => mug(s, CERAMIC), dirtyMug, dirtyDishes, chocolate, pastry, syrup,
+  cups, sponge, mop,
+};
+const icons = atlas('icons', 160, 128);
+Object.entries(iconDrawers).forEach(([name, draw], i) => {
+  place(icons, name, icon(draw), (i % 5) * 32, Math.floor(i / 5) * 32);
+});
+
+const tileNames = [
+  'brick', 'brickDark', 'siding', 'roof', 'asphalt', 'laneLine', 'parkingBay', 'sidewalk',
+  'curb', 'grass', 'dirt', 'dirtEdge', 'planks', 'checker', 'wallpaper',
+];
+const tileDrawers = {
+  brick, brickDark: (s) => brick(s, true), siding, roof, asphalt, laneLine, parkingBay,
+  sidewalk, curb, grass, dirt, dirtEdge, planks, checker, wallpaper,
+};
+const tiles = atlas('tiles', 160, 96);
+Object.entries(tileDrawers).forEach(([name, draw], i) => {
   const tile = image(32, 32);
   draw(tile);
-  blit(tiles, tile, i * 32);
+  place(tiles, name, tile, (i % 5) * 32, Math.floor(i / 5) * 32);
 });
 
-const cars = image(480, 48);
-CARS.forEach((paint, i) => blit(cars, car(paint), i * 96));
+const propNames = [
+  'tree', 'bush', 'window', 'windowDark', 'door', 'lamp', 'crate',
+  ...indexed('carSide', 5), ...indexed('carFront', 5), ...indexed('carRear', 5),
+];
+const props = atlas('props', 192, 336);
+const bush = image(32, 32);
+shrub(bush);
+place(props, 'tree', tree(), 0, 0);
+place(props, 'bush', bush, 64, 0);
+place(props, 'window', windowSprite(true), 96, 0);
+place(props, 'windowDark', windowSprite(false), 128, 0);
+place(props, 'door', door(), 64, 32);
+place(props, 'crate', crate(), 96, 32);
+place(props, 'lamp', lamp(), 176, 0);
+CARS.forEach((paint, i) => {
+  const y = 96 + i * 48;
+  place(props, 'carSide/' + i, car(paint), 0, y);
+  place(props, 'carFront/' + i, carEnd(paint, false), 96, y);
+  place(props, 'carRear/' + i, carEnd(paint, true), 144, y);
+});
 
+function panelAtlas(name, selected) {
+  const entry = atlas(name, 24, 24, { slice: 8 });
+  place(entry, name, panel(selected), 0, 0);
+  return entry;
+}
 
+const normalPanel = panelAtlas('panel', false);
+const selectedPanel = panelAtlas('panel-on', true);
+const ui = {
+  ...normalPanel.metadata,
+  sprites: { ...normalPanel.metadata.sprites, ...selectedPanel.metadata.sprites },
+  images: { panel: 'panel.png', 'panel-on': 'panel-on.png' },
+};
 const assets = [
-  ['icons.png', icons, 384, 32],
-  ['chars.png', chars, 256, 288],
-  ['tiles.png', tiles, 288, 32],
-  ['cars.png', cars, 480, 48],
-  // Separate files so CSS border-image can nine-slice them directly.
-  ['panel.png', panel(false), 24, 24],
-  ['panel-on.png', panel(true), 24, 24],
-  ['tree.png', tree(), 64, 96],
+  [chars, characterNames], [icons, iconNames], [tiles, tileNames], [props, propNames],
+  [normalPanel, ['panel']], [selectedPanel, ['panel-on']],
 ];
 const directory = new URL('../public/assets/', import.meta.url);
 mkdirSync(directory, { recursive: true });
-for (const [name, sprite] of assets) writeFileSync(new URL(name, directory), png(sprite));
 
-for (const [name, , width, height] of assets) {
-  const file = readFileSync(new URL(name, directory));
-  assert(file.subarray(0, 8).equals(signature), name);
-  assert.equal(file.toString('ascii', 12, 16), 'IHDR', name);
-  assert.equal(file.readUInt32BE(16), width, name);
-  assert.equal(file.readUInt32BE(20), height, name);
+function writeJson(name, metadata) {
+  writeFileSync(new URL(name, directory), JSON.stringify(metadata, null, 2) + '\n');
 }
-console.log(`Generated and verified ${assets.length} PNGs in public/assets/`);
-for (const [name, , width, height] of assets) console.log(`  ${name}  ${width}x${height}`);
+
+for (const { art, metadata } of assets.map(([asset]) => asset)) {
+  writeFileSync(new URL(metadata.image, directory), png(art));
+  writeJson(metadata.image.replace(/\.png$/, '.json'), metadata);
+}
+writeJson('ui.json', ui);
+
+function verifyPng(metadata, names) {
+  const { image: filename, size: [width, height], sprites } = metadata;
+  const file = readFileSync(new URL(filename, directory));
+  assert(file.subarray(0, 8).equals(signature), filename);
+  assert.equal(file.toString('ascii', 12, 16), 'IHDR', filename);
+  assert.equal(file.readUInt32BE(16), width, filename);
+  assert.equal(file.readUInt32BE(20), height, filename);
+  assert.equal(file.toString('ascii', 37, 41), 'IDAT', filename);
+  const rows = inflateSync(file.subarray(41, 41 + file.readUInt32BE(33)));
+  const stride = 1 + width * 4;
+  assert.equal(rows.length, height * stride, filename);
+  for (let y = 0; y < height; y++) assert.equal(rows[y * stride], 0, filename);
+  assert.deepEqual(Object.keys(sprites).sort(), [...names].sort(), filename);
+  for (const [name, [x, y, w, h]] of Object.entries(sprites)) {
+    const label = filename + ' ' + name;
+    assert([x, y, w, h].every(Number.isInteger), label);
+    assert(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, label);
+    if (filename === 'chars.png') assert.deepEqual([w, h], [640, 40], label);
+    const cellWidth = filename === 'chars.png' ? 32 : w;
+    for (let cell = x; cell < x + w; cell += cellWidth) {
+      let visible = false;
+      for (let row = y; row < y + h && !visible; row++) {
+        for (let col = cell; col < cell + cellWidth && !visible; col++) {
+          visible = rows[row * stride + col * 4 + 4] !== 0;
+        }
+      }
+      assert(visible, label + ' is transparent at x=' + cell);
+    }
+  }
+  if (metadata.slice === 8) {
+    const center = rows.subarray(8 * stride + 33, 8 * stride + 37);
+    for (let y = 8; y < 16; y++) {
+      for (let x = 8; x < 16; x++) {
+        const offset = y * stride + 1 + x * 4;
+        assert(rows.subarray(offset, offset + 4).equals(center), filename + ' center must be flat');
+      }
+    }
+  }
+  return file.length;
+}
+
+const summary = [];
+for (const [{ metadata }, names] of assets) {
+  const jsonName = metadata.image.replace(/\.png$/, '.json');
+  const saved = JSON.parse(readFileSync(new URL(jsonName, directory), 'utf8'));
+  assert.deepEqual(saved, metadata);
+  const bytes = verifyPng(saved, names);
+  summary.push('  ' + saved.image + ' ' + saved.size.join('x') + ' (' + bytes + ' bytes), ' + names.length + ' sprites');
+}
+assert.deepEqual(JSON.parse(readFileSync(new URL('ui.json', directory), 'utf8')), ui);
+// The current character atlas overwrites the legacy chars.png at the same path.
+for (const legacy of ['tree.png', 'cars.png']) rmSync(new URL(legacy, directory), { force: true });
+
+console.log('Generated and verified ' + assets.length + ' PNGs and ' + (assets.length + 1) + ' JSON files in public/assets/');
+console.log(summary.join('\n'));
