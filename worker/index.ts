@@ -1,0 +1,120 @@
+import { DurableObject } from 'cloudflare:workers';
+import { act, join, MAX_PLAYERS, step, type Fx } from '../shared/sim.ts';
+import { loadState, ROOM_RE, type ClientMsg, type ServerMsg, type State } from '../shared/state.ts';
+
+interface Env { CAFE_ROOM: DurableObjectNamespace<CafeRoom> }
+
+const TICK_MS = 200;
+const SAVE_EVERY = 25; // ticks (~5s)
+const ID_RE = /^[a-z0-9]{6,24}$/i;
+
+export default {
+  async fetch(req: Request, env: Env) {
+    const m = new URL(req.url).pathname.match(/^\/ws\/([A-Za-z0-9]+)$/);
+    const code = m?.[1].toUpperCase();
+    if (!code || !ROOM_RE.test(code)) return new Response('Not found', { status: 404 });
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected websocket', { status: 426 });
+    return env.CAFE_ROOM.get(env.CAFE_ROOM.idFromName(code)).fetch(req);
+  },
+} satisfies ExportedHandler<Env>;
+
+const idOf = (ws: WebSocket): string | undefined => (ws.deserializeAttachment() as { id?: string } | null)?.id;
+const send = (ws: WebSocket, m: ServerMsg) => { try { ws.send(JSON.stringify(m)); } catch { /* socket already gone */ } };
+
+/** One café per room code. State lives in memory while anyone is connected and is snapshotted to SQLite. */
+export class CafeRoom extends DurableObject<Env> {
+  s: State;
+  timer: ReturnType<typeof setInterval> | null = null;
+  ticks = 0;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    const row = ctx.storage.sql.exec<{ v: string }>('SELECT v FROM kv WHERE k = ?', 'state').toArray()[0];
+    this.s = loadState(row ? JSON.parse(row.v) : null);
+    const live = new Set(ctx.getWebSockets().map(idOf));
+    for (const [id, p] of Object.entries(this.s.players)) p.online = live.has(id);
+    if (live.size) this.start(); // woke with sockets still attached
+  }
+
+  async fetch(_req: Request) {
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+    if (typeof data !== 'string' || data.length > 4000) return;
+    let m: ClientMsg;
+    try { m = JSON.parse(data); } catch { return; }
+    if (m?.t === 'hello') return this.hello(ws, m);
+    const id = idOf(ws);
+    if (!id) return;
+    const fx: Fx = { toasts: [] };
+    act(this.s, id, m, fx);
+    if (m.t === 'pos') {
+      const p = this.s.players[id];
+      this.broadcast({ t: 'p', id, x: p.x, y: p.y, zone: p.zone, dir: p.dir, moving: !!m.moving }, ws);
+    } else this.flush(fx);
+  }
+
+  hello(ws: WebSocket, m: Extract<ClientMsg, { t: 'hello' }>) {
+    if (typeof m.id !== 'string' || !ID_RE.test(m.id)) return ws.close(1008, 'bad id');
+    const others = this.ctx.getWebSockets().filter((w) => w !== ws);
+    for (const w of others) if (idOf(w) === m.id) w.close(4001, 'replaced by reconnect');
+    const ids = new Set(others.map(idOf).filter((i) => i && i !== m.id));
+    if (ids.size >= MAX_PLAYERS) {
+      send(ws, { t: 'full' });
+      return ws.close(4000, 'room full');
+    }
+    ws.serializeAttachment({ id: m.id });
+    join(this.s, m.id, m.name, m.look);
+    send(ws, { t: 'welcome', id: m.id, s: this.s });
+    this.start();
+  }
+
+  webSocketClose(ws: WebSocket, code: number, reason: string) {
+    try { ws.close(code, reason); } catch { /* already closed */ }
+    this.left(ws);
+  }
+
+  webSocketError(ws: WebSocket) {
+    this.left(ws);
+  }
+
+  left(ws: WebSocket) {
+    const id = idOf(ws);
+    const rest = this.ctx.getWebSockets().filter((w) => w !== ws && w.readyState === WebSocket.OPEN);
+    if (id && this.s.players[id] && !rest.some((w) => idOf(w) === id)) this.s.players[id].online = false;
+    if (!rest.length) {
+      if (this.timer) clearInterval(this.timer);
+      this.timer = null;
+    }
+    this.save();
+  }
+
+  start() {
+    this.timer ??= setInterval(() => this.tick(), TICK_MS);
+  }
+
+  tick() {
+    const fx: Fx = { toasts: [] };
+    step(this.s, TICK_MS / 1000, fx);
+    this.flush(fx);
+    if (++this.ticks % SAVE_EVERY === 0) this.save();
+  }
+
+  flush(fx: Fx) {
+    this.broadcast({ t: 's', s: this.s });
+    for (const msg of fx.toasts) this.broadcast({ t: 'toast', msg });
+  }
+
+  broadcast(m: ServerMsg, except?: WebSocket) {
+    const json = JSON.stringify(m);
+    for (const w of this.ctx.getWebSockets()) if (w !== except && idOf(w)) try { w.send(json); } catch { /* closing */ }
+  }
+
+  save() {
+    this.ctx.storage.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'state', JSON.stringify(this.s));
+  }
+}

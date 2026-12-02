@@ -1,0 +1,75 @@
+:root {
+  --ink: #1f1720;
+  --cream: #f4ead5;
+  --cream-2: #e9dcc0;
+  --brick: #b5543c;
+  --moss: #4f7a5a;
+  --gold: #e0a43a;
+  --text: #2b2024;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1f1a; color: var(--text); font-family: 'Fredoka', system-ui, sans-serif; }
+canvas#game { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+.hidden { display: none !important; }
+
+.panel {
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+button { font: inherit; cursor: pointer; }
+.btn {
+  background: var(--cream-2); color: var(--text);
+  border: 3px solid var(--ink); border-radius: 8px; box-shadow: 0 3px 0 var(--ink);
+  padding: 8px 14px; font-weight: 600;
+}
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn.primary { background: var(--brick); color: var(--cream); }
+.btn:disabled { opacity: .5; cursor: default; }
+.mini { border: 2px solid var(--ink); border-radius: 6px; background: var(--cream-2); padding: 1px 6px; font-size: 12px; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* Lobby */
+.overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(31, 23, 32, .55); }
+.card { width: min(560px, 100%); padding: 20px 22px; }
+h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var(--ink); letter-spacing: .5px; }
+.sub { margin: 0 0 14px; opacity: .75; }
+.lobby-grid { display: grid; grid-template-columns: 160px 1fr; gap: 16px; align-items: start; }
+#preview { background: #d9c49c; border: 3px solid var(--ink); border-radius: 10px; width: 160px; height: 160px; }
+.custom label { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-bottom: 8px; }
+.custom input, #code { font: inherit; border: 3px solid var(--ink); border-radius: 8px; padding: 6px 8px; background: #fffaf0; min-width: 0; flex: 1; }
+.row { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.row > span { width: 44px; font-size: 14px; font-weight: 600; }
+.swatches, .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.swatches button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); padding: 0; }
+.chips button { border: 2px solid var(--ink); border-radius: 6px; background: #fffaf0; padding: 1px 7px; font-size: 13px; }
+.swatches button.on, .chips button.on { outline: 3px solid var(--gold); outline-offset: 1px; }
+.actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+#code { flex: 0 0 90px; text-transform: uppercase; text-align: center; letter-spacing: 2px; }
+.or { opacity: .6; }
+.err { color: var(--brick); min-height: 1.2em; margin: 8px 0 0; font-weight: 600; }
+@media (max-width: 520px) { .lobby-grid { grid-template-columns: 1fr; justify-items: center; } }
+
+/* HUD */
+#hud { position: fixed; inset: 0; pointer-events: none; transition: opacity 1.2s ease; }
+#hud.ambient { opacity: 0; }
+#hud > * { pointer-events: auto; }
+.bar { position: absolute; top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.top-left { left: 10px; padding: 6px 12px; max-width: calc(100vw - 20px); }
+.top-right { right: 10px; top: 64px; flex-direction: column; align-items: flex-end; }
+@media (min-width: 900px) { .top-right { top: 10px; flex-direction: row; } }
+.stat { font-size: 15px; white-space: nowrap; }
+.status { font-size: 13px; color: var(--brick); }
+.prompt {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  background: var(--ink); color: var(--cream); padding: 8px 14px; border-radius: 10px; font-weight: 600;
+  pointer-events: none; text-align: center; max-width: calc(100vw - 32px);
+}
+.prompt kbd { background: var(--cream); color: var(--ink); border-radius: 4px; padding: 0 5px; margin: 0 2px; font-family: inherit; }
+#toasts { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast { background: var(--cream); border: 3px solid var(--ink); border-radius: 10px; padding: 6px 12px; font-weight: 600; animation: toast 3.2s ease forwards; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(-6px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } #hud { transition: none; } }

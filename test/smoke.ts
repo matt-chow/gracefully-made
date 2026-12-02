@@ -1,0 +1,48 @@
+// Live check against `wrangler dev` (or a deployed URL): node test/smoke.ts [ws://localhost:8787]
+import assert from 'node:assert/strict';
+
+const base = process.argv[2] ?? 'ws://localhost:8787';
+const code = 'T' + Math.random().toString(36).slice(2, 5).toUpperCase();
+
+function client(id: string) {
+  const ws = new WebSocket(`${base}/ws/${code}`);
+  const msgs: any[] = [];
+  const next = (t: string) => new Promise<any>((res, rej) => {
+    const hit = msgs.find((m) => m.t === t);
+    if (hit) return res(hit);
+    const to = setTimeout(() => rej(new Error(`timeout waiting for ${t}`)), 5000);
+    ws.addEventListener('message', function on(e) {
+      const m = JSON.parse(e.data as string);
+      if (m.t === t) { clearTimeout(to); ws.removeEventListener('message', on); res(m); }
+    });
+  });
+  ws.addEventListener('message', (e) => msgs.push(JSON.parse(e.data as string)));
+  const ready = new Promise((r) => ws.addEventListener('open', r));
+  const send = (m: object) => ws.send(JSON.stringify(m));
+  return { ws, next, ready, send, hello: async () => { await ready; send({ t: 'hello', id, name: id, look: {} }); return next('welcome'); } };
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const a = client('playeraaa');
+await a.hello();
+const b = client('playerbbb');
+await b.hello();
+const c = client('playerccc');
+await c.ready;
+c.send({ t: 'hello', id: 'playerccc', name: 'c', look: {} });
+await c.next('full');
+
+a.send({ t: 'pos', x: 7, y: 8, zone: 'cafe', dir: 2, moving: true });
+const p = await b.next('p');
+assert.equal(p.x, 7);
+
+a.ws.close(); b.ws.close();
+await wait(1500);
+const a2 = client('playeraaa');
+const w = await a2.hello();
+assert.equal(w.s.players.playeraaa.zone, 'cafe');
+assert.equal(w.s.players.playeraaa.x, 7);
+assert.equal(w.s.players.playerbbb.online, false);
+a2.ws.close();
+console.log(`smoke ok (room ${code})`);
+process.exit(0);

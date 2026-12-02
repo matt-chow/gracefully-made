@@ -1,0 +1,65 @@
+import { HAIR_STYLES, HAIRS, PANTS, randomLook, ROOM_RE, SHIRTS, SKINS, type Look } from '../shared/state.ts';
+import { drawChar } from './draw.ts';
+
+const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+
+function stored<T>(k: string, d: T): T {
+  try { return JSON.parse(localStorage.getItem(k) ?? '') ?? d; } catch { return d; }
+}
+
+/** Shows the lobby until the player creates or joins a room. */
+export function lobby(): Promise<{ code: string; name: string; look: Look }> {
+  const look: Look = stored('gm.look', randomLook());
+  const name = $<HTMLInputElement>('name');
+  const code = $<HTMLInputElement>('code');
+  name.value = stored('gm.name', '');
+  const fromUrl = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+  if (ROOM_RE.test(fromUrl)) code.value = fromUrl;
+
+  const opts: Record<string, readonly (string | number)[]> = { skin: SKINS, hair: HAIRS, shirt: SHIRTS, pants: PANTS, style: HAIR_STYLES.map((_, i) => i) };
+  for (const el of document.querySelectorAll<HTMLElement>('[data-k]')) {
+    const k = el.dataset.k as keyof Look;
+    for (const v of opts[k]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (typeof v === 'string') { b.style.background = v; b.setAttribute('aria-label', `${k} ${v}`); } else b.textContent = HAIR_STYLES[v];
+      b.onclick = () => { (look as any)[k] = v; mark(); };
+      b.dataset.v = String(v);
+      el.append(b);
+    }
+  }
+  const mark = () => {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-k]'))
+      for (const b of el.children as HTMLCollectionOf<HTMLElement>) b.classList.toggle('on', b.dataset.v === String(look[el.dataset.k as keyof Look]));
+  };
+  mark();
+
+  const pc = $<HTMLCanvasElement>('preview').getContext('2d')!;
+  let raf = 0;
+  const preview = (now: number) => {
+    pc.setTransform(1, 0, 0, 1, 0, 0);
+    pc.clearRect(0, 0, 160, 160);
+    pc.setTransform(2.6, 0, 0, 2.6, 0, 0);
+    const t = now / 1000;
+    drawChar(pc, 31, 50, look, ([0, 2, 3, 1] as const)[Math.floor(t / 1.6) % 4], t, true, true);
+    raf = requestAnimationFrame(preview);
+  };
+  raf = requestAnimationFrame(preview);
+
+  return new Promise((done) => {
+    const go = (c: string) => {
+      if (!ROOM_RE.test(c)) { $('lobby-err').textContent = 'Room codes are 4–6 letters or numbers.'; return; }
+      localStorage.setItem('gm.look', JSON.stringify(look));
+      localStorage.setItem('gm.name', JSON.stringify(name.value));
+      cancelAnimationFrame(raf);
+      $('lobby').classList.add('hidden');
+      history.replaceState(null, '', `?room=${c}`);
+      done({ code: c, name: name.value, look });
+    };
+    $('create').onclick = () => go(newCode());
+    $('join').onclick = () => go(code.value.trim().toUpperCase());
+    code.onkeydown = (e) => { if (e.key === 'Enter') go(code.value.trim().toUpperCase()); };
+  });
+}

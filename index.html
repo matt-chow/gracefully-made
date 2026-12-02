@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gracefully Made</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="bar top-left panel">
+      <span class="stat" title="Money">💰 <b id="money">0</b></span>
+      <span id="extra-stats"></span>
+      <span class="stat room">Room <b id="room-code"></b> <button id="copy-link" class="mini">Copy invite</button></span>
+      <span id="status" class="status"></span>
+    </div>
+    <div id="hud-right" class="bar top-right"></div>
+    <div id="prompt" class="prompt hidden"></div>
+    <div id="toasts"></div>
+  </div>
+
+  <div id="lobby" class="overlay">
+    <div class="card panel">
+      <h1>Gracefully Made</h1>
+      <p class="sub">a cozy two-barista café</p>
+      <div class="lobby-grid">
+        <canvas id="preview" width="160" height="160"></canvas>
+        <div class="custom">
+          <label>Name <input id="name" maxlength="16" autocomplete="off" /></label>
+          <div class="row"><span>Skin</span><div class="swatches" data-k="skin"></div></div>
+          <div class="row"><span>Hair</span><div class="swatches" data-k="hair"></div></div>
+          <div class="row"><span>Style</span><div class="chips" data-k="style"></div></div>
+          <div class="row"><span>Shirt</span><div class="swatches" data-k="shirt"></div></div>
+          <div class="row"><span>Pants</span><div class="swatches" data-k="pants"></div></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="create" class="btn primary">Open a new café</button>
+        <span class="or">or</span>
+        <input id="code" placeholder="CODE" maxlength="6" autocomplete="off" />
+        <button id="join" class="btn">Join</button>
+      </div>
+      <p id="lobby-err" class="err"></p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
