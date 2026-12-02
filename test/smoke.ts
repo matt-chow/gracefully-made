@@ -17,7 +17,7 @@ function client(id: string) {
     });
   });
   ws.addEventListener('message', (e) => msgs.push(JSON.parse(e.data as string)));
-  const ready = new Promise((r) => ws.addEventListener('open', r));
+  const ready = new Promise((r, rej) => { ws.addEventListener('open', r); setTimeout(() => rej(new Error('timeout opening socket')), 8000); });
   const send = (m: object) => ws.send(JSON.stringify(m));
   return { ws, next, ready, send, hello: async () => { await ready; send({ t: 'hello', id, name: id, look: {} }); return next('welcome'); } };
 }
