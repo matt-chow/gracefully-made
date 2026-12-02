@@ -3,7 +3,7 @@ import { inRect, move, ZONES } from '../shared/world.ts';
 import { drawChar, label, T } from './draw.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
-import { drawGround } from './scene.ts';
+import { drawGround, props, type Drawable } from './scene.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const canvas = $('game') as HTMLCanvasElement;
@@ -63,6 +63,8 @@ addEventListener('blur', () => keys.clear());
 const SPEED = 4.2;
 let lastSent = '';
 let sendTimer = 0;
+let fade = 0; // black fade after walking through a door
+const TOP = 3; // tiles of wall/sky visible above y=0
 
 function update(dt: number) {
   const k = (...ks: string[]) => ks.some((x) => keys.has(x));
@@ -77,7 +79,10 @@ function update(dt: number) {
     const zone = ZONES[me.zone];
     Object.assign(me, move(zone, zone.solids, me.x, me.y, dx, dy));
     const exit = zone.exits.find((e) => inRect(e.r, me.x, me.y));
-    if (exit) Object.assign(me, { zone: exit.to, x: exit.spawn.x, y: exit.spawn.y, dir: exit.dir });
+    if (exit) {
+      Object.assign(me, { zone: exit.to, x: exit.spawn.x, y: exit.spawn.y, dir: exit.dir });
+      fade = 1;
+    }
   }
 
   for (const r of remotes.values()) {
@@ -108,22 +113,29 @@ function render(t: number) {
   const zoom = Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T)));
   const vw = cw / zoom, vh = ch / zoom;
   const cam = (p: number, view: number, size: number) => (size * T < view ? (size * T - view) / 2 : Math.min(Math.max(p * T - view / 2, 0), size * T - view));
-  const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6, vh, zone.h);
+  const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#2a1f1a';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(zoom * dpr, 0, 0, zoom * dpr, -Math.round(cx * zoom * dpr), -Math.round(cy * zoom * dpr));
 
+  ctx.imageSmoothingEnabled = false;
   drawGround(ctx, S, me.zone, t);
+  const list: Drawable[] = props(ctx, S, me.zone, t);
   const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
-  people.sort((a, b) => a.y - b.y);
   for (const p of people) {
     const pl = S.players[p.id];
-    if (!pl) continue;
-    drawChar(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, true);
-    label(ctx, pl.name, p.x * T, p.y * T - 50);
+    if (pl) list.push({ y: p.y, draw: () => { drawChar(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, true); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
+  }
+  list.sort((a, b) => a.y - b.y);
+  for (const d of list) d.draw();
+
+  if (fade > 0) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = `rgba(20,12,16,${fade})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 }
 
@@ -132,6 +144,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (S) update(dt);
+  fade = Math.max(0, fade - dt * 2.5);
   render(now / 1000);
   $('money').textContent = S ? `$${Math.floor(S.money)}` : '';
   requestAnimationFrame(frame);
