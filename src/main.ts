@@ -1,9 +1,10 @@
-import { addonsFor, attraction, cleanliness, DRINKS, FURNITURE, furnRect, heldName, solids, TABLET_LABEL, target } from '../shared/cafe.ts';
+import { addonsFor, attraction, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, heldName, solids, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import type { Dir, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
-import { cafeProps, drawFurniture, drawHeld, drawStains } from './cafeView.ts';
+import { cafeProps, drawFurniture, drawHeld, drawStains, furnitureProps } from './cafeView.ts';
 import { drawChar, label, T } from './draw.ts';
+import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
@@ -59,9 +60,21 @@ function remote(id: string, x: number, y: number, zone: ZoneId, dir: Dir) {
   return r;
 }
 
+// Ambience mode: after 30s without input (or on demand) the HUD fades and the music softens.
+// Nothing in the sim penalises idling, so it's safe to leave the café running as a cozy backdrop.
+const IDLE_MS = 30_000;
+let lastInput = performance.now();
+let ambientNow = false, ambientOn = false;
+const wake = () => { lastInput = performance.now(); ambientOn = false; };
+addEventListener('pointerdown', wake);
+
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
   const k = e.key.toLowerCase();
+  const wasAmbient = ambientNow;
+  wake();
+  startAudio();
+  if (k === 'i' && !wasAmbient) ambientOn = true;
   if (k === 'escape') { closeTablet(); build = null; }
   if (k === 't' && S) tabletOpen() ? closeTablet() : openTablet();
   if (!keys.has(k) && S && (k === 'e' || k === ' ')) {
@@ -88,14 +101,14 @@ canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy =
 canvas.addEventListener('pointerdown', (e) => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   toWorld();
-  if (!S || !build || me.zone !== 'cafe') return;
+  if (!S || !build || me.zone === 'street') return;
   if (build === 'sell') {
-    const f = S.furniture.find((f) => f.zone === 'cafe' && inRect(furnRect(f), mouse.x, mouse.y));
+    const f = S.furniture.find((f) => f.zone === me.zone && inRect(furnRect(f), mouse.x, mouse.y));
     if (f) send({ t: 'sell', id: f.id });
   } else {
     const g = ghost(build);
-    if (!canPlace(S, build, g.x, g.y)) return toast("Can't place that there");
-    send({ t: 'place', kind: build, ...g });
+    if (!canPlace(S, build, g.x, g.y, me.zone)) return toast("Can't place that there");
+    send({ t: 'place', kind: build, ...g, zone: me.zone });
   }
   if (!e.shiftKey) build = null;
 });
@@ -124,7 +137,7 @@ function update(dt: number) {
     me.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
     const zone = ZONES[me.zone];
     Object.assign(me, move(zone, solids(S!, me.zone), me.x, me.y, dx, dy));
-    const exit = zone.exits.find((e) => inRect(e.r, me.x, me.y));
+    const exit = zone.exits.find((e) => inRect(e.r, me.x, me.y) && unlocked(S!, e.to));
     if (exit) {
       Object.assign(me, { zone: exit.to, x: exit.spawn.x, y: exit.spawn.y, dir: exit.dir });
       fade = 1;
@@ -169,7 +182,7 @@ function hud() {
   const text = t ? (t.label.startsWith('…') ? t.label.slice(1) : t.label.startsWith('[') ? t.label : `<kbd>E</kbd> ${t.label}`) : '';
   if (build) {
     const what = build === 'sell' ? 'Click furniture to sell it' : `Click to place ${FURNITURE[build].name} ($${FURNITURE[build].price})`;
-    html('prompt', me.zone === 'cafe' ? `${what} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside the café to arrange furniture').classList.remove('hidden');
+    html('prompt', me.zone !== 'street' ? `${what} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
     return;
   }
   const pr = html('prompt', (held ? `<span class="held">Holding: ${heldName(held)}</span>` : '') + text.replace(/\[(\d)\]/g, '<kbd>$1</kbd>'));
@@ -202,6 +215,7 @@ function render(t: number) {
   if (me.zone === 'cafe') drawStains(ctx, S);
   const list: Drawable[] = props(ctx, S, me.zone, t);
   if (me.zone === 'cafe') list.push(...cafeProps(ctx, S, t));
+  else if (me.zone !== 'street') list.push(...furnitureProps(ctx, S, me.zone, t));
   const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
@@ -211,13 +225,28 @@ function render(t: number) {
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
 
-  if (build && build !== 'sell' && me.zone === 'cafe' && mouse.sx >= 0) {
+  if (build && build !== 'sell' && me.zone !== 'street' && mouse.sx >= 0) {
     const g = ghost(build), d = FURNITURE[build];
     ctx.globalAlpha = 0.65;
     drawFurniture(ctx, build, g.x * T, g.y * T, d.w * T, d.h * T, t);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = canPlace(S, build, g.x, g.y) ? 'rgba(79,122,90,.35)' : 'rgba(200,85,61,.4)';
+    ctx.fillStyle = canPlace(S, build, g.x, g.y, me.zone) ? 'rgba(79,122,90,.35)' : 'rgba(200,85,61,.4)';
     ctx.fillRect(g.x * T, g.y * T, d.w * T, d.h * T);
+  }
+
+  // 8-minute day/night cycle (felt more outdoors), plus a soft vignette while in ambience mode.
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const night = Math.max(0, -Math.cos((S.time / 480) * Math.PI * 2)) * (me.zone === 'street' ? 0.32 : 0.14);
+  if (night > 0.01) {
+    ctx.fillStyle = `rgba(24,28,70,${night})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  if (ambientNow) {
+    const g = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.3, canvas.width / 2, canvas.height / 2, canvas.height * 0.9);
+    g.addColorStop(0, 'rgba(20,12,16,0)');
+    g.addColorStop(1, 'rgba(20,12,16,.45)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
   if (fade > 0) {
@@ -228,6 +257,7 @@ function render(t: number) {
 }
 
 let last = performance.now();
+let moodZone: ZoneId | null = null;
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -236,6 +266,13 @@ function frame(now: number) {
   render(now / 1000);
   hud();
   if (S) renderTablet(S);
+  const amb = ambientOn || now - lastInput > IDLE_MS;
+  if (amb !== ambientNow || me.zone !== moodZone) {
+    ambientNow = amb;
+    moodZone = me.zone;
+    $('hud').classList.toggle('ambient', amb);
+    setMood(amb, me.zone);
+  }
   requestAnimationFrame(frame);
 }
 
@@ -243,6 +280,13 @@ lobby().then(({ code, name, look }) => {
   $('room-code').textContent = code;
   $('copy-link').onclick = () => navigator.clipboard.writeText(location.href).then(() => toast('Invite link copied!'));
   initTablet((m) => send(m), (kind) => (build = kind));
+  startAudio();
+  const music = $('music');
+  const showMusic = () => music.classList.toggle('off', !musicOn());
+  showMusic();
+  music.onclick = () => { toggleMusic(); showMusic(); };
+  $('ambient-btn').onclick = (e) => { e.stopPropagation(); ambientOn = true; };
+  $('shop-btn').onclick = () => (tabletOpen() ? closeTablet() : openTablet());
   send = connect(code, () => ({ t: 'hello', id: myId, name, look }), onMsg, (s) => ($('status').textContent = s));
   requestAnimationFrame(frame);
 });

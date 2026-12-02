@@ -87,3 +87,4 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .row .btn { padding: 4px 10px; }
 .locked { opacity: .75; }
 .tablet h3 { margin: 10px 0 2px; font-size: 15px; }
+.mini.off { opacity: .5; text-decoration: line-through; }

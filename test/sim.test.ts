@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { QUEUE, REGISTER, STATIONS, target } from '../shared/cafe.ts';
 import { act, join, step, type Fx } from '../shared/sim.ts';
 import { canPlace } from '../shared/shop.ts';
+import { attraction } from '../shared/cafe.ts';
+import { THEMED, ZONES } from '../shared/world.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
 
 const fx = (): Fx => ({ toasts: [] });
@@ -101,9 +103,9 @@ assert.ok(!canPlace(d, 'plant', 5, 2), 'not behind the counter');
 assert.ok(canPlace(d, 'plant', 11, 7.5));
 assert.ok(canPlace(d, 'rug', 4, 7.6), 'rugs go under tables');
 const money = d.money;
-act(d, 'p1', { t: 'place', kind: 'plant', x: 11, y: 7.5 }, fx());
+act(d, 'p1', { t: 'place', kind: 'plant', x: 11, y: 7.5, zone: 'cafe' }, fx());
 assert.equal(d.money, money - 15);
-act(d, 'p1', { t: 'place', kind: 'plant', x: 11, y: 7.5 }, fx());
+act(d, 'p1', { t: 'place', kind: 'plant', x: 11, y: 7.5, zone: 'cafe' }, fx());
 assert.equal(d.money, money - 15, 'second plant on same spot refused');
 
 act(d, 'p1', { t: 'hire', kind: 'barista' }, fx());
@@ -116,4 +118,31 @@ const rev = d.revenue;
 run(d, 90);
 assert.ok(d.revenue > rev, 'barista served someone on their own');
 assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
+
+// ── phase 5: themed rooms ──
+const z = newState();
+join(z, 'p1', 'Ana', {});
+const zp = z.players.p1;
+Object.assign(zp, { zone: 'cafe', x: 18.4, y: THEMED.library.door.y });
+assert.equal(target(z, 'p1')?.label, '…Dark Academia Library: $400 to unlock');
+assert.ok(!canPlace(z, 'plant', 5, 5, 'library'), 'cannot furnish a locked room');
+z.money = 500;
+const a0 = attraction(z);
+act(z, 'p1', { t: 'use' }, fx());
+assert.ok(z.upgrades.includes('zone:library') && z.money === 100);
+assert.equal(attraction(z), a0 + THEMED.library.attr);
+assert.ok(canPlace(z, 'plant', 5, 5.8, 'library'));
+assert.ok(!canPlace(z, 'plant', 6.6, 7.8, 'library'), 'doorway stays clear');
+act(z, 'p1', { t: 'place', kind: 'plant', x: 5, y: 5.8, zone: 'library' }, fx());
+assert.equal(z.furniture.at(-1)?.zone, 'library');
+// every themed room has a way in and a way back
+for (const id of Object.keys(THEMED)) {
+  assert.ok(ZONES.cafe.exits.some((e) => e.to === id));
+  assert.ok(ZONES[id as keyof typeof ZONES].exits.some((e) => e.to === 'cafe'));
+}
+// idling for an hour costs nothing
+const idle = newState();
+const idleMoney = idle.money;
+for (let t = 0; t < 3600; t += 1) step(idle, 1, fx());
+assert.ok(idle.money >= idleMoney && idle.guests.length < 20, "no penalties, no runaway crowd");
 console.log('sim ok');

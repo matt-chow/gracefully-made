@@ -1,6 +1,6 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
 import { COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
-import { randomLook, type Held, type Look, type State, type Station } from '../shared/state.ts';
+import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, drawChar, ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
 
@@ -29,11 +29,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
   }
   out.push({ y: COUNTER.y + COUNTER.h, draw: () => counter(c) });
 
-  for (const f of s.furniture) {
-    if (f.zone !== 'cafe') continue;
-    const d = FURNITURE[f.kind];
-    out.push({ y: d.floor ? -99 : f.y + d.h, draw: () => drawFurniture(c, f.kind, f.x * T, f.y * T, d.w * T, d.h * T, t) });
-  }
+  out.push(...furnitureProps(c, s, 'cafe', t));
   for (const seat of seats(s)) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
   for (const m of s.mugs) out.push({ y: m.y + 0.7, draw: () => mug(c, m.x * T, m.y * T - 0.5 * T) });
 
@@ -58,6 +54,13 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     } });
   }
   return out;
+}
+
+export function furnitureProps(c: Ctx, s: State, zone: ZoneId, t: number): Drawable[] {
+  return s.furniture.filter((f) => f.zone === zone).map((f) => {
+    const d = FURNITURE[f.kind];
+    return { y: d.floor ? -99 : f.y + d.h, draw: () => drawFurniture(c, f.kind, f.x * T, f.y * T, d.w * T, d.h * T, t) };
+  });
 }
 
 const seatFacing = (s: State, key: string) => {

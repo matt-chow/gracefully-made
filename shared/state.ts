@@ -1,7 +1,7 @@
 // Game state shared by the CafeRoom Durable Object (authoritative) and the client (renders it).
 
 export type Dir = 0 | 1 | 2 | 3; // down, left, right, up
-export type ZoneId = 'street' | 'cafe';
+export type ZoneId = 'street' | 'cafe' | 'library' | 'boardgame' | 'lounge' | 'gym';
 
 export interface Look { skin: string; hair: string; style: number; shirt: string; pants: string }
 
@@ -133,7 +133,7 @@ export type ClientMsg =
   | { t: 'addon'; k: string }
   | { t: 'order'; item: string }
   | { t: 'auto'; on: boolean }
-  | { t: 'place'; kind: string; x: number; y: number }
+  | { t: 'place'; kind: string; x: number; y: number; zone: ZoneId }
   | { t: 'sell'; id: number }
   | { t: 'hire'; kind: string }
   | { t: 'upgrade'; k: string };

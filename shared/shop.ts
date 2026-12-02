@@ -1,5 +1,5 @@
 // Everything bought from the tablet: supply deliveries, furniture, staff and upgrades.
-import { DOOR, FURNITURE, furnRect, solids } from './cafe.ts';
+import { DOOR, FURNITURE, furnRect, solids, unlocked } from './cafe.ts';
 import type { State, Supply, ZoneId } from './state.ts';
 import { inRect, ZONES, type Rect } from './world.ts';
 
@@ -26,18 +26,20 @@ const KEEP_CLEAR: Rect[] = [
   { x: 1.5, y: 4.9, w: 2.4, h: 7 },
   { x: 8.6, y: 10.6, w: 2.8, h: 3 },
   { x: 1, y: 4.9, w: 11, h: 1.2 },
+  { x: 17.2, y: 5.6, w: 2, h: 6 }, // themed-room doors on the right wall
 ];
 
 export function canPlace(s: State, kind: string, x: number, y: number, zone: ZoneId = 'cafe') {
   const d = FURNITURE[kind];
-  if (!d) return false;
+  if (!d || zone === 'street' || !unlocked(s, zone)) return false;
   const r = furnRect({ kind, x, y });
   const walk = ZONES[zone].walk;
   const inside = (px: number, py: number) => inRect(walk, px, py);
   if (!inside(r.x, r.y) || !inside(r.x + r.w, r.y + r.h)) return false;
   if (zone === 'cafe' && r.y < 5.4) return false;
   const overlap = (a: Rect, m = 0) => a.x < r.x + r.w + m && r.x < a.x + a.w + m && a.y < r.y + r.h + m && r.y < a.y + a.h + m;
-  if (!d.floor && zone === 'cafe' && KEEP_CLEAR.some((k) => overlap(k))) return false;
+  const clear = zone === 'cafe' ? KEEP_CLEAR : ZONES[zone].exits.map((e) => ({ x: e.r.x - 0.8, y: e.r.y - 1.4, w: e.r.w + 1.6, h: 2 }));
+  if (!d.floor && clear.some((k) => overlap(k))) return false;
   // Rugs only collide with other rugs; everything else needs a little walking room.
   const others = d.floor ? s.furniture.filter((f) => f.zone === zone && FURNITURE[f.kind].floor).map(furnRect) : solids(s, zone);
   if (others.some((o) => overlap(o, d.floor ? 0 : 0.35))) return false;

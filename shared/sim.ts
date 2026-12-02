@@ -128,11 +128,11 @@ function shop(s: State, m: ClientMsg): string | undefined {
   }
   if (m.t === 'place') {
     const d = FURNITURE[m.kind];
-    if (!d || !isNum(m.x) || !isNum(m.y)) return;
+    if (!d || !isNum(m.x) || !isNum(m.y) || !(m.zone in ZONES)) return;
     if (broke(d.price)) return broke(d.price)!;
-    if (!canPlace(s, m.kind, m.x, m.y)) return "That spot's taken";
+    if (!canPlace(s, m.kind, m.x, m.y, m.zone)) return "That spot's taken";
     s.money -= d.price;
-    s.furniture.push({ id: s.nextId++, kind: m.kind, x: m.x, y: m.y, zone: 'cafe' });
+    s.furniture.push({ id: s.nextId++, kind: m.kind, x: m.x, y: m.y, zone: m.zone });
     return `Placed ${d.name} (+${d.attr} attraction)`;
   }
   if (m.t === 'sell') {

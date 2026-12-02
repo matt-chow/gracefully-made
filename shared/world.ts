@@ -7,6 +7,23 @@ export interface Zone { w: number; h: number; walk: Rect; solids: Rect[]; exits:
 
 export const STREET_DOOR = { x: 25, y: 6.4 };
 
+export type Themed = 'library' | 'boardgame' | 'lounge' | 'gym';
+
+/** Unlockable rooms off the café. `door` is where their doorway sits on the café's side walls. */
+export const THEMED: Record<Themed, { name: string; price: number; attr: number; door: { x: number; y: number } }> = {
+  library: { name: 'Dark Academia Library', price: 400, attr: 8, door: { x: 19, y: 6.4 } },
+  boardgame: { name: 'Boardgame Café', price: 700, attr: 10, door: { x: 19, y: 8.6 } },
+  lounge: { name: 'Overnight Study Lounge', price: 1200, attr: 12, door: { x: 19, y: 10.8 } },
+  gym: { name: 'Rock Climbing Gym', price: 1800, attr: 15, door: { x: 1, y: 11.4 } },
+};
+
+const room = (solids: Rect[]): Zone => ({
+  w: 14, h: 10,
+  walk: { x: 1.3, y: 1.4, w: 11.4, h: 7.4 },
+  solids,
+  exits: [],
+});
+
 export const ZONES: Record<ZoneId, Zone> = {
   street: {
     w: 60, h: 16,
@@ -20,7 +37,18 @@ export const ZONES: Record<ZoneId, Zone> = {
     solids: [],
     exits: [{ r: { x: 9, y: 12.65, w: 2, h: 0.6 }, to: 'street', spawn: { x: STREET_DOOR.x, y: 7.3 }, dir: 0 }],
   },
+  library: room([{ x: 2.4, y: 4, w: 2.6, h: 1 }, { x: 9, y: 4, w: 2.6, h: 1 }, { x: 5.6, y: 1, w: 2.8, h: 0.9 }]),
+  boardgame: room([{ x: 2.4, y: 3.4, w: 1.6, h: 1.2 }, { x: 6.2, y: 5.4, w: 1.6, h: 1.2 }, { x: 10, y: 3.4, w: 1.6, h: 1.2 }]),
+  lounge: room([{ x: 1, y: 3, w: 8.6, h: 0.8 }, { x: 10.4, y: 5.2, w: 1.8, h: 1.1 }, { x: 2.6, y: 6, w: 1.8, h: 1.1 }]),
+  gym: room([{ x: 9.4, y: 6.6, w: 2.4, h: 0.7 }]),
 };
+
+// Themed rooms all enter from their bottom doorway and lead back to their door in the café.
+for (const [id, z] of Object.entries(THEMED) as [Themed, (typeof THEMED)[Themed]][]) {
+  const left = z.door.x < 10;
+  ZONES.cafe.exits.push({ r: { x: left ? 0.7 : 18.5, y: z.door.y - 0.45, w: 0.8, h: 0.9 }, to: id, spawn: { x: 7, y: 8.2 }, dir: 3 });
+  ZONES[id].exits.push({ r: { x: 6, y: 8.65, w: 2, h: 0.6 }, to: 'cafe', spawn: { x: left ? 2 : 18, y: z.door.y }, dir: left ? 2 : 1 });
+}
 
 export const R = 0.3; // character collision radius
 

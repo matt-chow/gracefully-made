@@ -1,7 +1,7 @@
 // Café rules + layout. `target()` is the single source of truth for "what does E do here":
 // the client shows its label, the server runs it.
 import type { Held, State, StationKind, Supply, ZoneId } from './state.ts';
-import { distToRect, ZONES, type Rect } from './world.ts';
+import { distToRect, THEMED, ZONES, type Rect, type Themed } from './world.ts';
 
 export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
 
@@ -86,9 +86,12 @@ export function cleanliness(s: State) {
   return Math.max(0.5, 1 - 0.04 * s.stains.length - 0.03 * s.mugs.length - 0.02 * s.st.sink.n);
 }
 
+export const unlocked = (s: State, z: ZoneId) => !(z in THEMED) || s.upgrades.includes(`zone:${z}`);
+
 export function attraction(s: State) {
   const decor = s.furniture.reduce((a, f) => a + FURNITURE[f.kind].attr, 0);
-  return Math.round((8 + decor) * cleanliness(s));
+  const rooms = (Object.keys(THEMED) as Themed[]).reduce((a, z) => a + (unlocked(s, z) ? THEMED[z].attr : 0), 0);
+  return Math.round((8 + decor + rooms) * cleanliness(s));
 }
 
 export const drinkFor = (parts: string[]) =>
@@ -175,6 +178,16 @@ export function targets(s: State, pid: string): Target[] {
     s.inv[b.item] += b.qty;
     s.boxes = s.boxes.filter((x) => x !== b);
   });
+  for (const [z, room] of Object.entries(THEMED) as [Themed, (typeof THEMED)[Themed]][]) {
+    if (unlocked(s, z)) continue;
+    const door = { x: room.door.x - 0.5, y: room.door.y - 0.5, w: 1, h: 1 };
+    add(door, s.money >= room.price ? `Unlock ${room.name} ($${room.price})` : `…${room.name}: $${room.price} to unlock`, () => {
+      if (s.money < room.price) return;
+      s.money -= room.price;
+      s.upgrades.push(`zone:${z}`);
+      return `🔑 The ${room.name} is open!`;
+    });
+  }
   add(TABLET, TABLET_LABEL); // client opens the tablet panel; nothing to do server-side
   for (const st of s.stains) if (!h) add({ x: st.x, y: st.y, w: 0, h: 0 }, 'Scrub stain', () => { s.stains = s.stains.filter((x) => x !== st); });
 
