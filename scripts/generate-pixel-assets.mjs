@@ -546,6 +546,22 @@ function legs(s, { side, seated, stride, passing }, [shade, base, light]) {
   }
 }
 
+const TIGHTS = ramp('#3a3046');
+const BOW = '#e0708f';
+
+/** Skirt (or a dress's long skirt) over dark tights. */
+function skirt(s, state, [shade, base, light], long) {
+  legs(s, state, TIGHTS);
+  const { side, back, body, seated } = state;
+  // Drawn over the shirt (see rig() in src/sprites.ts), so it starts at the waist.
+  const top = 28 + body, hem = seated ? 36 : long ? 36 : 35;
+  polygon(s, [[9, top], [23, top], [27, hem], [5, hem]], shade);
+  polygon(s, [[10, top], [22, top], [25, hem - 1], [7, hem - 1]], base);
+  line(s, 9, top, 22, top, shade);
+  line(s, 10, top + 1, 9, hem - 2, light);
+  if (!back) for (const x of [13, 16, 19]) line(s, x, top + 2, x + side, hem - 1, shade);
+}
+
 function torso(s, { side, back, body }, [shade, base, light], garment) {
   const y = 21 + body;
   if (garment === 'hoodie') ellipse(s, 16 - side * 3, y, 7, 3, shade);
@@ -627,7 +643,7 @@ function head(s, { side, back, headX: x, headY: y, hands }, [shade, base, light]
 }
 
 function hair(s, { side, back, headX: x, headY: y }, [shade, base, light], style) {
-  if (style === 1) {
+  if (style === 1 || style === 9) {
     for (const sign of [-1, 1]) {
       const edge = x + (side === sign ? 10 : 9) * sign;
       ellipse(s, edge, y + 18, 3, 9, shade);
@@ -638,7 +654,7 @@ function hair(s, { side, back, headX: x, headY: y }, [shade, base, light], style
     ellipse(s, x + 2, y + 4, 4, 2, shade);
     line(s, x, y + 3, x + 3, y + 3, light);
   }
-  if (back && (style < 4 || style === 6)) {
+  if (back && style !== 4 && style !== 5) {
     ellipse(s, x, y + 13, 9, 9, shade);
     ellipse(s, x - 1, y + 12, 8, 8, base);
     line(s, x + 4, y + 14, x + 4, y + 19, shade);
@@ -652,7 +668,7 @@ function hair(s, { side, back, headX: x, headY: y }, [shade, base, light], style
   ellipse(s, x - 1, y + top - 1, 8, 3, base);
   line(s, x - 6, y + top - 2, x - 2, y + top - 3, light);
   px(s, x - 5, y + top - 2, mix(light, GLINT, 0.22));
-  if (style === 0 || style === 1 || style === 2) {
+  if (style <= 2 || style >= 7) {
     const temple = side ? x - side * 8 : x - 8;
     line(s, temple, y + 11, temple, y + 16, shade);
   }
@@ -673,6 +689,24 @@ function hair(s, { side, back, headX: x, headY: y }, [shade, base, light], style
     if (!back) line(s, brim, y + 12, brim + 7, y + 12, light);
     if (back) rect(s, x - 3, y + 12, 7, 2, shade);
     px(s, x - 1, y + 4, light);
+  }
+  if (style === 7 && (side || back)) { // ponytail swinging behind the head
+    const tx = back ? x : x - side * 10;
+    ellipse(s, tx, y + 16, 3, 7, shade);
+    line(s, tx - 1, y + 11, tx - 1, y + 21, base);
+    rect(s, tx - 2, y + 9, 4, 2, BOW);
+  }
+  if (style === 8) for (const sign of [-1, 1]) { // pigtails
+    const px0 = x + sign * 11;
+    ellipse(s, px0, y + 17, 3, 5, shade);
+    ellipse(s, px0, y + 16, 2, 4, base);
+    rect(s, px0 - 2, y + 11, 4, 2, BOW);
+  }
+  if (style === 9) { // long hair with a bow
+    const bx = x + 4, by = y + 5;
+    polygon(s, [[bx - 4, by - 2], [bx, by], [bx - 4, by + 2]], BOW);
+    polygon(s, [[bx + 4, by - 2], [bx, by], [bx + 4, by + 2]], BOW);
+    px(s, bx, by, mix(BOW, '#fff0c9', 0.4));
   }
   if (style === 6) {
     line(s, x - 7, y + 10, x + 1, y + 6, light);
@@ -2014,10 +2048,12 @@ function indexed(prefix, count) {
   return Array.from({ length: count }, (_, i) => prefix + '/' + i);
 }
 
+const HAIR_STYLE_COUNT = 10;
 const characterNames = [
   'shadow', ...indexed('legs', 5), ...GARMENTS.flatMap((name) => indexed(name, 7)),
   'apron', 'vestTeal', 'vestNavy', ...indexed('head', 5),
-  ...Array.from({ length: 7 }, (_, i) => indexed('hair/' + i, 7)).flat(),
+  ...Array.from({ length: HAIR_STYLE_COUNT }, (_, i) => indexed('hair/' + i, 7)).flat(),
+  ...indexed('skirt', 5), ...indexed('dress', 7),
 ];
 const chars = atlas('chars', 640, 40 * characterNames.length, {
   cell: [32, 40],
@@ -2059,7 +2095,9 @@ for (const name of GARMENTS) {
 }
 for (const [name, base] of Object.entries(OVERLAYS)) characterLayer(name, base, overlay, name);
 SKINS.forEach((base, i) => characterLayer('head/' + i, base, head));
-for (let style = 0; style < 7; style++) {
+PANTS.forEach((base, i) => characterLayer('skirt/' + i, base, skirt, false));
+SHIRTS.forEach((base, i) => characterLayer('dress/' + i, base, skirt, true));
+for (let style = 0; style < HAIR_STYLE_COUNT; style++) {
   HAIRS.forEach((base, i) => characterLayer('hair/' + style + '/' + i, base, hair, style));
 }
 

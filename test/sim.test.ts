@@ -224,4 +224,16 @@ run(tr, 0.2);
 assert.deepEqual([tr.money, tr.inv.milk], [999_999, 99]);
 const fresh = reset(tr);
 assert.deepEqual([fresh.test, fresh.upgrades, fresh.players.p1.zone, fresh.players.p1.held, fresh.players.p1.name], [true, [], 'street', null, 'Ana']);
+// ── furniture storage: pick a piece up, put it back down elsewhere for free ──
+const st = newState();
+join(st, 'p1', 'Ana', {});
+const plant = st.furniture.find((f) => f.kind === 'plant')!;
+act(st, 'p1', { t: 'store', id: plant.id }, fx());
+assert.deepEqual([st.furniture.includes(plant), st.stored], [false, ['plant']]);
+const cash = st.money;
+act(st, 'p1', { t: 'place', kind: 'plant', x: 12, y: 11, zone: 'cafe', stored: true }, fx());
+assert.deepEqual([st.stored, st.money, st.furniture.at(-1)?.kind], [[], cash, 'plant']);
+act(st, 'p1', { t: 'place', kind: 'plant', x: 14, y: 11, zone: 'cafe', stored: true }, fx()); // nothing left in storage
+assert.equal(st.furniture.filter((f) => f.kind === 'plant').length, 1);
+assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).fit, 0);
 console.log('sim ok');

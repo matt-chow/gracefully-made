@@ -152,17 +152,24 @@ function shop(s: State, m: ClientMsg): string | undefined {
   if (m.t === 'place') {
     const d = FURNITURE[m.kind];
     if (!d || !isNum(m.x) || !isNum(m.y) || !(m.zone in ZONES)) return;
-    if (broke(d.price)) return broke(d.price)!;
+    const fromStore = m.stored === true;
+    if (fromStore && !s.stored.includes(m.kind)) return;
+    if (!fromStore && broke(d.price)) return broke(d.price)!;
     if (!canPlace(s, m.kind, m.x, m.y, m.zone)) return "That spot's taken";
-    s.money -= d.price;
+    if (fromStore) s.stored.splice(s.stored.indexOf(m.kind), 1);
+    else s.money -= d.price;
     s.furniture.push({ id: s.nextId++, kind: m.kind, x: m.x, y: m.y, zone: m.zone });
     return `Placed ${d.name} (+${d.attr} attraction)`;
   }
-  if (m.t === 'sell') {
+  if (m.t === 'sell' || m.t === 'store') {
     const f = s.furniture.find((f) => f.id === m.id);
     if (!f) return;
     if (s.guests.some((g) => g.seat?.startsWith(`${f.id}:`))) return 'Someone is using that';
     s.furniture = s.furniture.filter((x) => x !== f);
+    if (m.t === 'store') {
+      s.stored.push(f.kind);
+      return `${FURNITURE[f.kind].name} put in storage`;
+    }
     s.money += Math.floor(FURNITURE[f.kind].price / 2);
     return `Sold ${FURNITURE[f.kind].name}`;
   }

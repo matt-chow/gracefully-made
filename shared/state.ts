@@ -3,7 +3,7 @@
 export type Dir = 0 | 1 | 2 | 3; // down, left, right, up
 export type ZoneId = 'street' | 'cafe' | 'library' | 'boardgame' | 'lounge' | 'gym';
 
-export interface Look { skin: string; hair: string; style: number; shirt: string; pants: string }
+export interface Look { skin: string; hair: string; style: number; shirt: string; pants: string; fit: number }
 
 export interface Player {
   name: string;
@@ -67,6 +67,8 @@ export interface State {
   counter: { id: number; x: number; parts: string[] }[];
   stains: { id: number; x: number; y: number }[];
   furniture: Furniture[];
+  /** Furniture kinds picked up into storage, ready to be placed again for free. */
+  stored: string[];
   deliveries: { id: number; item: Supply; qty: number; eta: number; auto: boolean }[];
   boxes: { id: number; item: Supply; qty: number; x: number; y: number }[];
   autoRestock: boolean;
@@ -94,7 +96,7 @@ export const newState = (): State => ({
     { id: 4, kind: 'table', x: 15, y: 10, zone: 'cafe' },
     { id: 5, kind: 'plant', x: 18, y: 1.3, zone: 'cafe' },
   ],
-  deliveries: [], boxes: [], autoRestock: false, workers: [],
+  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [],
   spawnT: 5, nextId: 10,
 });
 
@@ -105,11 +107,13 @@ export const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];
 export const HAIRS = ['#2b1d16', '#5a3420', '#a0612f', '#e3b25a', '#c94f3b', '#6f6a7a', '#3f6fb3'];
 export const SHIRTS = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#f2ede1', '#2f3a3f'];
 export const PANTS = ['#2e3b55', '#4a3a2c', '#5e6b45', '#262226', '#8a8f99'];
-export const HAIR_STYLES = ['Short', 'Long', 'Bun', 'Spiky', 'Beanie', 'Cap', 'Slick'];
+export const HAIR_STYLES = ['Short', 'Long', 'Bun', 'Spiky', 'Beanie', 'Cap', 'Slick', 'Ponytail', 'Pigtails', 'Bow'];
+/** Bottoms: a skirt takes the pants colour, a dress takes the shirt colour. */
+export const FITS = ['Pants', 'Skirt', 'Dress'];
 
 export const randomLook = (r = Math.random): Look => ({
   skin: pick(SKINS, r), hair: pick(HAIRS, r), style: Math.floor(r() * HAIR_STYLES.length),
-  shirt: pick(SHIRTS, r), pants: pick(PANTS, r),
+  shirt: pick(SHIRTS, r), pants: pick(PANTS, r), fit: Math.floor(r() * FITS.length),
 });
 
 export const pick = <T>(a: readonly T[], r = Math.random): T => a[Math.floor(r() * a.length)];
@@ -121,10 +125,11 @@ const COLOR_RE = /^#[0-9a-f]{6}$/i;
 // Trust boundary: everything a client sends about itself goes through here.
 export function cleanLook(l: any): Look {
   const c = (v: unknown, d: string) => (typeof v === 'string' && COLOR_RE.test(v) ? v : d);
-  const style = Number(l?.style);
+  const style = Number(l?.style), fit = Number(l?.fit);
   return {
     skin: c(l?.skin, SKINS[0]), hair: c(l?.hair, HAIRS[0]), shirt: c(l?.shirt, SHIRTS[0]), pants: c(l?.pants, PANTS[0]),
     style: Number.isInteger(style) && style >= 0 && style < HAIR_STYLES.length ? style : 0,
+    fit: Number.isInteger(fit) && fit >= 0 && fit < FITS.length ? fit : 0,
   };
 }
 
@@ -140,8 +145,9 @@ export type ClientMsg =
   | { t: 'addon'; k: string }
   | { t: 'order'; item: string }
   | { t: 'auto'; on: boolean }
-  | { t: 'place'; kind: string; x: number; y: number; zone: ZoneId }
+  | { t: 'place'; kind: string; x: number; y: number; zone: ZoneId; stored?: boolean }
   | { t: 'sell'; id: number }
+  | { t: 'store'; id: number }
   | { t: 'hire'; kind: string }
   | { t: 'upgrade'; k: string }
   | { t: 'reset' }

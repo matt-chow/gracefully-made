@@ -103,10 +103,11 @@ const rigs = new Map<string, HTMLCanvasElement>();
 /** Composites the layer strips for one look + role into a single 20-cell strip, cached. */
 function rig(look: Look, role: Role, seed: number) {
   const s = idx(SHIRTS, look.shirt);
+  const bottom = [`legs/${idx(PANTS, look.pants)}`, `skirt/${idx(PANTS, look.pants)}`, `dress/${s}`][look.fit ?? 0];
+  const top = role === 'visitor' ? `${GARMENTS[seed % 3]}/${s}` : `shirt/${s}`;
   const layers = [
     'shadow',
-    `legs/${idx(PANTS, look.pants)}`,
-    role === 'visitor' ? `${GARMENTS[seed % 3]}/${s}` : `shirt/${s}`,
+    ...(look.fit ? [top, bottom] : [bottom, top]), // skirts sit over the shirt's hem
     { player: 'apron', barista: 'vestTeal', cleaner: 'vestNavy', visitor: '' }[role],
     `head/${idx(SKINS, look.skin)}`,
     `hair/${look.style}/${idx(HAIRS, look.hair)}`,
