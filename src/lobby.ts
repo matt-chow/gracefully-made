@@ -38,14 +38,15 @@ export function lobby(): Promise<{ code: string; name: string; look: Look }> {
   mark();
 
   const pc = $<HTMLCanvasElement>('preview').getContext('2d')!;
-  let raf = 0;
+  let raf = 0, turn = 0;
+  pc.canvas.onclick = () => turn++;
   const preview = (now: number) => {
     pc.setTransform(1, 0, 0, 1, 0, 0);
     pc.clearRect(0, 0, 160, 160);
     pc.setTransform(3, 0, 0, 3, 0, 0);
     pc.imageSmoothingEnabled = false;
     const t = now / 1000;
-    CharacterSpriteRenderer.draw(pc, 27, 46, look, ([0, 2, 3, 1] as const)[Math.floor(t / 1.6) % 4], t, true, { role: 'player' });
+    CharacterSpriteRenderer.draw(pc, 27, 46, look, ([0, 2, 3, 1] as const)[turn % 4], t, true, { role: 'player' });
     raf = requestAnimationFrame(preview);
   };
   raf = requestAnimationFrame(preview);

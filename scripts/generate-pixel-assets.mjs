@@ -650,10 +650,6 @@ function hair(s, { side, back, headX: x, headY: y }, [shade, base, light], style
       line(s, edge - 1, y + 13, edge - 1, y + 24, base);
     }
   }
-  if (style === 2) {
-    ellipse(s, x + 2, y + 4, 4, 2, shade);
-    line(s, x, y + 3, x + 3, y + 3, light);
-  }
   if (back && style !== 4 && style !== 5) {
     ellipse(s, x, y + 13, 9, 9, shade);
     ellipse(s, x - 1, y + 12, 8, 8, base);
@@ -707,6 +703,15 @@ function hair(s, { side, back, headX: x, headY: y }, [shade, base, light], style
     polygon(s, [[bx - 4, by - 2], [bx, by], [bx - 4, by + 2]], BOW);
     polygon(s, [[bx + 4, by - 2], [bx, by], [bx + 4, by + 2]], BOW);
     px(s, bx, by, mix(BOW, '#fff0c9', 0.4));
+  }
+  if (style === 2) { // round topknot, nudged toward the back of the head in profile
+    const bx = x - side * 4, by = y + 4; // top outline clips by 1px on the bob frames (headY -1); no more headroom in the 40px cell
+    ellipse(s, bx, by, 4, 3, mix(shade, NAVY, 0.55)); // dark rim separates the ball from the cap
+    ellipse(s, bx, by, 3, 2, base);
+    px(s, bx - 1, by - 1, light);
+    px(s, bx - 2, by, light);
+    px(s, bx + 1, by + 1, shade); // swirl of the twist
+    rect(s, bx - 2, by + 3, 5, 1, mix(shade, NAVY, 0.55)); // hair tie
   }
   if (style === 6) {
     line(s, x - 7, y + 10, x + 1, y + 6, light);
