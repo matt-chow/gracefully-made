@@ -310,7 +310,7 @@ function render(t: number) {
       if (!unlocked(S, z)) continue;
       ctx.save();
       ctx.translate(dx * T, 0);
-      drawGround(ctx, S, z, t);
+      drawGround(ctx, S, z, t, 'cafe');
       for (const d of [...props(ctx, S, z, t), ...furnitureProps(ctx, S, z, t)].sort((a, b) => a.y - b.y)) d.draw();
       ctx.restore();
     }

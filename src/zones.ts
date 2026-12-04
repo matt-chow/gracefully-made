@@ -1,5 +1,5 @@
 // Room shells, doorways and set dressing for every indoor room, plus the themed rooms' rotating regulars.
-import { unlocked } from '../shared/cafe.ts';
+import { DOOR, OUTSIDE, unlocked } from '../shared/cafe.ts';
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
 import { below, FIXTURES, H as HH, pathLen, STAIRS, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
@@ -16,7 +16,7 @@ const THEMES: Record<Themed, Theme> = {
   gym: { floor: () => '#3f6fb3', wall: '#8a8f99', top: '#3b3f47', trim: '#2f3a3f', wallH: 3 },
 };
 
-export function zoneGround(c: Ctx, s: State, zone: Themed, t: number) {
+export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo?: ZoneId) {
   const th = THEMES[zone];
   ink(c);
   c.fillStyle = th.floor(c);
@@ -24,11 +24,11 @@ export function zoneGround(c: Ctx, s: State, zone: Themed, t: number) {
   box(c, 0, 0, W, T, th.wallH * T, th.top, th.wall);
   rr(c, 0, 0.5 * T, W, 0.5 * T, 0, th.trim);
   DECOR[zone].wall(c, t);
-  box(c, 0, -th.wallH * T + T, T, H - T, 0, th.top, th.top);
-  box(c, W - T, -th.wallH * T + T, T, H - T, 0, th.top, th.top);
+  box(c, 0, -th.wallH * T + T, T, H + th.wallH * T - T, 0, th.top, th.top);
+  box(c, W - T, -th.wallH * T + T, T, H + th.wallH * T - T, 0, th.top, th.top);
   DECOR[zone].floor?.(c, t);
   for (const f of FIXTURES[zone]) if (f.flat) drawFixture(c, f, t);
-  doorways(c, s, zone, t, th.wallH);
+  doorways(c, s, zone, t, th.wallH, hideDoorTo);
 }
 
 export function zoneProps(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
@@ -82,9 +82,9 @@ function flames(c: Ctx, x: number, y: number, t: number) {
 const nameOf = (z: ZoneId) => (z === 'cafe' ? 'Café' : THEMED[z as Themed].name);
 
 /** Every doorway in `zone`'s walls and floor. The café calls this too. */
-export function doorways(c: Ctx, s: State, zone: ZoneId, t: number, wallH: number) {
+export function doorways(c: Ctx, s: State, zone: ZoneId, t: number, wallH: number, hide?: ZoneId) {
   for (const e of ZONES[zone].exits) {
-    if (e.to === 'street') continue;
+    if (e.to === 'street' || e.to === hide) continue;
     const up = STAIRS[e.to as Themed]?.from === zone; // a staircase climbing out of this room
     const down = STAIRS[zone as Themed]?.from === e.to; // the stairwell back down
     const room = e.to !== 'cafe' && below(e.to as Themed) === zone ? (e.to as Themed) : null; // only the way in is locked
@@ -315,11 +315,49 @@ function smoothTime(s: State, t: number) {
   return s.time + Math.min(t - sync.t, 0.4);
 }
 
+// Each room's visits run on fixed clocks; the café reads the same clocks to walk those visitors through itself.
+const spotClock = (i: number, now: number) => { const stay = 60 + (i % 5) * 25, clock = now + i * 17.3; return { stay, who: Math.floor(clock / stay), u: clock % stay }; };
+const visits = (zone: Themed, i: number, who: number) => hash(who, i * 7 + zone.length) % 100 <= 68;
+const lapClock = (k: number, now: number) => { const cycle = 50 + k * 13, clock = now + k * 29; return { cycle, lap: Math.floor(clock / cycle), u: clock % cycle }; };
+const browses = (lap: number, k: number) => hash(lap, k + 99) % 100 <= 70;
+
+/** The café leg of every visit to a room off the café: in at the front door, across to that room's doorway, and back. */
+export function cafeWalkers(c: Ctx, s: State, t: number): Drawable[] {
+  const now = smoothTime(s, t), out: Drawable[] = [];
+  for (const zone of Object.keys(THEMED) as Themed[]) {
+    if (below(zone) !== 'cafe' || !unlocked(s, zone)) continue;
+    const r = ZONES.cafe.exits.find((e) => e.to === zone)!.r, w = ZONES.cafe.walk;
+    const to = { x: Math.min(w.x + w.w - 0.3, Math.max(w.x + 0.3, r.x + r.w / 2)), y: Math.min(w.y + w.h - 0.3, Math.max(w.y + 0.3, r.y + r.h / 2)) };
+    const path = [OUTSIDE, ...walkPath('cafe', DOOR, to)], leg = pathLen(path) / WALK_SPEED;
+    const walker = (look: Look, d: number, inbound: boolean, seed: number) => {
+      const pos = along(path, d * WALK_SPEED), dir = inbound ? pos.dir : ([3, 2, 1, 0] as const)[pos.dir];
+      out.push({ y: pos.y, draw: () => CharacterSpriteRenderer.draw(c, pos.x * T, pos.y * T, look, dir, t + seed, true, { role: 'visitor', seed }) });
+    };
+    // A regular crosses the café just before their stay starts, and again just after it ends.
+    SPOTS[zone].forEach((_, i) => {
+      const { stay, who, u } = spotClock(i, now);
+      if (u > stay - leg && visits(zone, i, who + 1)) walker(lookOf(`${zone}${i}`, who + 1), u - (stay - leg), true, who + 1 + i);
+      if (u < leg && visits(zone, i, who - 1)) walker(lookOf(`${zone}${i}`, who - 1), leg - u, false, who - 1 + i);
+    });
+    // Browsers cross in just before their lap, and back out once they've left the room.
+    const d0 = doorPoint(zone), lane = LANES[zone];
+    for (let k = 0; k < 2; k++) {
+      const { cycle, lap, u } = lapClock(k, now);
+      if (u > cycle - leg && browses(lap + 1, k)) walker(lookOf(`${zone}walk${k}`, lap + 1), u - (cycle - leg), true, lap + 1 + k);
+      if (!browses(lap, k)) continue;
+      const goal = { x: lane.x0 + (hash(lap, k + 7) % Math.floor(lane.x1 - lane.x0)), y: lane.y + k * 0.6 };
+      const gone = 2 * (pathLen(walkPath(zone, d0, goal)) / WALK_SPEED) + 8;
+      if (u > gone && u < gone + leg) walker(lookOf(`${zone}walk${k}`, lap), gone + leg - u, false, lap + k);
+    }
+  }
+  return out;
+}
+
 function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
   const now = smoothTime(s, t), door = doorPoint(zone);
   const out: Drawable[] = SPOTS[zone].flatMap((r, i) => {
-    const stay = 60 + (i % 5) * 25, clock = now + i * 17.3, who = Math.floor(clock / stay), u = clock % stay;
-    if (hash(who, i * 7 + zone.length) % 100 > 68) return []; // nobody here this stretch
+    const { stay, who, u } = spotClock(i, now);
+    if (!visits(zone, i, who)) return []; // nobody here this stretch
     // walk in from the door, settle, and walk back out before the next person's turn
     const path = walkPath(zone, door, r), walk = pathLen(path) / WALK_SPEED;
     const look = lookOf(`${zone}${i}`, who);
@@ -344,8 +382,8 @@ function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
   // two browsers per room: in through the door, over to a spot on the main lane, a look around, and back out
   const lane = LANES[zone];
   for (let k = 0; k < 2; k++) {
-    const cycle = 50 + k * 13, clock = now + k * 29, lap = Math.floor(clock / cycle), u = clock % cycle;
-    if (hash(lap, k + 99) % 100 > 70) continue;
+    const { cycle, lap, u } = lapClock(k, now);
+    if (!browses(lap, k)) continue;
     const goal = { x: lane.x0 + (hash(lap, k + 7) % Math.floor(lane.x1 - lane.x0)), y: lane.y + k * 0.6 };
     const path = walkPath(zone, door, goal), walk = pathLen(path) / WALK_SPEED;
     if (u > 2 * walk + 8) continue; // gone until the next lap

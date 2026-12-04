@@ -5,7 +5,7 @@ import { NOOK, ZONES } from '../shared/world.ts';
 import { campusProps, drawCampusGround } from './campusView.ts';
 import { box, brick, ink, INK, planks, rr, T, type Ctx } from './draw.ts';
 import { fillTile } from './sprites.ts';
-import { doorways, fixtureProps, zoneGround, zoneProps } from './zones.ts';
+import { cafeWalkers, doorways, fixtureProps, zoneGround, zoneProps } from './zones.ts';
 
 /** Brick face from the tileset (keeps the procedural fill underneath until it loads). */
 const brickFace = (c: Ctx, x: number, y: number, w: number, h: number) => { if (fillTile(c, 'brick', x, y, w, h)) c.strokeRect(x, y, w, h); };
@@ -22,18 +22,19 @@ export function rng(seed: number) {
 }
 
 /** Static ground + walls, drawn before any sorted entity. */
-export function drawGround(c: Ctx, s: State, zone: ZoneId, t: number) {
+/** `hideDoorTo` leaves out that doorway: a wing drawn beside the café shares the café's door instead of doubling it. */
+export function drawGround(c: Ctx, s: State, zone: ZoneId, t: number, hideDoorTo?: ZoneId) {
   ink(c);
   if (zone === 'street') drawCampusGround(c, t);
   else if (zone === 'cafe') { cafe(c, s, t); doorways(c, s, 'cafe', t, WALL_H); }
-  else zoneGround(c, s, zone, t);
+  else zoneGround(c, s, zone, t, hideDoorTo);
 }
 
 /** Y-sorted scenery for the zone (main.ts merges players/guests in). */
 export function props(c: Ctx, _s: State, zone: ZoneId, t: number): Drawable[] {
   if (zone === 'street') return campusProps(c, _s, t);
   if (zone !== 'cafe') return zoneProps(c, _s, zone, t);
-  return [{ y: ZONES.cafe.h - 0.8, draw: () => cafeFrontWall(c) }, ...fixtureProps(c, 'cafe', t)];
+  return [{ y: ZONES.cafe.h - 0.8, draw: () => cafeFrontWall(c) }, ...fixtureProps(c, 'cafe', t), ...cafeWalkers(c, _s, t)];
 }
 
 // ───────────────────────────── Café ─────────────────────────────
@@ -53,7 +54,7 @@ function cafe(c: Ctx, _s: State, t: number) {
   c.fillStyle = g;
   c.fillRect(T, T, W - 2 * T, 1.5 * T);
   // door mat
-  rr(c, (W / T / 2 - 1) * T, (z.h - 1.7) * T, 2 * T, 0.7 * T, 4, '#4f7a5a');
+  rr(c, (W / T / 2 - 1) * T, (z.h - 1.7) * T, 2 * T, 0.7 * T, 4, '#8a5a3c');
   nook(c);
   // back wall: tall brick face with wainscot, chalkboard, string lights
   ink(c);
@@ -70,8 +71,8 @@ function cafe(c: Ctx, _s: State, t: number) {
   for (let i = 0; i < 2; i++) { rr(c, (17.3 + i * 0.9) * T, -1 * T, 0.7 * T, 0.9 * T, 1, '#e0a43a'); rr(c, (17.4 + i * 0.9) * T, -0.9 * T, 0.5 * T, 0.7 * T, 0, i ? '#7ea6b8' : '#c8553d'); }
   stringLights(c, t, W);
   // side walls are seen from above as thick strips
-  box(c, 0, -WALL_H * T + T, T, H - T, 0, '#3b2a22', '#3b2a22');
-  box(c, W - T, -WALL_H * T + T, T, H - T, 0, '#3b2a22', '#3b2a22');
+  box(c, 0, -WALL_H * T + T, T, H + WALL_H * T - T, 0, '#3b2a22', '#3b2a22'); // down to the front wall, no lawn peeking through
+  box(c, W - T, -WALL_H * T + T, T, H + WALL_H * T - T, 0, '#3b2a22', '#3b2a22');
 }
 
 /** The step-up corner nook: a raised wooden platform with a lip you can see, a rug and plants hanging over it. */
