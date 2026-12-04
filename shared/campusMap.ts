@@ -25,7 +25,7 @@ export function arc(cx: number, cy: number, rx: number, ry: number, a0: number, 
 
 // ───────── buildings (footprints are the ground polygon; heights in px are drawn in campusView) ─────────
 export const BRUTALIST = { base: rotRect(17, 15, 20, 10, 24), upper: rotRect(18, 15.5, 24, 12, 24), stair: rotRect(30.2, 20.6, 3, 7, 24) };
-export const PAVILION = { base: rotRect(80, 15, 19, 10, -20), roof: rotRect(80, 15.2, 22, 12.6, -20) };
+export const PAVILION = { base: rotRect(80, 15, 19, 10, -20), roof: rotRect(80, 15.1, 20.6, 11, -20) };
 export const HUB_POLY: Pt[] = [P(HUB.x, HUB.y), P(HUB.x + HUB.w, HUB.y), P(HUB.x + HUB.w, HUB.y + HUB.h), P(HUB.x, HUB.y + HUB.h)];
 
 // ───────── elevation: one terrace step up to the quad, and the sunken fountain plaza ─────────

@@ -1,9 +1,9 @@
 // The outdoor campus in the same chunky-ink 2.5D style as the café. Layout data: shared/campusMap.ts. All px.
 import {
-  BRUTALIST, CAMPUS_H, CAMPUS_W, FORECOURT, FOUNTAIN, HUB_POLY, PATHS, PAVILION, PLAZA, PLAZA_GAPS, QUAD_RING, RAMP, RISERS, STAIRS_OUT, TERRACE_H, type Pt,
+  BRUTALIST, CAMPUS_H, HUB, HUB_DOOR, CAMPUS_W, FORECOURT, FOUNTAIN, HUB_POLY, PATHS, PAVILION, PLAZA, PLAZA_GAPS, QUAD_RING, RAMP, RISERS, STAIRS_OUT, TERRACE_H, type Pt,
 } from '../shared/campusMap.ts';
 import type { State } from '../shared/state.ts';
-import { ink, INK, pattern, T, type Ctx } from './draw.ts';
+import { brick, ink, INK, label, pattern, T, type Ctx } from './draw.ts';
 import type { Drawable } from './scene.ts';
 
 /** Moves along pts as a smooth curve (quadratics through the midpoints), in tile units. */
@@ -57,9 +57,6 @@ export function drawCampusGround(c: Ctx, t: number) {
   // building pads: the shells stand on these (and you see them first, before the atlases load)
   for (const pts of [BRUTALIST.base, PAVILION.base, HUB_POLY]) { poly(c, pts); c.fillStyle = '#8d877c'; c.fill(); }
 
-  // forecourt and the clocktower ring
-  poly(c, FORECOURT); c.fillStyle = paving(c); c.fill(); c.stroke();
-  c.beginPath(); c.ellipse(QUAD_RING.cx * T, QUAD_RING.cy * T, QUAD_RING.r * T, QUAD_RING.r * T * 0.7, 0, 0, 7); c.fill(); c.stroke();
 
   // desire paths first so the paved walks sit over their ends
   c.lineCap = 'round'; c.lineJoin = 'round';
@@ -75,6 +72,9 @@ export function drawCampusGround(c: Ctx, t: number) {
     c.strokeStyle = paving(c); c.lineWidth = p.w * T - 4; c.stroke();
   }
   ink(c);
+  // forecourt and the clocktower ring
+  poly(c, FORECOURT); c.fillStyle = paving(c); c.fill(); c.stroke();
+  c.beginPath(); c.ellipse(QUAD_RING.cx * T, QUAD_RING.cy * T, QUAD_RING.r * T, QUAD_RING.r * T * 0.7, 0, 0, 7); c.fill(); c.stroke();
 
   sunkenPlaza(c, t);
   // terrace: retaining wall faces, then the stairs and ramp that cut through them
@@ -183,7 +183,176 @@ function fountain(c: Ctx, t: number) {
   ink(c);
 }
 
+// ───────────────────────────── building shells ─────────────────────────────
+
+/** Where the player is and how open the hub is; main.ts sets this each frame (roof/glass 1 = closed shell seen from outside). */
+export const viewer = { x: 0, y: 0, roof: 1, glass: 1 };
+export const nightOf = (s: State) => Math.max(0, -Math.cos((s.time / 480) * Math.PI * 2));
+
+const span = (pts: Pt[]) => { const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
+/** Lowest (southmost) footprint edge at column x, or null outside the footprint's width. */
+function southAt(pts: Pt[], x: number) {
+  let best: number | null = null;
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length];
+    if ((x - a.x) * (x - b.x) > 0 || a.x === b.x) return;
+    const y = a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
+    best = best === null ? y : Math.max(best, y);
+  });
+  return best;
+}
+const FOOTPRINTS = [BRUTALIST.upper, BRUTALIST.stair, PAVILION.roof, HUB_POLY];
+/** Y-sort key for anything standing at (x, y): south of a tilted wall but north of the footprint's lowest corner still draws in front. */
+export function sortY(x: number, y: number) {
+  for (const pts of FOOTPRINTS) {
+    const s = southAt(pts, x), b = span(pts);
+    if (s !== null && y >= s && y < b.y1) return b.y1 + 0.01;
+  }
+  return y;
+}
+/** Is the viewer hidden behind this footprint extruded h px? (Then the shell fades so you can see yourself.) */
+function hides(pts: Pt[], h: number) {
+  const b = span(pts), s = southAt(pts, viewer.x);
+  return s !== null && viewer.y < s && viewer.y > b.y0 - h / T - 0.6;
+}
+
+/** Edges whose outward side faces the camera (south), as [a, b] pairs. Convex footprints only. */
+function southEdges(pts: Pt[]) {
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length, cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+  return pts.flatMap((a, i) => {
+    const b = pts[(i + 1) % pts.length];
+    let nx = b.y - a.y, ny = a.x - b.x;
+    if (nx * ((a.x + b.x) / 2 - cx) + ny * ((a.y + b.y) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+    return ny > 0.01 ? [[a, b] as const] : [];
+  });
+}
+const at = (a: Pt, b: Pt, f: number): Pt => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+/** A wall-aligned quad from f0..f1 along edge a→b, between heights z0 and z1 px. */
+function quad(c: Ctx, a: Pt, b: Pt, f0: number, f1: number, z0: number, z1: number) {
+  const p = at(a, b, f0), q = at(a, b, f1);
+  c.beginPath();
+  c.moveTo(p.x * T, p.y * T - z0); c.lineTo(q.x * T, q.y * T - z0); c.lineTo(q.x * T, q.y * T - z1); c.lineTo(p.x * T, p.y * T - z1);
+  c.closePath();
+}
+/** Footprint extruded from z0 to z1 px: camera-facing walls, then the lid. `wall` decorates each face. */
+function prism(c: Ctx, pts: Pt[], z0: number, z1: number, side: string | CanvasPattern, lid: string | CanvasPattern, wall?: (a: Pt, b: Pt) => void) {
+  for (const [a, b] of southEdges(pts)) {
+    quad(c, a, b, 0, 1, z0, z1); c.fillStyle = side; c.fill();
+    wall?.(a, b);
+    ink(c); quad(c, a, b, 0, 1, z0, z1); c.stroke();
+  }
+  c.beginPath();
+  pts.forEach((p, i) => (i ? c.lineTo(p.x * T, p.y * T - z1) : c.moveTo(p.x * T, p.y * T - z1)));
+  c.closePath(); c.fillStyle = lid; c.fill(); c.stroke();
+}
+const len = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
+
+/** Brutalist hall: recessed glass ground floor on pilotis, a heavy board-formed mass cantilevered over it, deep window bays. */
+function brutalist(c: Ctx, night: number) {
+  const { base, upper, stair } = BRUTALIST, Z = 44, H = 118;
+  c.globalAlpha = hides(upper, H) ? 0.45 : 1;
+  prism(c, base, 0, Z, '#3b4248', '#3b4248', (a, b) => { // dark lobby glass behind the columns
+    c.fillStyle = night > 0.3 ? 'rgba(255,200,120,.35)' : 'rgba(140,170,185,.25)';
+    quad(c, a, b, 0.04, 0.96, 4, Z - 6); c.fill();
+  });
+  for (const [a, b] of southEdges(upper)) for (let f = 0.08; f < 1; f += 0.21) { // pilotis under the cantilever
+    const p = at(a, b, f);
+    c.fillStyle = concrete(c, '#9c978c'); c.fillRect(p.x * T - 4, p.y * T - Z, 8, Z); c.strokeRect(p.x * T - 4, p.y * T - Z, 8, Z);
+  }
+  prism(c, upper, Z, H, concrete(c), concrete(c, '#b9b4a9'), (a, b) => {
+    const n = Math.max(3, Math.round(len(a, b) / 2.6));
+    for (let i = 0; i < n; i++) for (const [z0, z1] of [[Z + 12, Z + 34], [Z + 44, Z + 66]]) {
+      const f0 = (i + 0.18) / n, f1 = (i + 0.82) / n;
+      quad(c, a, b, f0, f1, z0, z1); c.fillStyle = '#2b3036'; c.fill(); c.stroke(); // deep bay
+      quad(c, a, b, f0, f1, z1 - 6, z1); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); // soffit shadow
+      quad(c, a, b, f0 + 0.02, f1 - 0.02, z0 + 2, z1 - 8);
+      c.fillStyle = night > 0.3 && (i * 3 + z0) % 4 < 2 ? 'rgba(255,205,130,.75)' : 'rgba(150,180,195,.35)'; c.fill();
+    }
+  });
+  const top = span(upper), m = { x: (top.x0 + top.x1) / 2, y: (top.y0 + top.y1) / 2 }; // rooftop plant room
+  prism(c, [at(m, upper[0], 0.3), at(m, upper[1], 0.3), at(m, upper[2], 0.3), at(m, upper[3], 0.3)], H, H + 16, concrete(c, '#8f8a80'), '#a49f94');
+  // exterior concrete stair up the side to the upper level
+  prism(c, stair, 0, Z, concrete(c, '#a29d92'), '#c4beb2', (a, b) => {
+    for (let k = 1; k < 8; k++) { quad(c, a, b, 0, 1, (Z * k) / 8, (Z * k) / 8 + 1.5); c.fillStyle = 'rgba(40,36,30,.3)'; c.fill(); }
+  });
+  { const [p, q, r, s] = stair; c.strokeStyle = 'rgba(40,36,30,.45)'; c.beginPath(); for (let k = 1; k < 10; k++) { const a = at(p, s, k / 10), b = at(q, r, k / 10); c.moveTo(a.x * T, a.y * T - Z); c.lineTo(b.x * T, b.y * T - Z); } c.stroke(); ink(c); } // treads
+  c.globalAlpha = 1;
+  const s = southEdges(upper)[0];
+  if (s) { const p = at(s[0], s[1], 0.5); label(c, 'CONCRETE HALL', p.x * T, p.y * T - H + 20, '#e9e3d6'); }
+}
+
+const glassFill = (c: Ctx, a: Pt, b: Pt, z0: number, z1: number, night: number, alpha = 1) => {
+  const g = c.createLinearGradient(0, a.y * T - z1, 0, a.y * T - z0);
+  if (night > 0.3) { g.addColorStop(0, `rgba(255,190,110,${0.75 * alpha})`); g.addColorStop(1, `rgba(255,225,160,${0.9 * alpha})`); }
+  else { g.addColorStop(0, `rgba(190,220,230,${0.8 * alpha})`); g.addColorStop(1, `rgba(120,160,175,${0.7 * alpha})`); }
+  return g;
+};
+/** Mullions every ~1.4 tiles and a transom line. */
+function mullions(c: Ctx, a: Pt, b: Pt, z0: number, z1: number) {
+  const n = Math.max(2, Math.round(len(a, b) / 1.4));
+  c.lineWidth = 2; c.strokeStyle = '#3a3f44';
+  c.beginPath();
+  for (let i = 1; i < n; i++) { const p = at(a, b, i / n); c.moveTo(p.x * T, p.y * T - z0); c.lineTo(p.x * T, p.y * T - z1); }
+  const z = z0 + (z1 - z0) * 0.62;
+  c.moveTo(a.x * T, a.y * T - z); c.lineTo(b.x * T, b.y * T - z);
+  c.stroke(); ink(c);
+}
+
+/** Glass and mass-timber pavilion: curtain wall glowing warm from inside, timber soffit under a green-roof overhang. */
+function pavilion(c: Ctx, night: number) {
+  const { base, roof } = PAVILION, H = 62;
+  c.globalAlpha = hides(roof, H + 12) ? 0.45 : 1;
+  prism(c, base, 0, H, '#6d8f99', '#6d8f99', (a, b) => {
+    quad(c, a, b, 0, 1, 0, H); c.fillStyle = glassFill(c, a, b, 0, H, night); c.fill();
+    for (let i = 1; i < 5; i++) { const p = at(a, b, i / 5); c.fillStyle = '#b8864f'; c.fillRect(p.x * T - 3, p.y * T - H, 6, H); } // glulam columns inside
+    mullions(c, a, b, 0, H);
+  });
+  prism(c, roof, H, H + 12, planks(c), green(c), (a, b) => { quad(c, a, b, 0, 1, H, H + 4); c.fillStyle = 'rgba(60,30,10,.3)'; c.fill(); }); // timber soffit
+  c.globalAlpha = 1;
+  const s = southEdges(base)[0];
+  if (s) { const p = at(s[0], s[1], 0.5); label(c, 'TIMBER PAVILION', p.x * T, p.y * T - H - 18); }
+}
+const planks = (c: Ctx) => pattern(c, 'soffit', 16, 12, (g) => { g.fillStyle = '#c4935a'; g.fillRect(0, 0, 16, 12); g.fillStyle = '#a5773f'; g.fillRect(7, 0, 1, 12); g.fillRect(15, 0, 1, 12); });
+const green = (c: Ctx) => pattern(c, 'greenRoof', 24, 24, (g) => {
+  g.fillStyle = '#6d8f52'; g.fillRect(0, 0, 24, 24);
+  for (const [x, y, col] of [[3, 4, '#86a862'], [14, 2, '#5a7a44'], [8, 14, '#9cb56e'], [18, 17, '#86a862'], [2, 19, '#c9a24a']] as const) { g.fillStyle = col; g.fillRect(x, y, 4, 3); }
+});
+
+/** Student Hub: brick café core framed by glass curtain walls. Roof and glass fade with `viewer` (step inside → cutaway). */
+function hub(c: Ctx, night: number) {
+  const H = 84, X0 = HUB.x * T, X1 = (HUB.x + HUB.w) * T, Y = (HUB.y + HUB.h) * T, D0 = (HUB_DOOR.x - 3) * T, D1 = (HUB_DOOR.x + 3) * T;
+  const roof = hides(HUB_POLY, H) ? Math.min(viewer.roof, 0.35) : viewer.roof;
+  if (viewer.glass > 0.01) {
+    c.globalAlpha = viewer.glass;
+    for (const [x0, x1] of [[X0, D0], [D1, X1]]) { // glass wings
+      const a = { x: x0 / T, y: HUB.y + HUB.h }, b = { x: x1 / T, y: a.y };
+      c.fillStyle = glassFill(c, a, b, 0, H, night, 0.55 + 0.4 * viewer.roof); c.fillRect(x0, Y - H, x1 - x0, H);
+      mullions(c, a, b, 0, H); c.strokeRect(x0, Y - H, x1 - x0, H);
+    }
+    c.fillStyle = brick(c, '#a65a3f', '#7d3f2c'); c.fillRect(D0, Y - H, D1 - D0, H); c.strokeRect(D0, Y - H, D1 - D0, H); // café core
+    c.fillStyle = night > 0.3 ? '#ffd08a' : '#8fb4be'; c.fillRect(HUB_DOOR.x * T - 26, Y - 46, 52, 46); c.strokeRect(HUB_DOOR.x * T - 26, Y - 46, 52, 46);
+    c.fillStyle = '#c8553d'; c.beginPath(); c.moveTo(D0 + 4, Y - 52); c.lineTo(D1 - 4, Y - 52); c.lineTo(D1, Y - 40); c.lineTo(D0, Y - 40); c.closePath(); c.fill(); c.stroke(); // awning
+    c.fillStyle = '#f4ead5'; for (let x = D0 + 10; x < D1 - 6; x += 16) c.fillRect(x, Y - 51, 6, 10);
+    label(c, 'GRACEFULLY MADE', HUB_DOOR.x * T, Y - 58, '#ffd98a');
+    c.globalAlpha = 1;
+  }
+  if (roof > 0.01) {
+    c.globalAlpha = roof;
+    c.fillStyle = '#5f6a64'; c.fillRect(X0, HUB.y * T - H, X1 - X0, HUB.h * T); c.strokeRect(X0, HUB.y * T - H, X1 - X0, HUB.h * T);
+    c.fillStyle = green(c); c.fillRect(X0 + 12, HUB.y * T - H + 12, (X1 - X0) * 0.38, HUB.h * T - 24); // green roof over the west wing
+    for (let x = X0 + (X1 - X0) * 0.55; x < X1 - 30; x += 40) { c.fillStyle = 'rgba(170,205,215,.8)'; c.fillRect(x, HUB.y * T - H + 20, 26, HUB.h * T - 40); c.strokeRect(x, HUB.y * T - H + 20, 26, HUB.h * T - 40); } // skylights
+    c.lineWidth = 4; c.strokeRect(X0, HUB.y * T - H, X1 - X0, HUB.h * T); ink(c); // parapet
+    label(c, 'STUDENT HUB', (X0 + X1) / 2, HUB.y * T - H + 30);
+    c.globalAlpha = 1;
+  }
+}
+
 /** Y-sorted campus scenery (main.ts merges players and walkers in). */
-export function campusProps(_c: Ctx, _s: State, _t: number): Drawable[] {
-  return [];
+export function campusProps(c: Ctx, s: State, _t: number): Drawable[] {
+  const night = nightOf(s);
+  return [
+    { y: span(BRUTALIST.upper).y1, draw: () => brutalist(c, night) },
+    { y: span(PAVILION.roof).y1, draw: () => pavilion(c, night) },
+    { y: HUB.y + HUB.h, draw: () => hub(c, night) },
+  ];
 }

@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
@@ -11,6 +12,7 @@ import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './boo
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
+import { sortY, viewer } from './campusView.ts';
 import { closeTablet, initTablet, openTablet, renderTablet, tabletOpen } from './tablet.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -25,6 +27,7 @@ localStorage.setItem('gm.id', myId);
 
 let S: State | null = null;
 const me = { x: 0, y: 0, zone: 'street' as ZoneId, dir: 0 as Dir, moving: false };
+if (import.meta.env.DEV) Object.assign(window, { me }); // poke the player from devtools while testing
 /** Facing after the last doorway, until the movement keys are let go. */
 let cameFrom: Dir | null = null;
 type Remote = { x: number; y: number; tx: number; ty: number; zone: ZoneId; dir: Dir; moving: boolean };
@@ -275,6 +278,7 @@ function render(t: number) {
   toWorld();
 
   ctx.imageSmoothingEnabled = false;
+  Object.assign(viewer, { x: me.x, y: me.y });
   drawGround(ctx, S, me.zone, t);
   if (me.zone === 'cafe') drawStains(ctx, S);
   const list: Drawable[] = props(ctx, S, me.zone, t);
@@ -284,7 +288,7 @@ function render(t: number) {
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = S.players[p.id];
-    if (pl) list.push({ y: p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
+    if (pl) list.push({ y: me.zone === 'street' ? sortY(p.x, p.y) : p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
