@@ -1,5 +1,6 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { cleanerRole } from '../shared/workers.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
@@ -45,7 +46,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
   out.push({ y: COUNTER.y + COUNTER.h, draw: () => counter(c, s) });
 
   out.push(...furnitureProps(c, s, 'cafe', t));
-  for (const seat of seats(s)) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
+  for (const seat of seats(s)) if (seat.dir === undefined) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
   for (const m of s.mugs) out.push({ y: m.y + 0.7, draw: () => mug(c, m.x * T, m.y * T - 0.5 * T) });
 
   for (const b of s.boxes) out.push({ y: b.y, draw: () => crate(c, b.x * T, b.y * T, b.item) });
@@ -56,7 +57,9 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const dir = to ? (Math.abs(to.x - w.x) > Math.abs(to.y - w.y) ? (to.x < w.x ? 1 : 2) : to.y < w.y ? 3 : 0) : w.y < 4 ? 3 : 0;
     out.push({ y: p.y, draw: () => {
       CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(w.seed), dir, t + w.id, !!to || p.moving, { role: w.kind === 'barista' ? 'barista' : 'cleaner', held: w.held });
-      label(c, w.kind === 'barista' ? 'Barista' : 'Cleaner', p.x * T, p.y * T - 50, '#e9dcc0');
+      const job = w.todo[0];
+      if (job && job.secs > 0 && w.t > 0 && job.k !== 'idle') ring(c, p.x * T, p.y * T - 64, w.t / job.secs, JOB_ICON[job.k === 'carry' ? (job.part ?? 'carry') : job.k] ?? 'cups');
+      else label(c, w.kind === 'barista' ? 'Barista' : { dishes: 'Dishwasher', floors: 'Janitor', both: 'Cleaner' }[cleanerRole(s, w)], p.x * T, p.y * T - 50, '#e9dcc0');
     } });
   }
 
@@ -65,8 +68,9 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const moving = !!to || p.moving;
     const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat && g.st === 'drink' ? (seatFacing(s, g.seat) ?? 0) : 3;
     out.push({ y: p.y, draw: () => {
-      const sipping = g.st === 'drink' && !moving;
-      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, held: sipping ? { k: 'cup', parts: DRINKS[g.drink!].parts } : null });
+      const sipping = g.st === 'drink' && !moving, holding = sipping || (g.togo && g.st === 'leave');
+      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null });
+      accessory(c, p.x * T, p.y * T, g.seed, dir);
       if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!);
       if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, p.x * T, p.y * T - 50, null);
     } });
@@ -83,7 +87,7 @@ export function furnitureProps(c: Ctx, s: State, zone: ZoneId, t: number): Drawa
 
 const seatFacing = (s: State, key: string) => {
   const seat = seats(s).find((x) => x.key === key);
-  return seat ? ((seat.x < seat.mug.x ? 2 : 1) as 1 | 2) : null;
+  return seat ? (seat.dir ?? ((seat.x < seat.mug.x ? 2 : 1) as 1 | 2)) : null;
 };
 
 const MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espresso', steamer: 'steamer', assembly: 'assemblyBar', sink: 'sink', dishReturn: 'dishRack' };
@@ -92,7 +96,7 @@ function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: num
   ink(c);
   if (kind === 'trash') {
     prop(c, 'trash', x + w / 2, y + d);
-    return timer(c, st, x + w / 2, y, t);
+    return timer(c, st, x + w / 2, y, t, kind);
   }
   box(c, x, y, w, d, STATION_H, TOP, FRONT);
   band(c, 'counterFront', x, y + d, w, STATION_H);
@@ -108,28 +112,51 @@ function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: num
   if (st.cup) drawCup(c, kind === 'espresso' ? cx - 11 : cx - 8, sy, st.cup);
   if (kind === 'sink') for (let i = 0; i < Math.min(st.n, 6); i++) mug(c, x + 12 + (i % 3) * 10, sy - 2 - Math.floor(i / 3) * 6);
   if (busy) kind === 'sink' ? bubbles(c, cx, sy - 10, t) : steam(c, cx, sy - 34, t);
-  timer(c, st, cx, top, t);
+  timer(c, st, cx, top, t, kind);
 }
 
-/** Progress ring while working; bouncing "!" when something's ready to collect. */
-function timer(c: Ctx, st: Station, x: number, y: number, t: number) {
+/** What each machine is working on, shown inside its timer. */
+const STATION_ICON: Record<string, (st: Station) => string> = {
+  cups: () => 'emptyCup', grinder: () => 'grounds', espresso: (st) => (st.cup ? 'espresso' : 'portafilter'), steamer: () => 'steamedMilk',
+  assembly: () => 'latte', trash: () => 'dirtyDishes', sink: () => 'mug', dishReturn: () => 'dirtyMug',
+};
+const JOB_ICON: Record<string, string> = { order: 'cups', wash: 'sponge', sink: 'dirtyMug', mug: 'dirtyMug', stain: 'mop', wipe: 'sponge', serve: 'latte', espresso: 'espresso', milk: 'steamedMilk', carry: 'emptyCup' };
+
+/** Progress ring around an item icon; when `frac` is null it bounces with a "!" instead (ready to collect). */
+function ring(c: Ctx, x: number, y: number, frac: number | null, item: string, t = 0) {
+  const ry = y - (frac === null ? Math.abs(Math.sin(t * 5)) * 4 : 0);
+  ink(c);
+  c.beginPath(); c.arc(x, ry, 13, 0, 7); c.fillStyle = '#f4ead5'; c.fill(); c.stroke();
+  if (frac !== null) {
+    c.strokeStyle = '#4f7a5a'; c.lineWidth = 3;
+    c.beginPath(); c.arc(x, ry, 11, -Math.PI / 2, -Math.PI / 2 + Math.min(1, frac) * Math.PI * 2); c.stroke();
+    ink(c);
+  }
+  icon(c, item, x - 8, ry - 8, 16);
+  if (frac === null) {
+    c.beginPath(); c.arc(x + 11, ry - 10, 6, 0, 7); c.fillStyle = '#4f7a5a'; c.fill(); c.stroke();
+    c.fillStyle = '#f4ead5'; c.font = '700 10px Fredoka, system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', x + 11, ry - 9);
+  }
+}
+
+/** Timer over a machine: progress while it works (tamping included), "!" when something's ready. */
+function timer(c: Ctx, st: Station, x: number, y: number, t: number, kind: string) {
   const ready = st.t <= 0 && (st.ready || !!st.cup);
   if (st.t <= 0 && !ready) return;
-  const ry = y - 30 - (ready ? Math.abs(Math.sin(t * 5)) * 4 : 0);
+  ring(c, x, y - 32, ready ? null : 1 - st.t / st.dur, ready && st.cup ? iconFor({ k: 'cup', parts: st.cup }) : STATION_ICON[kind]?.(st) ?? 'cups', t);
+}
+
+/** A little something that says who a guest is: hard hat, lanyard, backpack strap, headband… */
+function accessory(c: Ctx, x: number, y: number, seed: number, dir: number) {
+  const p = persona(seed), hy = y - 40;
+  ink(c, 1);
+  if (p === 'builder') { c.fillStyle = '#f2c230'; c.beginPath(); c.ellipse(x, hy + 2, 9, 5, 0, Math.PI, 0); c.fill(); c.stroke(); c.fillRect(x - 10, hy + 1, 20, 2); c.fillStyle = 'rgba(242,194,48,.85)'; c.fillRect(x - 6, y - 20, 12, 2); }
+  else if (p === 'office' && dir !== 3) { c.fillStyle = '#3a3550'; c.beginPath(); c.moveTo(x, y - 24); c.lineTo(x - 2, y - 16); c.lineTo(x, y - 12); c.lineTo(x + 2, y - 16); c.fill(); }
+  else if (p === 'student') { c.fillStyle = '#c8553d'; if (dir === 3) rr(c, x - 6, y - 26, 12, 12, 3, '#c8553d'); else { c.fillRect(x - 6, y - 26, 2, 12); c.fillRect(x + 4, y - 26, 2, 12); } }
+  else if (p === 'nurse') { c.fillStyle = '#7ec4c0'; c.fillRect(x - 7, hy - 1, 14, 4); }
+  else if (p === 'runner') { c.fillStyle = '#e0503a'; c.fillRect(x - 8, hy + 3, 16, 3); }
   ink(c);
-  c.beginPath(); c.arc(x, ry, 9, 0, 7); c.fillStyle = '#f4ead5'; c.fill(); c.stroke();
-  if (ready) {
-    c.fillStyle = '#4f7a5a';
-    c.font = '700 12px Fredoka, system-ui, sans-serif';
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('!', x, ry + 1);
-    return;
-  }
-  c.beginPath();
-  c.moveTo(x, ry);
-  c.arc(x, ry, 6, -Math.PI / 2, -Math.PI / 2 + (1 - st.t / st.dur) * Math.PI * 2);
-  c.fillStyle = '#4f7a5a';
-  c.fill();
 }
 
 function steam(c: Ctx, x: number, y: number, t: number) {

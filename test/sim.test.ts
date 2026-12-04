@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { PICKUP, PICKUP_SPOT, QUEUE, REGISTER, STATIONS, target } from '../shared/cafe.ts';
+import { PICKUP, PICKUP_SPOT, QUEUE, REGISTER, STATIONS, target, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
@@ -40,6 +40,7 @@ run(c, 8); // a guest walks in and queues
 assert.equal(c.guests.length, 1);
 run(c, 8);
 const g = c.guests[0];
+g.seed = [...Array(999).keys()].find((n) => !togo(n))!; // one who stays
 assert.ok(Math.hypot(g.x - QUEUE(0).x, g.y - QUEUE(0).y) < 0.15, 'guest reached the register');
 p.x = REGISTER.x + 0.6; p.y = 3.5;
 use('Take order');
@@ -51,6 +52,7 @@ at('grinder'); use('Grind beans');
 assert.equal(target(c, 'p1')?.label, '…Grinding');
 run(c, 3.2); use('Take ground coffee');
 at('espresso'); use('Load portafilter'); use('Tamp the grounds');
+assert.equal(target(c, 'p1')?.label, '…Tamping'); run(c, 1.6);
 at('cups'); use('Grab a cup');
 at('espresso'); use('Pull shot into cup'); run(c, 4.2); use('Take cup');
 at('steamer'); use('Steam milk into cup'); run(c, 3.2); use('Take cup');
@@ -147,9 +149,9 @@ const a0 = attraction(z);
 act(z, 'p1', { t: 'use' }, fx());
 assert.ok(z.upgrades.includes('zone:library') && z.money === 100);
 assert.equal(attraction(z), a0 + THEMED.library.attr);
-assert.ok(canPlace(z, 'plant', 5, 5.8, 'library'));
-assert.ok(!canPlace(z, 'plant', 6.6, 7.8, 'library'), 'doorway stays clear');
-act(z, 'p1', { t: 'place', kind: 'plant', x: 5, y: 5.8, zone: 'library' }, fx());
+assert.ok(canPlace(z, 'plant', 7, 5, 'library'));
+assert.ok(!canPlace(z, 'plant', 20.2, 2.2, 'library'), 'stairwell stays clear');
+act(z, 'p1', { t: 'place', kind: 'plant', x: 7, y: 5, zone: 'library' }, fx());
 assert.equal(z.furniture.at(-1)?.zone, 'library');
 // every themed room has a way in and a way back
 for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) {
@@ -159,7 +161,7 @@ for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) {
 // the boardgame café is unlocked from the top of the library
 Object.assign(zp, { zone: 'library', x: THEMED.boardgame.door.x, y: THEMED.boardgame.door.y });
 assert.equal(target(z, 'p1')?.label, '…Boardgame Café: $700 to unlock');
-// with no free seat, a served guest takes their drink to go
+// a to-go guest heads straight back out with their drink
 const tg = newState();
 tg.furniture = [];
 tg.guests.push({ id: 1, seed: 1, x: 6, y: 5.6, path: [], st: 'wait', drink: 'latte', seat: null, t: 0 });
@@ -177,11 +179,11 @@ assert.ok(idle.money >= idleMoney && idle.guests.length < 20, "no penalties, no 
 
 // ── upstairs: café → library → boardgame café, one flight per floor ──
 for (const id of ['library', 'boardgame'] as const) {
-  const { from, r: st } = STAIRS[id]!, z = ZONES[from], foot = { x: st.x + st.w / 2, y: st.y + st.h + R + 0.02 };
-  assert.ok(blocked(z, z.solids, foot.x, st.y + 1), 'stairs are solid');
-  assert.ok(!blocked(z, z.solids, foot.x, foot.y), 'foot of the stairs is reachable');
+  const { from, x } = STAIRS[id]!, z = ZONES[from], foot = { x, y: 1.6 };
+  assert.ok(!blocked(z, z.solids, foot.x, foot.y), 'the stair opening is reachable');
   const ex = z.exits.find((e) => e.to === id)!;
-  assert.ok(inRect(ex.r, foot.x, foot.y), 'walking into the stairs climbs them');
+  assert.ok(inRect(ex.r, foot.x, foot.y), 'walking into the opening climbs the stairs');
+  assert.ok(ZONES[id].exits.some((e) => e.to === from && inRect(e.r, x, 1.6)), 'the way down is at the same spot upstairs');
   const back = ZONES[id].exits.find((e) => e.to === from)!;
   assert.ok(!inRect(ex.r, back.spawn.x, back.spawn.y) && !blocked(z, z.solids, back.spawn.x, back.spawn.y), 'coming down lands clear of the stairs');
   assert.ok(!newState().furniture.some((f) => f.zone === from && z.solids.some((r) => inRect(r, f.x, f.y, 1))), 'nothing tucked behind the stairs');

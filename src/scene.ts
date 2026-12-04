@@ -1,10 +1,10 @@
 // Procedural 2.5D scenery: chunky ink outlines, warm brick and wood. All units in world px (T per tile).
 import { randomLook, type Dir, type State, type ZoneId } from '../shared/state.ts';
 import { COUNTER } from '../shared/cafe.ts';
-import { STREET_DOOR, ZONES } from '../shared/world.ts';
-import { box, brick, ink, INK, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
+import { NOOK, STREET_DOOR, ZONES } from '../shared/world.ts';
+import { box, brick, ink, INK, label, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
 import { car as carSprite, CharacterSpriteRenderer, fillTile, prop } from './sprites.ts';
-import { cafeDoors, stairsUp, zoneGround, zoneProps } from './zones.ts';
+import { doorways, fixtureProps, zoneGround, zoneProps } from './zones.ts';
 
 /** Brick face from the tileset (keeps the procedural fill underneath until it loads). */
 const brickFace = (c: Ctx, x: number, y: number, w: number, h: number) => { if (fillTile(c, 'brick', x, y, w, h)) c.strokeRect(x, y, w, h); };
@@ -24,15 +24,15 @@ export function rng(seed: number) {
 export function drawGround(c: Ctx, s: State, zone: ZoneId, t: number) {
   ink(c);
   if (zone === 'street') street(c, t);
-  else if (zone === 'cafe') { cafe(c, s, t); cafeDoors(c, s, t); }
-  else zoneGround(c, zone, t);
+  else if (zone === 'cafe') { cafe(c, s, t); doorways(c, s, 'cafe', t, WALL_H); }
+  else zoneGround(c, s, zone, t);
 }
 
 /** Y-sorted scenery for the zone (main.ts merges players/guests in). */
 export function props(c: Ctx, _s: State, zone: ZoneId, t: number): Drawable[] {
   if (zone === 'street') return streetProps(c, t);
   if (zone !== 'cafe') return zoneProps(c, _s, zone, t);
-  return [{ y: 13.2, draw: () => cafeFrontWall(c) }, ...stairsUp(c, _s, 'cafe', t)];
+  return [{ y: ZONES.cafe.h - 0.8, draw: () => cafeFrontWall(c) }, ...fixtureProps(c, 'cafe', t)];
 }
 
 // ───────────────────────────── Street ─────────────────────────────
@@ -289,7 +289,8 @@ function cafe(c: Ctx, _s: State, t: number) {
   c.fillStyle = g;
   c.fillRect(T, T, W - 2 * T, 1.5 * T);
   // door mat
-  rr(c, 9 * T, 12.2 * T, 2 * T, 0.7 * T, 4, '#4f7a5a');
+  rr(c, (W / T / 2 - 1) * T, (z.h - 1.7) * T, 2 * T, 0.7 * T, 4, '#4f7a5a');
+  nook(c);
   // back wall: tall brick face with wainscot, chalkboard, string lights
   ink(c);
   box(c, 0, 0, W, T, WALL_H * T, '#3b2a22', brick(c, '#a9503a', 'rgba(60,25,20,.5)'));
@@ -309,7 +310,24 @@ function cafe(c: Ctx, _s: State, t: number) {
   box(c, W - T, -WALL_H * T + T, T, H - T, 0, '#3b2a22', '#3b2a22');
 }
 
-function stringLights(c: Ctx, t: number, W: number) {
+/** The step-up corner nook: a raised wooden platform with a lip you can see, a rug and plants hanging over it. */
+function nook(c: Ctx) {
+  const { x, y, w, h } = NOOK, lip = 6;
+  ink(c);
+  c.fillStyle = planks(c, '#8a5a3c', '#7e5134');
+  c.fillRect(x * T, y * T - lip, w * T, h * T);
+  c.strokeRect(x * T, y * T - lip, w * T, h * T);
+  c.fillStyle = '#5a3a26'; c.fillRect(x * T, (y + h) * T - lip, w * T, lip); // riser along the front
+  // the step up, running along its open sides
+  c.fillStyle = '#b07a4c'; c.fillRect(x * T - 8, y * T - lip, 8, h * T); c.fillRect(x * T - 8, y * T - lip - 8, w * T + 8, 8);
+  c.strokeRect(x * T - 8, y * T - lip - 8, w * T + 8, h * T + 8);
+  rr(c, (x + 0.6) * T, (y + 1.4) * T, (w - 1.2) * T, 2.2 * T, 10, '#a8453a'); // rug
+  c.strokeStyle = '#e0a43a'; c.strokeRect((x + 0.8) * T, (y + 1.55) * T, (w - 1.6) * T, 1.9 * T);
+  ink(c);
+  label(c, 'THE NOOK', (x + w / 2) * T, y * T - lip - 8, '#f4ead5');
+}
+
+export function stringLights(c: Ctx, t: number, W: number) {
   c.strokeStyle = INK;
   c.lineWidth = 1;
   c.beginPath();
@@ -328,8 +346,9 @@ function cafeFrontWall(c: Ctx) {
   ink(c);
   const H = ZONES.cafe.h;
   const face = brick(c, '#a9503a', 'rgba(60,25,20,.5)');
-  box(c, 0, (H - 1) * T, 9 * T, T, 0.6 * T, '#3b2a22', face);
-  box(c, 11 * T, (H - 1) * T, 9 * T, T, 0.6 * T, '#3b2a22', face);
-  brickFace(c, 0, (H - 0.6) * T, 9 * T, 0.6 * T);
-  brickFace(c, 11 * T, (H - 0.6) * T, 9 * T, 0.6 * T);
+  const half = ZONES.cafe.w / 2 - 1; // a 2-tile doorway in the middle
+  for (const x of [0, half + 2]) {
+    box(c, x * T, (H - 1) * T, half * T, T, 0.6 * T, '#3b2a22', face);
+    brickFace(c, x * T, (H - 0.6) * T, half * T, 0.6 * T);
+  }
 }
