@@ -2,7 +2,7 @@
   "image": "tiles.png",
   "size": [
     160,
-    128
+    224
   ],
   "sprites": {
     "brick": [
@@ -98,6 +98,96 @@
     "climbWall": [
       0,
       96,
+      32,
+      32
+    ],
+    "campusGrass": [
+      32,
+      96,
+      32,
+      32
+    ],
+    "forestFloor": [
+      64,
+      96,
+      32,
+      32
+    ],
+    "campusPaving": [
+      96,
+      96,
+      32,
+      32
+    ],
+    "plazaPaving": [
+      128,
+      96,
+      32,
+      32
+    ],
+    "dirtPath": [
+      0,
+      128,
+      32,
+      32
+    ],
+    "boardConcrete": [
+      32,
+      128,
+      32,
+      32
+    ],
+    "boardConcreteLight": [
+      64,
+      128,
+      32,
+      32
+    ],
+    "mossCap": [
+      96,
+      128,
+      32,
+      32
+    ],
+    "stairTread": [
+      128,
+      128,
+      32,
+      32
+    ],
+    "greenRoof": [
+      0,
+      160,
+      32,
+      32
+    ],
+    "timberSoffit": [
+      32,
+      160,
+      32,
+      32
+    ],
+    "glassDay": [
+      64,
+      160,
+      32,
+      32
+    ],
+    "glassNight": [
+      96,
+      160,
+      32,
+      32
+    ],
+    "roofMembrane": [
+      128,
+      160,
+      32,
+      32
+    ],
+    "skylight": [
+      0,
+      192,
       32,
       32
     ]

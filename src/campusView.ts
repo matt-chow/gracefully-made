@@ -6,6 +6,7 @@ import type { State } from '../shared/state.ts';
 import { brick, ink, INK, label, pattern, T, type Ctx } from './draw.ts';
 import type { Drawable } from './scene.ts';
 import { outdoorProps } from './campusProps.ts';
+import { fillTile, prop, tile } from './sprites.ts';
 
 /** Moves along pts as a smooth curve (quadratics through the midpoints), in tile units. */
 export function curve(c: Ctx, pts: Pt[]) {
@@ -23,23 +24,23 @@ export function poly(c: Ctx, pts: Pt[]) {
   c.closePath();
 }
 
-const grass = (c: Ctx) => pattern(c, 'campusGrass', 64, 64, (g) => {
+const grass = (c: Ctx) => tile(c, 'campusGrass') ?? pattern(c, 'campusGrass', 64, 64, (g) => {
   g.fillStyle = '#6f9a5a'; g.fillRect(0, 0, 64, 64);
   const blades = [[5, 9, '#7fac67'], [22, 4, '#5f8a4d'], [40, 14, '#7fac67'], [55, 30, '#5f8a4d'], [12, 34, '#86b26c'], [30, 46, '#5f8a4d'], [48, 52, '#7fac67'], [8, 58, '#5f8a4d'], [34, 24, '#86b26c']] as const;
   for (const [x, y, col] of blades) { g.fillStyle = col; g.fillRect(x, y, 2, 3); g.fillRect(x + 3, y + 1, 1, 2); }
   g.fillStyle = 'rgba(40,60,30,.12)'; g.fillRect(18, 28, 9, 5); g.fillRect(44, 2, 7, 4);
 });
-const paving = (c: Ctx) => pattern(c, 'campusPaving', 48, 24, (g) => {
+const paving = (c: Ctx) => tile(c, 'campusPaving') ?? pattern(c, 'campusPaving', 48, 24, (g) => {
   g.fillStyle = '#c9c2b4'; g.fillRect(0, 0, 48, 24);
   g.fillStyle = '#b3ab9c'; g.fillRect(0, 11, 48, 1); g.fillRect(0, 23, 48, 1); g.fillRect(23, 0, 1, 11); g.fillRect(11, 12, 1, 11); g.fillRect(35, 12, 1, 11);
   g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(3, 2, 8, 1); g.fillRect(27, 14, 6, 1);
 });
-const sunkPaving = (c: Ctx) => pattern(c, 'campusSunk', 32, 32, (g) => {
+const sunkPaving = (c: Ctx) => tile(c, 'plazaPaving') ?? pattern(c, 'campusSunk', 32, 32, (g) => {
   g.fillStyle = '#a9a294'; g.fillRect(0, 0, 32, 32);
   g.fillStyle = '#958e80'; g.fillRect(0, 15, 32, 1); g.fillRect(15, 0, 1, 32); g.fillRect(0, 31, 32, 1); g.fillRect(31, 0, 1, 32);
 });
 /** Board-formed concrete: horizontal plank lines with grain. */
-export const concrete = (c: Ctx, base = '#a9a49a') => pattern(c, `boardConcrete${base}`, 64, 24, (g) => {
+export const concrete = (c: Ctx, base = '#a9a49a') => tile(c, parseInt(base.slice(1, 3), 16) > 0xb0 ? 'boardConcreteLight' : 'boardConcrete') ?? pattern(c, `boardConcrete${base}`, 64, 24, (g) => {
   g.fillStyle = base; g.fillRect(0, 0, 64, 24);
   g.fillStyle = 'rgba(40,36,30,.16)'; g.fillRect(0, 7, 64, 1); g.fillRect(0, 15, 64, 1); g.fillRect(0, 23, 64, 1);
   g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(4, 2, 18, 1); g.fillRect(30, 10, 22, 1); g.fillRect(12, 18, 14, 1);
@@ -47,7 +48,7 @@ export const concrete = (c: Ctx, base = '#a9a49a') => pattern(c, `boardConcrete$
 
 export function drawCampusGround(c: Ctx, t: number) {
   ink(c);
-  c.fillStyle = '#4f7046'; // beyond the map edge: deep forest floor
+  c.fillStyle = tile(c, 'forestFloor') ?? '#4f7046'; // beyond the map edge: deep forest floor
   c.fillRect(-20 * T, -20 * T, (CAMPUS_W + 40) * T, (CAMPUS_H + 40) * T);
   c.fillStyle = grass(c);
   c.fillRect(0, 0, CAMPUS_W * T, CAMPUS_H * T);
@@ -63,7 +64,7 @@ export function drawCampusGround(c: Ctx, t: number) {
   c.lineCap = 'round'; c.lineJoin = 'round';
   for (const p of PATHS.filter((p) => p.kind === 'dirt')) {
     c.beginPath(); curve(c, p.pts);
-    c.strokeStyle = 'rgba(150,118,78,.85)'; c.lineWidth = p.w * T; c.stroke();
+    c.strokeStyle = tile(c, 'dirtPath') ?? 'rgba(150,118,78,.85)'; c.lineWidth = p.w * T; c.stroke();
     c.setLineDash([3, 9]); c.strokeStyle = 'rgba(110,150,85,.7)'; c.lineWidth = p.w * T * 0.3; c.stroke(); c.setLineDash([]); // grass growing back up the middle
   }
   for (const p of PATHS.filter((p) => p.kind === 'paved')) {
@@ -107,7 +108,8 @@ function riser(c: Ctx, pts: Pt[]) {
 /** Concrete steps up the terrace: treads stacked from the ground line to the top. */
 function steps(c: Ctx, x: number, y: number, w: number) {
   const h = TERRACE_H, n = 4;
-  for (let i = 0; i < n; i++) {
+  if (fillTile(c, 'stairTread', x * T, y * T - h, w * T, h)) c.strokeRect(x * T, y * T - h, w * T, h);
+  else for (let i = 0; i < n; i++) {
     const y0 = y * T - (h * (i + 1)) / n;
     c.fillStyle = i % 2 ? '#c9c2b4' : '#bdb5a6';
     c.fillRect(x * T, y0, w * T, h / n);
@@ -130,8 +132,10 @@ function ramp(c: Ctx, x: number, y: number, w: number) {
   const g = c.createLinearGradient(0, y * T, 0, y * T - h);
   g.addColorStop(0, '#bdb5a6'); g.addColorStop(1, '#d6cfc1');
   c.fillStyle = g; c.fill(); c.stroke();
-  c.fillStyle = '#3f6fb3'; c.fillRect((x + w / 2) * T - 5, y * T - h / 2 - 5, 10, 10); // accessibility mark
-  c.fillStyle = '#f4ead5'; c.fillRect((x + w / 2) * T - 1, y * T - h / 2 - 3, 2, 6);
+  if (!prop(c, 'accessSign', (x + w / 2) * T, y * T - h / 2, true)) { // accessibility mark
+    c.fillStyle = '#3f6fb3'; c.fillRect((x + w / 2) * T - 5, y * T - h / 2 - 5, 10, 10);
+    c.fillStyle = '#f4ead5'; c.fillRect((x + w / 2) * T - 1, y * T - h / 2 - 3, 2, 6);
+  }
   c.lineWidth = 2; c.strokeStyle = '#3a3f44';
   c.beginPath(); c.moveTo(x * T + 2, y * T - 10); c.lineTo(x * T + 2, y * T - h - 10); c.moveTo((x + w) * T - 2, y * T - 10); c.lineTo((x + w) * T - 2, y * T - h - 10); c.stroke();
   ink(c);
@@ -164,6 +168,7 @@ function sunkenPlaza(c: Ctx, t: number) {
 
 function fountain(c: Ctx, t: number) {
   const X = FOUNTAIN.cx * T, Y = FOUNTAIN.cy * T + PLAZA.depth / 2, rx = FOUNTAIN.rx * T, ry = FOUNTAIN.ry * T;
+  if (prop(c, `fountain/${Math.floor(t * 6) % 4}`, X, Y + ry + 1)) return; // sprite rim ellipse is centred 45 px above its base
   c.beginPath(); c.ellipse(X, Y, rx, ry, 0, 0, 7); c.fillStyle = '#8d877c'; c.fill(); c.stroke();
   c.beginPath(); c.ellipse(X, Y + 2, rx - 6, ry - 5, 0, 0, 7); c.fillStyle = '#4f8fa8'; c.fill();
   c.save(); c.clip();
@@ -282,7 +287,9 @@ function brutalist(c: Ctx, night: number) {
   if (s) { const p = at(s[0], s[1], 0.5); label(c, 'CONCRETE HALL', p.x * T, p.y * T - H + 20, '#e9e3d6'); }
 }
 
-const glassFill = (c: Ctx, a: Pt, b: Pt, z0: number, z1: number, night: number, alpha = 1) => {
+const glassFill = (c: Ctx, a: Pt, b: Pt, z0: number, z1: number, night: number, alpha = 1): string | CanvasGradient | CanvasPattern => {
+  const p = tile(c, night > 0.3 ? 'glassNight' : 'glassDay');
+  if (p && alpha >= 1) return p; // translucent glass: callers fade with globalAlpha instead
   const g = c.createLinearGradient(0, a.y * T - z1, 0, a.y * T - z0);
   if (night > 0.3) { g.addColorStop(0, `rgba(255,190,110,${0.75 * alpha})`); g.addColorStop(1, `rgba(255,225,160,${0.9 * alpha})`); }
   else { g.addColorStop(0, `rgba(190,220,230,${0.8 * alpha})`); g.addColorStop(1, `rgba(120,160,175,${0.7 * alpha})`); }
@@ -313,8 +320,8 @@ function pavilion(c: Ctx, night: number) {
   const s = southEdges(base)[0];
   if (s) { const p = at(s[0], s[1], 0.5); label(c, 'TIMBER PAVILION', p.x * T, p.y * T - H - 18); }
 }
-const planks = (c: Ctx) => pattern(c, 'soffit', 16, 12, (g) => { g.fillStyle = '#c4935a'; g.fillRect(0, 0, 16, 12); g.fillStyle = '#a5773f'; g.fillRect(7, 0, 1, 12); g.fillRect(15, 0, 1, 12); });
-const green = (c: Ctx) => pattern(c, 'greenRoof', 24, 24, (g) => {
+const planks = (c: Ctx) => tile(c, 'timberSoffit') ?? pattern(c, 'soffit', 16, 12, (g) => { g.fillStyle = '#c4935a'; g.fillRect(0, 0, 16, 12); g.fillStyle = '#a5773f'; g.fillRect(7, 0, 1, 12); g.fillRect(15, 0, 1, 12); });
+const green = (c: Ctx) => tile(c, 'greenRoof') ?? pattern(c, 'greenRoof', 24, 24, (g) => {
   g.fillStyle = '#6d8f52'; g.fillRect(0, 0, 24, 24);
   for (const [x, y, col] of [[3, 4, '#86a862'], [14, 2, '#5a7a44'], [8, 14, '#9cb56e'], [18, 17, '#86a862'], [2, 19, '#c9a24a']] as const) { g.fillStyle = col; g.fillRect(x, y, 4, 3); }
 });
@@ -327,21 +334,25 @@ function hub(c: Ctx, night: number) {
     c.globalAlpha = viewer.glass;
     for (const [x0, x1] of [[X0, D0], [D1, X1]]) { // glass wings
       const a = { x: x0 / T, y: HUB.y + HUB.h }, b = { x: x1 / T, y: a.y };
-      c.fillStyle = glassFill(c, a, b, 0, H, night, 0.55 + 0.4 * viewer.roof); c.fillRect(x0, Y - H, x1 - x0, H);
+      c.globalAlpha = viewer.glass * (0.55 + 0.4 * viewer.roof);
+      c.fillStyle = glassFill(c, a, b, 0, H, night); c.fillRect(x0, Y - H, x1 - x0, H);
+      c.globalAlpha = viewer.glass;
       mullions(c, a, b, 0, H); c.strokeRect(x0, Y - H, x1 - x0, H);
     }
-    c.fillStyle = brick(c, '#a65a3f', '#7d3f2c'); c.fillRect(D0, Y - H, D1 - D0, H); c.strokeRect(D0, Y - H, D1 - D0, H); // café core
-    c.fillStyle = night > 0.3 ? '#ffd08a' : '#8fb4be'; c.fillRect(HUB_DOOR.x * T - 26, Y - 46, 52, 46); c.strokeRect(HUB_DOOR.x * T - 26, Y - 46, 52, 46);
-    c.fillStyle = '#c8553d'; c.beginPath(); c.moveTo(D0 + 4, Y - 52); c.lineTo(D1 - 4, Y - 52); c.lineTo(D1, Y - 40); c.lineTo(D0, Y - 40); c.closePath(); c.fill(); c.stroke(); // awning
-    c.fillStyle = '#f4ead5'; for (let x = D0 + 10; x < D1 - 6; x += 16) c.fillRect(x, Y - 51, 6, 10);
+    if (!prop(c, `hubFront/${night > 0.3 ? 1 : 0}`, HUB_DOOR.x * T, Y)) { // café core
+      c.fillStyle = brick(c, '#a65a3f', '#7d3f2c'); c.fillRect(D0, Y - H, D1 - D0, H); c.strokeRect(D0, Y - H, D1 - D0, H);
+      c.fillStyle = night > 0.3 ? '#ffd08a' : '#8fb4be'; c.fillRect(HUB_DOOR.x * T - 26, Y - 46, 52, 46); c.strokeRect(HUB_DOOR.x * T - 26, Y - 46, 52, 46);
+      c.fillStyle = '#c8553d'; c.beginPath(); c.moveTo(D0 + 4, Y - 52); c.lineTo(D1 - 4, Y - 52); c.lineTo(D1, Y - 40); c.lineTo(D0, Y - 40); c.closePath(); c.fill(); c.stroke(); // awning
+      c.fillStyle = '#f4ead5'; for (let x = D0 + 10; x < D1 - 6; x += 16) c.fillRect(x, Y - 51, 6, 10);
+    }
     label(c, 'GRACEFULLY MADE', HUB_DOOR.x * T, Y - 58, '#ffd98a');
     c.globalAlpha = 1;
   }
   if (roof > 0.01) {
     c.globalAlpha = roof;
-    c.fillStyle = '#5f6a64'; c.fillRect(X0, HUB.y * T - H, X1 - X0, HUB.h * T); c.strokeRect(X0, HUB.y * T - H, X1 - X0, HUB.h * T);
+    c.fillStyle = tile(c, 'roofMembrane') ?? '#5f6a64'; c.fillRect(X0, HUB.y * T - H, X1 - X0, HUB.h * T); c.strokeRect(X0, HUB.y * T - H, X1 - X0, HUB.h * T);
     c.fillStyle = green(c); c.fillRect(X0 + 12, HUB.y * T - H + 12, (X1 - X0) * 0.38, HUB.h * T - 24); // green roof over the west wing
-    for (let x = X0 + (X1 - X0) * 0.55; x < X1 - 30; x += 40) { c.fillStyle = 'rgba(170,205,215,.8)'; c.fillRect(x, HUB.y * T - H + 20, 26, HUB.h * T - 40); c.strokeRect(x, HUB.y * T - H + 20, 26, HUB.h * T - 40); } // skylights
+    for (let x = X0 + (X1 - X0) * 0.55; x < X1 - 30; x += 40) { c.fillStyle = tile(c, 'skylight') ?? 'rgba(170,205,215,.8)'; c.fillRect(x, HUB.y * T - H + 20, 26, HUB.h * T - 40); c.strokeRect(x, HUB.y * T - H + 20, 26, HUB.h * T - 40); } // skylights
     c.lineWidth = 4; c.strokeRect(X0, HUB.y * T - H, X1 - X0, HUB.h * T); ink(c); // parapet
     label(c, 'STUDENT HUB', (X0 + X1) / 2, HUB.y * T - H + 30);
     c.globalAlpha = 1;

@@ -63,10 +63,10 @@ export const icon = (c: Ctx, name: string, x: number, y: number, size = 32) => s
 
 const patterns = new Map<string, CanvasPattern>();
 
-/** Fills a world-px rect with a repeating tile, anchored at the rect's corner so rows line up. */
-export function fillTile(c: Ctx, name: string, x: number, y: number, w: number, h: number) {
+/** Tile `name` as a world-anchored repeating pattern (for paths, walls and roofs of any shape), or null until loaded. */
+export function tile(c: Ctx, name: string) {
   const r = A.tiles.map?.sprites[name];
-  if (!r || !ready(A.tiles)) return false;
+  if (!r || !ready(A.tiles)) return null;
   let p = patterns.get(name);
   if (!p) {
     const cv = document.createElement('canvas');
@@ -75,6 +75,13 @@ export function fillTile(c: Ctx, name: string, x: number, y: number, w: number, 
     cv.getContext('2d')!.drawImage(A.tiles.img, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
     patterns.set(name, (p = c.createPattern(cv, 'repeat')!));
   }
+  return p;
+}
+
+/** Fills a world-px rect with a repeating tile, anchored at the rect's corner so rows line up. */
+export function fillTile(c: Ctx, name: string, x: number, y: number, w: number, h: number) {
+  const p = tile(c, name);
+  if (!p) return false;
   c.save();
   c.translate(Math.round(x), Math.round(y));
   c.fillStyle = p;
