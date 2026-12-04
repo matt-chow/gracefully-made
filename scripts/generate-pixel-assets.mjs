@@ -2179,34 +2179,43 @@ function stairwellUp(s) {
   rect(s, 1, 87, 70, 1, WOOD[2]);
 }
 
-function stairwellDown(s) {
-  rect(s, 0, 0, s.w, s.h, WOOD[1]);
-  for (const y of [3, 14, 25, 35]) {
-    rect(s, 0, y, s.w, 1, WOOD[0]);
-    rect(s, 0, y + 1, s.w, 1, mix(WOOD[1], WOOD[2], 0.4));
-  }
-  dither(s, 1, 31, 12, 3, WOOD[2]);
-  dither(s, 52, 5, 17, 3, WOOD[2]);
+// Side doorways fill the game's 36x74 door box; the opening is x 6..30, y 6..70 (a lock panel covers it there).
+function doorFrame(s, frame, opening) {
+  rect(s, 0, 0, s.w, s.h, NAVY);
+  rect(s, 1, 1, s.w - 2, s.h - 2, frame[0]);
+  rect(s, 2, 2, s.w - 4, s.h - 4, frame[1]);
+  line(s, 2, 2, s.w - 3, 2, frame[2]);
+  line(s, 2, 2, 2, s.h - 3, frame[2]);
+  rect(s, 5, 5, 26, 66, NAVY);
+  rect(s, 6, 6, 24, 64, opening[0]);
+  rect(s, 6, 52, 24, 18, opening[1]); // the floor beyond, catching a little light
+  line(s, 6, 52, 29, 52, opening[2]);
+  rect(s, 3, 70, 30, 3, frame[0]); // threshold
+  line(s, 3, 70, 32, 70, frame[2]);
+}
 
-  polygon(s, [[3, 33], [20, 8], [69, 8], [52, 33]], NAVY);
-  polygon(s, [[5, 32], [21, 9], [67, 9], [51, 32]], WALNUT[2]);
-  polygon(s, [[8, 30], [22, 10], [64, 10], [50, 30]], WALNUT[1]);
-  polygon(s, [[11, 29], [24, 11], [62, 11], [49, 29]], NAVY);
-  for (let i = 5; i >= 0; i--) {
-    const x = 12 + i * 2;
-    const y = 28 - i * 3;
-    const width = 37 - i;
-    const light = 1 - i / 6;
-    polygon(s, [[x + 2, y - 2], [x + width + 2, y - 2], [x + width, y + 1], [x, y + 1]],
-      mix(NAVY, WOOD[1], light));
-    line(s, x, y, x + width, y, mix(NAVY, WOOD[2], light));
+function gymDoor(s) {
+  const steel = ['#4a4f59', '#8a8f99', '#c3c8cf'];
+  doorFrame(s, steel, ['#20242c', '#2c4d7d', '#3f6fb3']);
+  for (const [x, y] of [[9, 14], [20, 11], [14, 24], [24, 30], [10, 38], [19, 44]]) px(s, x, y, '#4b5260'); // holds on the far wall
+  for (const [i, [x, y]] of [[3, 12], [3, 30], [3, 50], [32, 20], [32, 40], [32, 60]].entries()) {
+    climbingHold(s, x, y, 2, 2, HOLDS[i % HOLDS.length]);
   }
-  line(s, 5, 31, 50, 31, WALNUT[2]);
-  line(s, 22, 9, 66, 9, WOOD[2]);
-  for (const [x, y] of [[8, 20], [62, 7]]) {
-    rect(s, x - 3, y + 2, 7, 8, NAVY);
-    stairPost(s, x, y, 10);
-  }
+  rect(s, 11, 0, 14, 5, NAVY); // lintel plaque: a chalky peak
+  rect(s, 12, 1, 12, 3, steel[0]);
+  polygon(s, [[13, 4], [17, 1], [19, 3], [20, 2], [23, 4]], CERAMIC[2]);
+}
+
+function loungeDoor(s) {
+  const night = ['#151a33', '#2a3160', '#3d4683'];
+  doorFrame(s, night, ['#0c0e1e', '#1d2340', '#2c3560']);
+  rect(s, 4, 4, 28, 1, CYAN); // neon strip round the opening
+  rect(s, 4, 5, 1, 66, CYAN);
+  rect(s, 31, 5, 1, 66, CYAN);
+  ellipse(s, 21, 15, 4, 4, BRASS[2]); // a crescent moon through the doorway
+  ellipse(s, 23, 13, 3.5, 3.5, '#0c0e1e');
+  for (const [x, y] of [[10, 11], [14, 22], [26, 26], [9, 33]]) px(s, x, y, GLINT);
+  for (const [x, y] of [[12, 44], [22, 40]]) px(s, x, y, '#55e0d088'); // study screens glowing in the dark
 }
 
 function hearthFire(s, frame) {
@@ -2246,9 +2255,9 @@ const propNames = [
   'rugRound', 'rugRunner', 'stairsLong', 'stairsShort', 'stairRope', 'stairsDown',
   'chessTable', 'cardTable', 'jengaTable', 'puzzleTable', 'goTable', 'monstera', 'cactus', 'floorCushion',
   'fiddleFig', 'plantStand', 'planterBox', 'catBed', 'fireplace', 'piano',
-  'stairwellUp', 'stairwellDown', ...indexed('fire', 4),
+  'stairwellUp', ...indexed('fire', 4), 'gymDoor', 'loungeDoor',
 ];
-const props = atlas('props', 192, 1596);
+const props = atlas('props', 192, 1670);
 const bush = image(32, 32);
 shrub(bush);
 place(props, 'tree', tree(), 0, 0);
@@ -2336,11 +2345,12 @@ for (const [name, x, y, w, h, draw, shadowRadius] of [
   ['fireplace', 0, 1444, 68, 64, fireplace, 32],
   ['piano', 68, 1444, 60, 60, piano, 28],
   ['stairwellUp', 0, 1508, 72, 88, stairwellUp],
-  ['stairwellDown', 72, 1508, 72, 36, stairwellDown],
   ['fire/0', 72, 1544, 24, 24, (s) => hearthFire(s, 0), 0],
   ['fire/1', 96, 1544, 24, 24, (s) => hearthFire(s, 1), 0],
   ['fire/2', 120, 1544, 24, 24, (s) => hearthFire(s, 2), 0],
   ['fire/3', 144, 1544, 24, 24, (s) => hearthFire(s, 3), 0],
+  ['gymDoor', 0, 1596, 36, 74, gymDoor],
+  ['loungeDoor', 36, 1596, 36, 74, loungeDoor],
 ]) {
   let cell;
   if (shadowRadius > 0) {

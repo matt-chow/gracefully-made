@@ -90,8 +90,8 @@ export function doorways(c: Ctx, s: State, zone: ZoneId, t: number, wallH: numbe
     const room = e.to !== 'cafe' && below(e.to as Themed) === zone ? (e.to as Themed) : null; // only the way in is locked
     const open = !room || unlocked(s, room);
     if (up) stairsUp(c, e, open, room!, wallH, t);
-    else if (down) stairsDown(c, e, t);
-    else sideDoor(c, e, open, room, t);
+    else if (down) stairsDown(c, e, wallH, t);
+    else sideDoor(c, e, open, room, room ?? (zone as Themed), t);
   }
 }
 
@@ -104,19 +104,25 @@ function arrow(c: Ctx, x: number, y: number, up: boolean, t: number) {
   c.fillStyle = '#ffd98a'; c.fill(); c.stroke();
 }
 
-/** A wide archway in the back wall with a few steps rising into the dark. Roped off with a price while locked. */
-function stairsUp(c: Ctx, e: Exit, open: boolean, room: Themed, wallH: number, t: number) {
-  const x = e.r.x * T, w = e.r.w * T, top = (1 - wallH + 0.3) * T, h = T - top, cx = x + w / 2;
+/** A wide archway in the back wall with steps running off into the dark. Both floors of a stairwell use it. */
+function archway(c: Ctx, e: Exit, wallH: number) {
+  const x = e.r.x * T, w = e.r.w * T, top = (1 - wallH + 0.3) * T, h = T - top;
   ink(c);
   if (!propIn(c, 'stairwellUp', x - 6, top - 6, w + 12, h + 6)) {
     rr(c, x - 6, top - 6, w + 12, h + 6, 6, '#6b4a33'); // frame
     rr(c, x, top, w, h, 4, '#241a1c');
-    for (let i = 0; i < 5; i++) { // treads climbing away
+    for (let i = 0; i < 5; i++) { // treads
       const k = i / 5;
       c.fillStyle = `rgb(${150 - k * 70},${110 - k * 55},${75 - k * 40})`;
       c.fillRect(x + 6 + k * 10, T - 8 - i * (h / 6), w - 12 - k * 20, h / 9);
     }
   }
+  return { x, w, top, h, cx: x + w / 2 };
+}
+
+/** The stairwell up, roped off with a price while locked. */
+function stairsUp(c: Ctx, e: Exit, open: boolean, room: Themed, wallH: number, t: number) {
+  const { x, w, top, h, cx } = archway(c, e, wallH);
   if (open) { c.fillStyle = `rgba(255,217,138,${0.18 + 0.08 * Math.sin(t * 2)})`; c.fillRect(x, top, w, h); }
   else {
     c.strokeStyle = '#a8323a'; c.lineWidth = 4;
@@ -129,28 +135,24 @@ function stairsUp(c: Ctx, e: Exit, open: boolean, room: Themed, wallH: number, t
   if (!open) label(c, `$${THEMED[room].price} to unlock`, cx, top - 22 - 28, '#e9dcc0');
 }
 
-/** A railed opening in the floor against the back wall, the steps dropping out of sight. */
-function stairsDown(c: Ctx, e: Exit, t: number) {
-  const x = e.r.x * T, w = e.r.w * T, y = T, d = 1.1 * T, cx = x + w / 2;
+/** The stairwell back down: the same archway, its steps leading down out of sight. */
+function stairsDown(c: Ctx, e: Exit, wallH: number, t: number) {
+  const { x, w, top, h, cx } = archway(c, e, wallH);
+  c.fillStyle = 'rgba(255,217,138,.12)'; c.fillRect(x, top, w, h);
   ink(c);
-  if (!propIn(c, 'stairwellDown', x - 4, y - 4, w + 8, d + 4)) {
-    rr(c, x, y, w, d, 3, '#1a1214');
-    for (let i = 0; i < 4; i++) { c.fillStyle = `rgb(${120 - i * 25},${85 - i * 18},${55 - i * 12})`; c.fillRect(x + 4, y + d - 8 - i * 8, w - 8, 6); }
-    c.fillStyle = 'rgba(255,217,138,.12)'; c.fillRect(x, y, w, d);
-    c.strokeStyle = '#3b2418'; c.lineWidth = 3;
-    for (const rx of [x - 2, x + w + 2]) { c.beginPath(); c.moveTo(rx, y - 10); c.lineTo(rx, y + d); c.stroke(); }
-  }
-  ink(c);
-  arrow(c, cx, y + d + 16, false, t);
-  label(c, `▼ Downstairs: ${nameOf(e.to)}`, cx, y + d + 34, '#f4ead5');
+  arrow(c, cx, top - 18, false, t);
+  label(c, `▼ Downstairs: ${nameOf(e.to)}`, cx, top - 36, '#f4ead5');
 }
 
-/** A tall framed doorway through a side wall with a hanging sign; padlocked with a price while locked. */
-function sideDoor(c: Ctx, e: Exit, open: boolean, room: Themed | null, t: number) {
+/** A tall framed doorway through a side wall, dressed for `door`'s room; padlocked with a price while locked. */
+function sideDoor(c: Ctx, e: Exit, open: boolean, room: Themed | null, door: Themed, t: number) {
   const left = e.r.x < WW / 2, x = left ? 0 : W - T, y = e.r.y * T, h = e.r.h * T;
   ink(c);
-  rr(c, x - 2, y - 8, T + 4, h + 10, 4, '#6b4a33');
-  rr(c, x + 4, y - 2, T - 8, h, 3, open ? '#241a1c' : '#8a5a3c');
+  if (!propIn(c, `${door}Door`, x - 2, y - 8, T + 4, h + 10)) {
+    rr(c, x - 2, y - 8, T + 4, h + 10, 4, '#6b4a33');
+    rr(c, x + 4, y - 2, T - 8, h, 3, '#241a1c');
+  }
+  if (!open) rr(c, x + 4, y - 2, T - 8, h, 3, '#8a5a3c');
   if (open) {
     const g = c.createLinearGradient(left ? x + T : x, 0, left ? x + T + 2 * T : x - 2 * T, 0);
     g.addColorStop(0, `rgba(255,217,138,${0.35 + 0.1 * Math.sin(t * 2)})`);
