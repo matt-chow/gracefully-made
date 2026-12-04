@@ -7,7 +7,7 @@ import { rng, type Drawable } from './scene.ts';
 import { band, CharacterSpriteRenderer, icon, iconFor, prop } from './sprites.ts';
 
 const looks = new Map<number, Look>();
-const lookFor = (seed: number) => looks.get(seed) ?? (looks.set(seed, randomLook(rng(seed))), looks.get(seed)!);
+export const lookFor = (seed: number) => looks.get(seed) ?? (looks.set(seed, randomLook(rng(seed))), looks.get(seed)!);
 
 const TOP = '#e9dcc0', FRONT = '#6b4a33';
 

@@ -358,3 +358,33 @@ export function campusProps(c: Ctx, s: State, t: number): Drawable[] {
     ...outdoorProps(c, s, t),
   ];
 }
+
+/** Café clock hour, 0–24: the 8-minute day starts at noon and is darkest at midnight (matches nightOf). */
+export const hourOf = (s: State) => ((s.time / 480) * 24 + 12) % 24;
+const bump = (h: number, a: number, b: number) => (h <= a || h >= b ? 0 : Math.sin(((h - a) / (b - a)) * Math.PI));
+
+/** Screen-space weather over the campus: morning mist, slanting afternoon sunbeams, a warm dusk wash. */
+export function sky(c: Ctx, s: State, w: number, h: number, t: number) {
+  const hr = hourOf(s), mist = bump(hr, 4.5, 10), beams = bump(hr, 12.5, 17.5), dusk = bump(hr, 16.5, 20.5);
+  if (mist > 0.01) {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, `rgba(225,232,236,${0.32 * mist})`); g.addColorStop(0.6, `rgba(225,232,236,${0.12 * mist})`); g.addColorStop(1, `rgba(225,232,236,${0.3 * mist})`);
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5; i++) { // drifting banks
+      const x = ((i * 0.27 + t * 0.008) % 1.4 - 0.2) * w, y = (0.2 + i * 0.16) * h;
+      const r = c.createRadialGradient(x, y, 0, x, y, w * 0.25);
+      r.addColorStop(0, `rgba(240,244,246,${0.22 * mist})`); r.addColorStop(1, 'rgba(240,244,246,0)');
+      c.fillStyle = r; c.fillRect(x - w * 0.25, y - w * 0.25, w * 0.5, w * 0.5);
+    }
+  }
+  if (beams > 0.01) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const x = ((i * 0.31 + t * 0.004) % 1.3 - 0.15) * w, bw = w * (0.05 + 0.03 * (i % 2));
+      c.fillStyle = `rgba(255,214,140,${0.07 * beams})`;
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x + bw, 0); c.lineTo(x + bw - h * 0.5, h); c.lineTo(x - h * 0.5, h); c.closePath(); c.fill();
+    }
+    c.restore();
+  }
+  if (dusk > 0.01) { c.fillStyle = `rgba(255,140,70,${0.14 * dusk})`; c.fillRect(0, 0, w, h); }
+}

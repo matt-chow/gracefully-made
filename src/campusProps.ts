@@ -5,7 +5,7 @@ import {
 } from '../shared/campusMap.ts';
 import type { State } from '../shared/state.ts';
 import { ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
-import { concrete, nightOf, prism, sortY, viewer } from './campusView.ts';
+import { concrete, hourOf, nightOf, prism, sortY, viewer } from './campusView.ts';
 import { rng, type Drawable } from './scene.ts';
 
 /** Live campus-sim facts the props show; step 4's traffic sim keeps it fed. */
@@ -78,8 +78,8 @@ function lamp(c: Ctx, x: number, y: number, night: number) {
   const X = x * T, Y = y * T;
   shadow(c, X, Y, 6, 3);
   c.fillStyle = '#3b3a40'; c.fillRect(X - 2, Y - 70, 4, 70); c.strokeRect(X - 2, Y - 70, 4, 70);
-  rr(c, X - 7, Y - 80, 14, 10, 3, night > 0.2 ? '#ffe2a0' : '#d9d3c4');
-  if (night > 0.2) { // warm pool on the ground and a halo
+  rr(c, X - 7, Y - 80, 14, 10, 3, night > 0.03 ? '#ffe2a0' : '#d9d3c4');
+  if (night > 0.03) { // warm pool on the ground and a halo
     for (const [cy, rad] of [[Y - 74, 26], [Y, 44]] as const) {
       const g = c.createRadialGradient(X, cy, 0, X, cy, rad);
       g.addColorStop(0, `rgba(255,210,130,${0.45 * night})`); g.addColorStop(1, 'rgba(255,210,130,0)');
@@ -111,7 +111,7 @@ function clocktower(c: Ctx, s: State) {
   const H = 170, [a, b] = [CLOCKTOWER[0], CLOCKTOWER[2]], X = ((a.x + b.x) / 2) * T, Y = Math.max(a.y, b.y) * T;
   c.globalAlpha = behind((a.x + b.x) / 2, Math.max(a.y, b.y), 1.2, 5.3) ? 0.4 : 1;
   prism(c, CLOCKTOWER, 0, H, concrete(c), '#8f897d');
-  const cy = Y - H + 26, h = ((s.time / 480) * 24 + 6) % 12; // the café day is 8 min; dawn at 06:00
+  const cy = Y - H + 26, h = (hourOf(s) + 12) % 12;
   c.beginPath(); c.arc(X, cy, 13, 0, 7); c.fillStyle = '#f4ead5'; c.fill(); c.stroke();
   for (const [ang, len] of [[(h / 12) * Math.PI * 2, 7], [((h % 1) * Math.PI * 2), 11]]) {
     c.beginPath(); c.moveTo(X, cy); c.lineTo(X + Math.sin(ang) * len, cy - Math.cos(ang) * len); c.stroke();

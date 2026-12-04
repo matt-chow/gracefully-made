@@ -12,7 +12,9 @@ import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './boo
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
-import { sortY, viewer } from './campusView.ts';
+import { sky, sortY, viewer } from './campusView.ts';
+import { stepTraffic, trafficProps } from './campusTraffic.ts';
+import { HUB } from '../shared/campusMap.ts';
 import { closeTablet, initTablet, openTablet, renderTablet, tabletOpen } from './tablet.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -122,6 +124,7 @@ const PICK = ['sell', 'store', 'move'];
 const kindOf = (b: string) => b.replace('stored:', '');
 const mouse = { sx: -1, sy: -1, x: 0, y: 0 }; // screen px → world tiles (see toWorld)
 const view = { cx: 0, cy: 0, zoom: 1 };
+const lens = { x: 0, y: 0, zoom: 1, t: 0, zone: '' as ZoneId | '', open: false }; // camera centre (campus px when open), eased
 
 canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy = e.clientY; });
 canvas.addEventListener('pointerdown', (e) => {
@@ -176,7 +179,7 @@ function update(dt: number) {
     if (exit) {
       Object.assign(me, { zone: exit.to, x: exit.spawn.x, y: exit.spawn.y, dir: exit.dir });
       cameFrom = exit.dir;
-      fade = 1;
+      fade = (zone === ZONES.cafe || zone === ZONES.street) && (exit.to === 'cafe' || exit.to === 'street') ? 0 : 1; // the hub doors are seamless
     }
   }
 
@@ -264,11 +267,26 @@ function render(t: number) {
     canvas.height = Math.round(ch * dpr);
   }
   const zone = ZONES[me.zone];
-  // whole device pixels per world pixel keep the pixel art crisp
-  const zoom = Math.max(1, Math.round(Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T))) * dpr)) / dpr;
-  const vw = cw / zoom, vh = ch / zoom;
+  // The café and the campus are one world (the café sits inside the hub at HUB), so crossing the hub doors only
+  // tweens the camera: Interior Work Zoom ↔ Campus Stroll Zoom, with the hub's roof and glass fading over you.
+  const open = me.zone === 'cafe' || me.zone === 'street';
+  const off = me.zone === 'cafe' ? HUB : { x: 0, y: 0 };
+  // whole device pixels per world pixel keep the pixel art crisp (once the tween settles)
+  const zoomFor = (tw: number, th: number, min: number) => Math.max(1, Math.round(Math.max(min, Math.min(cw / (tw * T), ch / (th * T))) * dpr)) / dpr;
+  const work = zoomFor(20, 13, 1.4);
+  // shortcut: the stroll zoom is fractional (whole-pixel steps are too coarse to pull back on most screens), so sprites can shimmer a little outdoors; snap it to device pixels if that bothers anyone.
+  const goal = me.zone === 'street' ? Math.max(0.8, Math.min(cw / (30 * T), ch / (19 * T), work * 0.8)) : work;
   const cam = (p: number, view: number, size: number) => (size * T < view ? (size * T - view) / 2 : Math.min(Math.max(p * T - view / 2, 0), size * T - view));
-  const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
+  const gw = cw / goal, gh = ch / goal; // where the camera is heading, as a centre in campus px
+  const gx = cam(me.x, gw, zone.w) + gw / 2 + off.x * T, gy = cam(me.y - 0.6 + TOP, gh, zone.h + TOP) - TOP * T + gh / 2 + off.y * T;
+  const dt = Math.min(0.1, t - lens.t), k = 1 - Math.exp(-dt * 5);
+  if (!open || lens.zone !== me.zone && !lens.open) Object.assign(lens, { x: gx, y: gy, zoom: goal });
+  else { lens.x += (gx - lens.x) * k; lens.y += (gy - lens.y) * k; lens.zoom = Math.abs(goal - lens.zoom) < 0.01 ? goal : lens.zoom + (goal - lens.zoom) * k; }
+  Object.assign(lens, { t, zone: me.zone, open });
+  const inside = me.zone === 'street' ? 1 : 0;
+  viewer.roof += (inside - viewer.roof) * k; viewer.glass += (inside - viewer.glass) * k;
+  const zoom = lens.zoom, vw = cw / zoom, vh = ch / zoom;
+  const cx = lens.x - vw / 2 - off.x * T, cy = lens.y - vh / 2 - off.y * T;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#2a1f1a';
@@ -278,12 +296,21 @@ function render(t: number) {
   toWorld();
 
   ctx.imageSmoothingEnabled = false;
-  Object.assign(viewer, { x: me.x, y: me.y });
+  Object.assign(viewer, { x: me.x + off.x, y: me.y + off.y });
+  if (open) stepTraffic(S, t);
+  if (me.zone === 'cafe') { // the campus carries on outside the café walls
+    ctx.save();
+    ctx.translate(-HUB.x * T, -HUB.y * T);
+    drawGround(ctx, S, 'street', t);
+    for (const d of [...props(ctx, S, 'street', t), ...trafficProps(ctx, t, t)].sort((a, b) => a.y - b.y)) d.draw();
+    ctx.restore();
+  }
   drawGround(ctx, S, me.zone, t);
   if (me.zone === 'cafe') drawStains(ctx, S);
   const list: Drawable[] = props(ctx, S, me.zone, t);
   if (me.zone === 'cafe') list.push(...cafeProps(ctx, S, t));
   else if (me.zone !== 'street') list.push(...furnitureProps(ctx, S, me.zone, t));
+  else list.push(...trafficProps(ctx, t, t));
   const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
@@ -330,6 +357,7 @@ function render(t: number) {
     ctx.fillStyle = `rgba(24,28,70,${night})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
+  if (me.zone === 'street') sky(ctx, S, canvas.width, canvas.height, t);
   if (ambientNow) {
     const g = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.3, canvas.width / 2, canvas.height / 2, canvas.height * 0.9);
     g.addColorStop(0, 'rgba(20,12,16,0)');
