@@ -25,6 +25,8 @@ localStorage.setItem('gm.id', myId);
 
 let S: State | null = null;
 const me = { x: 0, y: 0, zone: 'street' as ZoneId, dir: 0 as Dir, moving: false };
+/** Facing after the last doorway, until the movement keys are let go. */
+let cameFrom: Dir | null = null;
 type Remote = { x: number; y: number; tx: number; ty: number; zone: ZoneId; dir: Dir; moving: boolean };
 const remotes = new Map<string, Remote>();
 const keys = new Set<string>();
@@ -150,6 +152,12 @@ function update(dt: number) {
   const k = (...ks: string[]) => ks.some((x) => keys.has(x));
   let dx = (k('d', 'arrowright') ? 1 : 0) - (k('a', 'arrowleft') ? 1 : 0);
   let dy = (k('s', 'arrowdown') ? 1 : 0) - (k('w', 'arrowup') ? 1 : 0);
+  // Just came through a door or stairwell: the key that carried you in shouldn't turn you round and walk you back out.
+  if (!dx && !dy) cameFrom = null;
+  if (cameFrom === 0 && dy < 0) dy = 0;
+  if (cameFrom === 3 && dy > 0) dy = 0;
+  if (cameFrom === 1 && dx > 0) dx = 0;
+  if (cameFrom === 2 && dx < 0) dx = 0;
   me.moving = !!(dx || dy);
   if (me.moving) {
     const n = Math.hypot(dx, dy);
@@ -161,6 +169,7 @@ function update(dt: number) {
     const exit = zone.exits.find((e) => inRect(e.r, me.x, me.y) && unlocked(S!, e.to));
     if (exit) {
       Object.assign(me, { zone: exit.to, x: exit.spawn.x, y: exit.spawn.y, dir: exit.dir });
+      cameFrom = exit.dir;
       fade = 1;
     }
   }
