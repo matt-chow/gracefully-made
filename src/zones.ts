@@ -4,7 +4,7 @@ import { randomLook, type Dir, type Look, type State, type ZoneId } from '../sha
 import { below, FIXTURES, H as HH, pathLen, STAIRS, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, stringLights, type Drawable } from './scene.ts';
-import { band, CharacterSpriteRenderer, fillTile, prop } from './sprites.ts';
+import { band, CharacterSpriteRenderer, fillTile, prop, propIn } from './sprites.ts';
 
 const W = WW * T, H = HH * T;
 
@@ -69,6 +69,7 @@ function glow(c: Ctx, x: number, y: number, r: number, t: number) {
 }
 
 function flames(c: Ctx, x: number, y: number, t: number) {
+  if (prop(c, `fire/${Math.floor(t * 8) % 4}`, x, y + 2)) return;
   for (let i = 0; i < 3; i++) {
     c.fillStyle = ['#e0703a', '#f0a840', '#ffe08a'][i];
     c.beginPath(); c.ellipse(x + (i - 1) * 4, y - 6 - i * 2, 6 - i * 1.5, 8 + Math.sin(t * 9 + i) * 2 - i, 0, 0, 7); c.fill();
@@ -107,12 +108,14 @@ function arrow(c: Ctx, x: number, y: number, up: boolean, t: number) {
 function stairsUp(c: Ctx, e: Exit, open: boolean, room: Themed, wallH: number, t: number) {
   const x = e.r.x * T, w = e.r.w * T, top = (1 - wallH + 0.3) * T, h = T - top, cx = x + w / 2;
   ink(c);
-  rr(c, x - 6, top - 6, w + 12, h + 6, 6, '#6b4a33'); // frame
-  rr(c, x, top, w, h, 4, '#241a1c');
-  for (let i = 0; i < 5; i++) { // treads climbing away
-    const k = i / 5;
-    c.fillStyle = `rgb(${150 - k * 70},${110 - k * 55},${75 - k * 40})`;
-    c.fillRect(x + 6 + k * 10, T - 8 - i * (h / 6), w - 12 - k * 20, h / 9);
+  if (!propIn(c, 'stairwellUp', x - 6, top - 6, w + 12, h + 6)) {
+    rr(c, x - 6, top - 6, w + 12, h + 6, 6, '#6b4a33'); // frame
+    rr(c, x, top, w, h, 4, '#241a1c');
+    for (let i = 0; i < 5; i++) { // treads climbing away
+      const k = i / 5;
+      c.fillStyle = `rgb(${150 - k * 70},${110 - k * 55},${75 - k * 40})`;
+      c.fillRect(x + 6 + k * 10, T - 8 - i * (h / 6), w - 12 - k * 20, h / 9);
+    }
   }
   if (open) { c.fillStyle = `rgba(255,217,138,${0.18 + 0.08 * Math.sin(t * 2)})`; c.fillRect(x, top, w, h); }
   else {
@@ -130,11 +133,13 @@ function stairsUp(c: Ctx, e: Exit, open: boolean, room: Themed, wallH: number, t
 function stairsDown(c: Ctx, e: Exit, t: number) {
   const x = e.r.x * T, w = e.r.w * T, y = T, d = 1.1 * T, cx = x + w / 2;
   ink(c);
-  rr(c, x, y, w, d, 3, '#1a1214');
-  for (let i = 0; i < 4; i++) { c.fillStyle = `rgb(${120 - i * 25},${85 - i * 18},${55 - i * 12})`; c.fillRect(x + 4, y + d - 8 - i * 8, w - 8, 6); }
-  c.fillStyle = 'rgba(255,217,138,.12)'; c.fillRect(x, y, w, d);
-  c.strokeStyle = '#3b2418'; c.lineWidth = 3;
-  for (const rx of [x - 2, x + w + 2]) { c.beginPath(); c.moveTo(rx, y - 10); c.lineTo(rx, y + d); c.stroke(); }
+  if (!propIn(c, 'stairwellDown', x - 4, y - 4, w + 8, d + 4)) {
+    rr(c, x, y, w, d, 3, '#1a1214');
+    for (let i = 0; i < 4; i++) { c.fillStyle = `rgb(${120 - i * 25},${85 - i * 18},${55 - i * 12})`; c.fillRect(x + 4, y + d - 8 - i * 8, w - 8, 6); }
+    c.fillStyle = 'rgba(255,217,138,.12)'; c.fillRect(x, y, w, d);
+    c.strokeStyle = '#3b2418'; c.lineWidth = 3;
+    for (const rx of [x - 2, x + w + 2]) { c.beginPath(); c.moveTo(rx, y - 10); c.lineTo(rx, y + d); c.stroke(); }
+  }
   ink(c);
   arrow(c, cx, y + d + 16, false, t);
   label(c, `▼ Downstairs: ${nameOf(e.to)}`, cx, y + d + 34, '#f4ead5');

@@ -27,6 +27,9 @@ function spr(c: Ctx, a: Atlas, name: string, x: number, y: number, w?: number, h
   return true;
 }
 
+/** Prop sprite `name` stretched over the box x,y,w,h (stairwell openings vary per room). */
+export const propIn = (c: Ctx, name: string, x: number, y: number, w: number, h: number) => spr(c, A.props, name, x, y, w, h);
+
 /** Prop sprite standing with its bottom-centre at (x, y); `mid` centres it on (x, y) instead (flat floor pieces). */
 export const prop = (c: Ctx, name: string, x: number, y: number, mid = false) => {
   const r = A.props.map?.sprites[name];

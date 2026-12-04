@@ -2136,6 +2136,102 @@ Object.entries(tileDrawers).forEach(([name, draw], i) => {
   place(tiles, name, tile, (i % 5) * 32, Math.floor(i / 5) * 32);
 });
 
+function stairwellUp(s) {
+  rect(s, 0, 0, s.w, s.h, mix(PAPER[0], PAPER[1], 0.4));
+  rect(s, 0, 67, s.w, 21, WALNUT[1]);
+  rect(s, 0, 66, s.w, 2, WOOD[2]);
+  ellipse(s, 35.5, 26, 34.5, 25, NAVY);
+  rect(s, 1, 26, 70, 62, NAVY);
+  ellipse(s, 35.5, 26, 33.5, 24, WALNUT[1]);
+  rect(s, 2, 26, 68, 61, WALNUT[1]);
+  ellipse(s, 35.5, 26, 31.5, 22, WALNUT[2]);
+  rect(s, 4, 26, 64, 61, WALNUT[2]);
+  ellipse(s, 35.5, 26, 29.5, 20, WALNUT[0]);
+  rect(s, 6, 26, 60, 61, WALNUT[0]);
+  ellipse(s, 35.5, 26, 27.5, 18, NAVY);
+  rect(s, 8, 26, 56, 61, NAVY);
+  polygon(s, [[8, 30], [25, 40], [24, 52], [8, 83]], '#211824');
+  polygon(s, [[63, 30], [46, 40], [47, 52], [63, 83]], '#211824');
+
+  const treads = [[47, 24], [51, 22], [56, 20], [62, 17], [69, 14], [76, 11], [82, 8]];
+  for (const [i, [y, inset]] of treads.entries()) {
+    const width = s.w - inset * 2;
+    const endY = treads[i + 1]?.[0] ?? 87;
+    const light = (i + 1) / treads.length;
+    rect(s, inset, y, width, endY - y - 1, mix(NAVY, WALNUT[1], light));
+    rect(s, inset + 1, y, width - 2, i < 4 ? 1 : 2, mix(NAVY, WOOD[2], light));
+    line(s, inset + 3, y + 2, inset + 8, y + 2, mix(NAVY, WOOD[1], light));
+  }
+
+  for (const side of [1, -1]) {
+    const edge = side === 1 ? 0 : s.w - 1;
+    const nearX = edge + side * 9;
+    const farX = edge + side * 24;
+    for (const [x, y, h] of [[farX, 38, 9], [edge + side * 17, 50, 14], [nearX, 65, 17]]) {
+      rect(s, x, y, 2, h, WALNUT[0]);
+      px(s, x, y + h - 2, WOOD[1]);
+    }
+    line(s, farX, 37, nearX, 66, NAVY);
+    line(s, farX, 36, nearX, 65, WALNUT[1]);
+    line(s, farX, 35, nearX, 64, WALNUT[2]);
+    px(s, nearX, 64, BRASS[1]);
+  }
+  rect(s, 1, 87, 70, 1, WOOD[2]);
+}
+
+function stairwellDown(s) {
+  rect(s, 0, 0, s.w, s.h, WOOD[1]);
+  for (const y of [3, 14, 25, 35]) {
+    rect(s, 0, y, s.w, 1, WOOD[0]);
+    rect(s, 0, y + 1, s.w, 1, mix(WOOD[1], WOOD[2], 0.4));
+  }
+  dither(s, 1, 31, 12, 3, WOOD[2]);
+  dither(s, 52, 5, 17, 3, WOOD[2]);
+
+  polygon(s, [[3, 33], [20, 8], [69, 8], [52, 33]], NAVY);
+  polygon(s, [[5, 32], [21, 9], [67, 9], [51, 32]], WALNUT[2]);
+  polygon(s, [[8, 30], [22, 10], [64, 10], [50, 30]], WALNUT[1]);
+  polygon(s, [[11, 29], [24, 11], [62, 11], [49, 29]], NAVY);
+  for (let i = 5; i >= 0; i--) {
+    const x = 12 + i * 2;
+    const y = 28 - i * 3;
+    const width = 37 - i;
+    const light = 1 - i / 6;
+    polygon(s, [[x + 2, y - 2], [x + width + 2, y - 2], [x + width, y + 1], [x, y + 1]],
+      mix(NAVY, WOOD[1], light));
+    line(s, x, y, x + width, y, mix(NAVY, WOOD[2], light));
+  }
+  line(s, 5, 31, 50, 31, WALNUT[2]);
+  line(s, 22, 9, 66, 9, WOOD[2]);
+  for (const [x, y] of [[8, 20], [62, 7]]) {
+    rect(s, x - 3, y + 2, 7, 8, NAVY);
+    stairPost(s, x, y, 10);
+  }
+}
+
+function hearthFire(s, frame) {
+  const flames = [
+    [[5, 18], [4, 13], [7, 8], [8, 12], [11, 8], [12, 3], [15, 7], [14, 12], [18, 9], [20, 14], [18, 19]],
+    [[5, 18], [4, 14], [8, 10], [7, 5], [11, 8], [12, 13], [16, 10], [18, 5], [19, 11], [20, 16], [17, 19]],
+    [[5, 18], [4, 11], [7, 14], [10, 9], [13, 10], [16, 6], [16, 3], [19, 8], [17, 13], [20, 12], [19, 18]],
+    [[5, 18], [4, 15], [6, 10], [10, 7], [9, 3], [13, 6], [15, 11], [14, 14], [18, 12], [20, 8], [20, 15], [18, 19]],
+  ];
+  const tip = [[12, 8], [9, 10], [16, 8], [11, 8]][frame];
+  const embers = [[[5, 5], [19, 6]], [[4, 8], [14, 4]], [[7, 7], [21, 7]], [[4, 6], [17, 4]]][frame];
+  polygon(s, flames[frame], CARS[0][1]);
+  polygon(s, [[6, 17], [7, 13], [9, 15], tip, [tip[0] + 1, 14], [17, 13], [18, 17], [16, 19], [8, 19]], CARS[2][1]);
+  polygon(s, [[8, 18], [10, 14], [11, 16], [13, 12 + frame % 2], [16, 17], [15, 19], [9, 19]], BRASS[2]);
+  for (const [x, y] of embers) px(s, x, y, CARS[2][1]);
+  line(s, 5, 18, 18, 21, WALNUT[0]);
+  line(s, 5, 17, 18, 20, WALNUT[1]);
+  line(s, 5, 21, 18, 18, WALNUT[1]);
+  line(s, 5, 20, 17, 17, WALNUT[2]);
+  ellipse(s, 18, 19, 2, 1, WOOD[2]);
+  px(s, 18, 19, WALNUT[1]);
+  px(s, 10, 19, CARS[0][2]);
+  px(s, 14, 18, CARS[2][1]);
+}
+
 const propNames = [
   'tree', 'bush', 'window', 'windowDark', 'door', 'lamp', 'crate',
   ...indexed('carSide', 5), ...indexed('carFront', 5), ...indexed('carRear', 5),
@@ -2150,8 +2246,9 @@ const propNames = [
   'rugRound', 'rugRunner', 'stairsLong', 'stairsShort', 'stairRope', 'stairsDown',
   'chessTable', 'cardTable', 'jengaTable', 'puzzleTable', 'goTable', 'monstera', 'cactus', 'floorCushion',
   'fiddleFig', 'plantStand', 'planterBox', 'catBed', 'fireplace', 'piano',
+  'stairwellUp', 'stairwellDown', ...indexed('fire', 4),
 ];
-const props = atlas('props', 192, 1508);
+const props = atlas('props', 192, 1596);
 const bush = image(32, 32);
 shrub(bush);
 place(props, 'tree', tree(), 0, 0);
@@ -2238,6 +2335,12 @@ for (const [name, x, y, w, h, draw, shadowRadius] of [
   ['catBed', 148, 1380, 32, 28, catBed, 14],
   ['fireplace', 0, 1444, 68, 64, fireplace, 32],
   ['piano', 68, 1444, 60, 60, piano, 28],
+  ['stairwellUp', 0, 1508, 72, 88, stairwellUp],
+  ['stairwellDown', 72, 1508, 72, 36, stairwellDown],
+  ['fire/0', 72, 1544, 24, 24, (s) => hearthFire(s, 0), 0],
+  ['fire/1', 96, 1544, 24, 24, (s) => hearthFire(s, 1), 0],
+  ['fire/2', 120, 1544, 24, 24, (s) => hearthFire(s, 2), 0],
+  ['fire/3', 144, 1544, 24, 24, (s) => hearthFire(s, 3), 0],
 ]) {
   let cell;
   if (shadowRadius > 0) {
