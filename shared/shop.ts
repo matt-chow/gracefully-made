@@ -1,7 +1,7 @@
 // Everything bought from the tablet: supply deliveries, furniture, staff and upgrades.
 import { DOOR, FURNITURE, furnRect, solids, unlocked } from './cafe.ts';
 import type { State, Supply, ZoneId } from './state.ts';
-import { inRect, ZONES, type Rect } from './world.ts';
+import { inRect, NOOK, ZONES, type Rect } from './world.ts';
 
 export const SUPPLIES: Record<Supply, { name: string; qty: number; price: number; low: number }> = {
   beans: { name: 'Coffee beans', qty: 10, price: 8, low: 5 },
@@ -28,6 +28,13 @@ const KEEP_CLEAR: Rect[] = [
   { x: 1, y: 4.9, w: 11, h: 1.2 },
   { x: 11.6, y: 1.4, w: 1.4, h: 4.8 }, // staff walk round the end of the counter
 ];
+/** A café piece and its chairs sit either all up on the nook or all down on the floor, never across the step. */
+function straddlesNook(f: { kind: string; x: number; y: number; zone: ZoneId }) {
+  if (f.zone !== 'cafe') return false;
+  const r = furnRect(f), pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h], ...(FURNITURE[f.kind].seats ?? []).map(([dx, dy]) => [f.x + dx, f.y + dy])];
+  const up = pts.map(([x, y]) => inRect(NOOK, x, y));
+  return up.some(Boolean) && !up.every(Boolean);
+}
 /** Room in front of any doorway or stairwell. */
 const doorway = (e: Rect): Rect => ({ x: e.x - 1, y: e.y - 1, w: e.w + 2, h: e.h + 2 });
 
@@ -39,6 +46,7 @@ export function canPlace(s: State, kind: string, x: number, y: number, zone: Zon
   const inside = (px: number, py: number) => inRect(walk, px, py);
   if (!inside(r.x, r.y) || !inside(r.x + r.w, r.y + r.h)) return false;
   if (zone === 'cafe' && r.y < 5.4 && r.x < 17.4) return false; // behind the bar
+  if (straddlesNook({ kind, x, y, zone })) return false;
   const overlap = (a: Rect, m = 0) => a.x < r.x + r.w + m && r.x < a.x + a.w + m && a.y < r.y + r.h + m && r.y < a.y + a.h + m;
   const clear = [...(zone === 'cafe' ? KEEP_CLEAR : []), ...ZONES[zone].exits.map((e) => doorway(e.r))];
   if (!d.floor && clear.some((k) => overlap(k))) return false;
@@ -77,7 +85,7 @@ export function deliveries(s: State, dt: number, toasts: string[]) {
 /** Older saves can have furniture where the stairs now stand: move it somewhere free, or refund it. */
 export function tidyFurniture(s: State) {
   for (const f of [...s.furniture]) {
-    if (FURNITURE[f.kind].floor || !ZONES[f.zone].solids.some((r) => rectsOverlap(r, furnRect(f)))) continue;
+    if (FURNITURE[f.kind].floor || (!straddlesNook(f) && !ZONES[f.zone].solids.some((r) => rectsOverlap(r, furnRect(f))))) continue;
     s.furniture = s.furniture.filter((x) => x !== f);
     const walk = ZONES[f.zone].walk;
     let spot: { x: number; y: number } | undefined;

@@ -249,4 +249,14 @@ assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).f
   }
 }
 
+// Nothing sits half on the nook: a table across its edge is refused and an old save's one is moved off it.
+{
+  const s = newState();
+  assert.equal(canPlace(s, 'table', 15, 10), false, 'table across the nook step');
+  s.furniture.push({ id: 999, kind: 'table', x: 15, y: 10, zone: 'cafe' });
+  tidyFurniture(s);
+  const f = s.furniture.find((x) => x.id === 999);
+  assert.ok(!f || !(f.x === 15 && f.y === 10), 'straddling table moved');
+}
+
 console.log('sim ok');

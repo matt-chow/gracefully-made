@@ -324,7 +324,6 @@ function nook(c: Ctx) {
   rr(c, (x + 0.6) * T, (y + 1.4) * T, (w - 1.2) * T, 2.2 * T, 10, '#a8453a'); // rug
   c.strokeStyle = '#e0a43a'; c.strokeRect((x + 0.8) * T, (y + 1.55) * T, (w - 1.6) * T, 1.9 * T);
   ink(c);
-  label(c, 'THE NOOK', (x + w / 2) * T, y * T - lip - 8, '#f4ead5');
 }
 
 export function stringLights(c: Ctx, t: number, W: number) {
