@@ -29,7 +29,7 @@ localStorage.setItem('gm.id', myId);
 
 let S: State | null = null;
 const me = { x: 0, y: 0, zone: 'street' as ZoneId, dir: 0 as Dir, moving: false };
-if (import.meta.env.DEV) Object.assign(window, { me }); // poke the player from devtools while testing
+if (import.meta.env.DEV) Object.assign(window, { me, state: () => S }); // poke the player from devtools while testing
 /** Facing after the last doorway, until the movement keys are let go. */
 let cameFrom: Dir | null = null;
 type Remote = { x: number; y: number; tx: number; ty: number; zone: ZoneId; dir: Dir; moving: boolean };
@@ -304,6 +304,16 @@ function render(t: number) {
     drawGround(ctx, S, 'street', t);
     for (const d of [...props(ctx, S, 'street', t), ...trafficProps(ctx, t, t)].sort((a, b) => a.y - b.y)) d.draw();
     ctx.restore();
+    // Unlocked side wings sit wall-to-wall with the café, so their doorways open onto the room, not the lawn.
+    // shortcut: the campus exterior still shows only the café's footprint for the hub, give HUB_POLY wing pads if someone notices from outside.
+    for (const [z, dx] of [['gym', -ZONES.cafe.w], ['lounge', ZONES.cafe.w]] as const) {
+      if (!unlocked(S, z)) continue;
+      ctx.save();
+      ctx.translate(dx * T, 0);
+      drawGround(ctx, S, z, t);
+      for (const d of [...props(ctx, S, z, t), ...furnitureProps(ctx, S, z, t)].sort((a, b) => a.y - b.y)) d.draw();
+      ctx.restore();
+    }
   }
   drawGround(ctx, S, me.zone, t);
   if (me.zone === 'cafe') drawStains(ctx, S);
