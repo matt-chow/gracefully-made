@@ -3,7 +3,7 @@ import { PICKUP, PICKUP_SPOT, QUEUE, REGISTER, STATIONS, target, togo } from '..
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
-import { below, blocked, inRect, R, STAIRS, THEMED, ZONES } from '../shared/world.ts';
+import { below, blocked, inRect, R, STAIRS, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
 
@@ -238,4 +238,15 @@ assert.deepEqual([st.stored, st.money, st.furniture.at(-1)?.kind], [[], cash, 'p
 act(st, 'p1', { t: 'place', kind: 'plant', x: 14, y: 11, zone: 'cafe', stored: true }, fx()); // nothing left in storage
 assert.equal(st.furniture.filter((f) => f.kind === 'plant').length, 1);
 assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).fit, 0);
+// Background visitors route round built-in furniture: from the library stairwell to the far reading desk, every
+// sampled point along the way is clear of solids.
+{
+  const z = ZONES.library, p = walkPath('library', { x: 20.6, y: 1.6 }, { x: 3.7, y: 11.9 });
+  assert.ok(p.length > 2, 'path has corners');
+  for (let i = 1; i < p.length - 1; i++) for (let k = 0; k <= 10; k++) {
+    const x = p[i].x + (p[i + 1].x - p[i].x) * k / 10, y = p[i].y + (p[i + 1].y - p[i].y) * k / 10;
+    if (i < p.length - 2) assert.ok(!z.solids.some((r) => inRect(r, x, y, 0.1)), `walk crosses furniture at ${x},${y}`);
+  }
+}
+
 console.log('sim ok');

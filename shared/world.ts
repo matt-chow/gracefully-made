@@ -138,3 +138,34 @@ export function distToRect(r: Rect, x: number, y: number) {
   const dy = Math.max(r.y - y, 0, y - (r.y + r.h));
   return Math.hypot(dx, dy);
 }
+
+export type Pt = { x: number; y: number };
+const G = 0.5; // path grid, in tiles
+/** Shortest walk round the room's built-in furniture on a half-tile grid; cached, since rooms and spots never move.
+ *  shortcut: ignores player-placed furniture in themed rooms, add it to the grid if people start clipping through it. */
+const routes = new Map<string, Pt[]>();
+export function walkPath(zone: ZoneId, a: Pt, b: Pt): Pt[] {
+  const key = `${zone}:${a.x},${a.y}:${b.x},${b.y}`;
+  const hit = routes.get(key);
+  if (hit) return hit;
+  const z = ZONES[zone], w = z.walk, cols = Math.floor(w.w / G), rows = Math.floor(w.h / G);
+  const at = (i: number): Pt => ({ x: w.x + ((i % cols) + 0.5) * G, y: w.y + (Math.floor(i / cols) + 0.5) * G });
+  const free = Array.from({ length: cols * rows }, (_, i) => !z.solids.some((r) => inRect(r, at(i).x, at(i).y, 0.2)));
+  const near = (q: Pt) => { let best = 0, bd = Infinity; free.forEach((f, i) => { const d = Math.hypot(at(i).x - q.x, at(i).y - q.y); if (f && d < bd) { bd = d; best = i; } }); return best; };
+  const from = near(a), to = near(b), prev = new Int32Array(cols * rows).fill(-1), queue = [from];
+  prev[from] = from;
+  for (let q = 0; q < queue.length && prev[to] < 0; q++) {
+    const i = queue[q], cx = i % cols, cy = Math.floor(i / cols);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy, n = ny * cols + nx;
+      if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && free[n] && prev[n] < 0) { prev[n] = i; queue.push(n); }
+    }
+  }
+  const cells: Pt[] = [];
+  if (prev[to] >= 0) for (let i = to; ; i = prev[i]) { cells.unshift(at(i)); if (i === from) break; }
+  // keep only the corners
+  const pts = [a, ...cells.filter((c, i) => i === 0 || i === cells.length - 1 || (cells[i - 1].x === c.x) !== (c.x === cells[i + 1].x)), b];
+  routes.set(key, pts);
+  return pts;
+}
+export const pathLen = (p: Pt[]) => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);

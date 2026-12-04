@@ -45,6 +45,8 @@ export const TABLET_LABEL = 'Use tablet (shop & staff)';
 export const BOOK: Rect = { x: 8.9, y: 4, w: 0.9, h: 0.9 };
 export const BOOK_LABEL = 'Read the recipe book';
 export const DOOR = { x: W / 2, y: 14.5 };
+/** Just past the front door on the pavement: guests and new hires appear here and walk in, and leave back out to it. */
+export const OUTSIDE = { x: W / 2, y: 15.7 };
 export const QUEUE = (i: number) => ({ x: 2.6, y: 5.5 + i * 0.85 });
 /** Where finished drinks are handed over; guests who've ordered wait in front of it. */
 export const PICKUP: Rect = { x: 4.8, y: 4, w: 3.8, h: 0.9 };
@@ -300,7 +302,7 @@ export function serve(s: State, g: State['guests'][number]) {
   g.togo = !seat;
   g.seat = seat?.key ?? null;
   g.st = seat ? 'drink' : 'leave';
-  g.path = [seat ?? DOOR];
+  g.path = seat ? [seat] : [DOOR, OUTSIDE];
   g.t = 18 + Math.random() * 10;
   return `+$${(d.price + tip).toFixed(2)}${tip ? ' (incl. tip)' : ''}`;
 }

@@ -1,7 +1,7 @@
 // Room shells, doorways and set dressing for every indoor room, plus the themed rooms' rotating regulars.
 import { unlocked } from '../shared/cafe.ts';
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
-import { below, FIXTURES, H as HH, STAIRS, THEMED, W as WW, ZONES, type Exit, type Fixture, type Themed } from '../shared/world.ts';
+import { below, FIXTURES, H as HH, pathLen, STAIRS, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, stringLights, type Drawable } from './scene.ts';
 import { band, CharacterSpriteRenderer, fillTile, prop } from './sprites.ts';
@@ -281,17 +281,52 @@ function lookOf(key: string, n: number) {
   return looks.get(k)!;
 }
 
+const WALK_SPEED = 1.6; // tiles/s, a little slower than café guests
+
+/** Where people come in: the room's doorway or stairwell to the floor below, nudged onto the walkable floor. */
+function doorPoint(zone: Themed): Pt {
+  const z = ZONES[zone], w = z.walk, r = z.exits.find((e) => e.to === below(zone))!.r;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi - 0.3, Math.max(lo + 0.3, v));
+  return { x: clamp(r.x + r.w / 2, w.x, w.x + w.w), y: clamp(r.y + r.h / 2, w.y, w.y + w.h) };
+}
+
+/** Position and facing `d` tiles along a path. */
+function along(p: Pt[], d: number): Pt & { dir: Dir } {
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+    const dir: Dir = Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? (b.x < a.x ? 1 : 2) : b.y < a.y ? 3 : 0;
+    if (d <= len || i === p.length - 1) { const k = len ? Math.min(1, d / len) : 1; return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir }; }
+    d -= len;
+  }
+  return { ...p[0], dir: 0 };
+}
+
+/** Server time advances in 200 ms steps; fill the gaps with the local clock so walkers glide instead of hopping. */
+let sync = { at: -1, t: 0 };
+function smoothTime(s: State, t: number) {
+  if (s.time !== sync.at) sync = { at: s.time, t };
+  return s.time + Math.min(t - sync.t, 0.4);
+}
+
 function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
+  const now = smoothTime(s, t), door = doorPoint(zone);
   const out: Drawable[] = SPOTS[zone].flatMap((r, i) => {
-    const stay = 60 + (i % 5) * 25, who = Math.floor((s.time + i * 17.3) / stay);
+    const stay = 60 + (i % 5) * 25, clock = now + i * 17.3, who = Math.floor(clock / stay), u = clock % stay;
     if (hash(who, i * 7 + zone.length) % 100 > 68) return []; // nobody here this stretch
+    // walk in from the door, settle, and walk back out before the next person's turn
+    const path = walkPath(zone, door, r), walk = pathLen(path) / WALK_SPEED;
+    const look = lookOf(`${zone}${i}`, who);
+    if (u < walk || u > stay - walk) {
+      const pos = along(path, (u < walk ? u : stay - u) * WALK_SPEED), dir = u < walk ? pos.dir : (([3, 2, 1, 0] as const)[pos.dir]);
+      return [{ y: pos.y, draw: () => CharacterSpriteRenderer.draw(c, pos.x * T, pos.y * T, look, dir, t + i, true, { role: 'visitor', seed: who + i }) }];
+    }
     // Climbers inch up the wall and abseil back down on a slow loop.
     const k = (t / 14 + i * 0.37) % 1;
     const lift = r.act === 'climb' && r.y < 3 ? (k < 0.8 ? k / 0.8 : 1 - (k - 0.8) / 0.2) * 2.4 : 0;
     const y = r.y - lift;
     return [{ y: r.act === 'climb' && r.y < 3 ? 1.05 : r.y, draw: () => {
       if (lift || (r.act === 'climb' && r.y < 3)) { c.strokeStyle = '#e9dcc0'; c.lineWidth = 1; c.beginPath(); c.moveTo(r.x * T, -2 * T); c.lineTo(r.x * T, y * T - 30); c.stroke(); ink(c); }
-      CharacterSpriteRenderer.draw(c, r.x * T, y * T, lookOf(`${zone}${i}`, who), r.dir, t + i, r.act === 'climb' && k < 0.8, { role: 'visitor', seed: who + i, sit: r.sit });
+      CharacterSpriteRenderer.draw(c, r.x * T, y * T, look, r.dir, t + i, r.act === 'climb' && k < 0.8, { role: 'visitor', seed: who + i, sit: r.sit });
       if (r.act === 'read' && Math.sin(t * 0.7 + i * 2) > 0.95) label(c, '📖', r.x * T, y * T - 46);
       if (r.act === 'play' && Math.sin(t * 0.9 + i * 3) > 0.9) label(c, '🎲', r.x * T, y * T - 46);
       if (r.act === 'chat' && Math.sin(t * 0.6 + i * 5) > 0.85) label(c, '💬', r.x * T, y * T - 46);
@@ -299,13 +334,18 @@ function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
       if (r.act === 'rest' && Math.sin(t * 0.5 + i) > 0.6) label(c, 'z', r.x * T + 10, y * T - 46 - ((t * 8) % 8));
     } }];
   });
-  // two passers-by strolling the room's main lane, a different person each lap
-  const lane = LANES[zone], span = lane.x1 - lane.x0;
+  // two browsers per room: in through the door, over to a spot on the main lane, a look around, and back out
+  const lane = LANES[zone];
   for (let k = 0; k < 2; k++) {
-    const tt = s.time * 1.1 + k * span * 1.3, lap = Math.floor(tt / (2 * span)), u = tt % (2 * span);
+    const cycle = 50 + k * 13, clock = now + k * 29, lap = Math.floor(clock / cycle), u = clock % cycle;
     if (hash(lap, k + 99) % 100 > 70) continue;
-    const back = u > span, x = back ? lane.x1 - (u - span) : lane.x0 + u, y = lane.y + k * 0.6;
-    out.push({ y, draw: () => CharacterSpriteRenderer.draw(c, x * T, y * T, lookOf(`${zone}walk${k}`, lap), back ? 1 : 2, t + k, true, { role: 'visitor', seed: lap + k }) });
+    const goal = { x: lane.x0 + (hash(lap, k + 7) % Math.floor(lane.x1 - lane.x0)), y: lane.y + k * 0.6 };
+    const path = walkPath(zone, door, goal), walk = pathLen(path) / WALK_SPEED;
+    if (u > 2 * walk + 8) continue; // gone until the next lap
+    const back = u > walk + 8, idle = u >= walk && !back;
+    const pos = along(path, back ? 2 * walk + 8 - u : Math.min(u, walk)) , look = lookOf(`${zone}walk${k}`, lap);
+    const dir = idle ? 3 : back ? ([3, 2, 1, 0] as const)[pos.dir] : pos.dir;
+    out.push({ y: pos.y, draw: () => CharacterSpriteRenderer.draw(c, pos.x * T, pos.y * T, look, dir, t + k, !idle, { role: 'visitor', seed: lap + k }) });
   }
   return out;
 }
