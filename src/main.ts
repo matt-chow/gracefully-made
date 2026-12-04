@@ -82,7 +82,7 @@ addEventListener('keydown', (e) => {
   startAudio();
   if (k === 'i' && !wasAmbient) ambientOn = true;
   if (k === 'escape') { closeTablet(); closeBook(); toggleHelp(false); build = null; }
-  if (k === 't' && S) tabletOpen() ? closeTablet() : openTablet();
+  if ((k === 't' || k === 'p') && S) tabletOpen() ? closeTablet() : openTablet();
   if (k === 'b' && S) bookOpen() ? closeBook() : openBook(S.drinks.at(-1));
   if (k === 'h' || k === '?') toggleHelp();
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
@@ -107,6 +107,8 @@ const SPEED = 4.2;
 let lastSent = '';
 let sendTimer = 0;
 let fade = 0; // black fade after walking through a door
+/** Which build cells take the piece's top-left corner; recomputed when the state or piece changes. */
+let fit: { s: unknown; key: string; cells: [number, number, boolean][] } = { s: null, key: '', cells: [] };
 let build: string | null = null; // furniture kind being bought, 'stored:<kind>' placed from storage, or 'sell' | 'store' | 'move'
 const PICK = ['sell', 'store', 'move'];
 const kindOf = (b: string) => b.replace('stored:', '');
@@ -279,8 +281,16 @@ function render(t: number) {
     spots.forEach(({ r, name }, i) => label(ctx, name, (r.x + r.w / 2) * T, r.y * T - (r.y < 2 ? 30 : 40) - (i % 2) * 11, '#ffd98a'));
   }
 
-  if (build && me.zone !== 'street') { // build grid over the walkable floor
+  if (build && me.zone !== 'street') { // build grid over the walkable floor, each cell tinted by whether the piece fits there
     const r = ZONES[me.zone].walk;
+    if (!PICK.includes(build)) {
+      const kind = kindOf(build), key = `${kind}/${me.zone}`;
+      if (fit.s !== S || fit.key !== key) {
+        fit = { s: S, key, cells: [] };
+        for (let y = Math.ceil(r.y * 2) / 2; y < r.y + r.h; y += 0.5) for (let x = Math.ceil(r.x * 2) / 2; x < r.x + r.w; x += 0.5) fit.cells.push([x, y, canPlace(S, kind, x, y, me.zone)]);
+      }
+      for (const [x, y, ok] of fit.cells) { ctx.fillStyle = ok ? 'rgba(110,190,120,.22)' : 'rgba(200,85,61,.2)'; ctx.fillRect(x * T, y * T, T / 2, T / 2); }
+    }
     ctx.strokeStyle = 'rgba(255,240,200,.14)';
     ctx.lineWidth = 1;
     ctx.beginPath();
