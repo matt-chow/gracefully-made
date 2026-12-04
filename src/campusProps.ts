@@ -7,6 +7,9 @@ import type { State } from '../shared/state.ts';
 import { ink, INK, label, rr, shadow, T, type Ctx } from './draw.ts';
 import { concrete, hourOf, nightOf, prism, sortY, viewer } from './campusView.ts';
 import { rng, type Drawable } from './scene.ts';
+import { prop, propIn } from './sprites.ts';
+
+const TREE_PX: Record<TreeKind, [number, number]> = { fir: [64, 150], cedar: [72, 124], maple: [64, 100] }; // atlas cell sizes
 
 /** Live campus-sim facts the props show; step 4's traffic sim keeps it fed. */
 export const campusLive: { flyers: Flyer[]; now: number } = { flyers: [], now: 0 };
@@ -23,6 +26,10 @@ function tree(c: Ctx, x: number, y: number, k: TreeKind, s: number, seed: number
   shadow(c, X, Y, 1.2 * T * s, 0.45 * T * s);
   for (const f of [-1, 1]) fern(c, X + f * 0.8 * T * s, Y + 4, 0.8);
   ink(c);
+  c.globalAlpha = behind(x, y, 1.4 * s, 4.5 * s) ? 0.4 : 1;
+  const [w, h] = TREE_PX[k];
+  if (propIn(c, k, X - (w * s) / 2, Y - h * s, w * s, h * s)) return void (c.globalAlpha = 1);
+  c.globalAlpha = 1;
   c.fillStyle = k === 'cedar' ? '#7b4a2c' : '#5c3b24';
   c.fillRect(X - 4 * s, Y - 26 * s, 8 * s, 26 * s); c.strokeRect(X - 4 * s, Y - 26 * s, 8 * s, 26 * s);
   c.globalAlpha = behind(x, y, 1.4 * s, 4.5 * s) ? 0.4 : 1;
@@ -44,6 +51,7 @@ function tree(c: Ctx, x: number, y: number, k: TreeKind, s: number, seed: number
 }
 
 function fern(c: Ctx, X: number, Y: number, s: number) {
+  if (propIn(c, 'fern', X - 14 * s, Y - 16 * s, 28 * s, 16 * s)) return;
   c.strokeStyle = '#3f7a3a'; c.lineWidth = 2;
   for (let a = -2.6; a <= -0.5; a += 0.42) { c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X + Math.cos(a) * 8 * s, Y + Math.sin(a) * 12 * s, X + Math.cos(a) * 14 * s, Y + Math.sin(a) * 6 * s); c.stroke(); }
   ink(c);
@@ -51,6 +59,7 @@ function fern(c: Ctx, X: number, Y: number, s: number) {
 
 function planter(c: Ctx, p: (typeof PLANTERS)[number]) {
   const X = p.cx * T, Y = p.cy * T, rx = p.rx * T, ry = p.ry * T, H = 14;
+  if (propIn(c, 'planter', X - rx, Y + ry - (2 * ry + H + 2), 2 * rx, 2 * ry + H + 2)) return;
   c.beginPath(); c.ellipse(X, Y, rx, ry, 0, 0, Math.PI); c.lineTo(X - rx, Y - H); c.ellipse(X, Y - H, rx, ry, 0, Math.PI, 0, true); c.closePath();
   c.fillStyle = concrete(c); c.fill(); c.stroke();
   c.beginPath(); c.ellipse(X, Y - H, rx, ry, 0, 0, 7); c.fillStyle = '#8a8478'; c.fill(); c.stroke();
@@ -59,6 +68,9 @@ function planter(c: Ctx, p: (typeof PLANTERS)[number]) {
 }
 
 function bench(c: Ctx, b: (typeof BENCHES)[number]) {
+  // shortcut: one angled sprite (right end raised) covers every turned bench, redraw per angle if a bench turns the other way
+  const [a, e] = b.pts, tilt = Math.atan2(e.y - a.y, e.x - a.x);
+  if (prop(c, tilt < -0.2 ? 'benchAngled' : 'bench', b.x * T, Math.max(...b.pts.map((p) => p.y)) * T)) return;
   prism(c, b.pts, 0, 10, concrete(c), '#b9b2a4');
   const [p0, p1, p2, p3] = b.pts; // timber slats on the lid
   c.strokeStyle = '#a5773f'; c.lineWidth = 3;
@@ -69,6 +81,7 @@ function bench(c: Ctx, b: (typeof BENCHES)[number]) {
 }
 
 function strayMug(c: Ctx, X: number, Y: number) {
+  if (prop(c, 'strayMug', X, Y)) return;
   rr(c, X - 4, Y - 7, 8, 7, 2, '#f4ead5');
   c.fillStyle = 'rgba(90,50,20,.6)'; c.fillRect(X - 3, Y - 6, 6, 2);
   c.beginPath(); c.arc(X + 5, Y - 4, 2.5, -1.4, 1.4); c.stroke();
@@ -76,9 +89,11 @@ function strayMug(c: Ctx, X: number, Y: number) {
 
 function lamp(c: Ctx, x: number, y: number, night: number) {
   const X = x * T, Y = y * T;
-  shadow(c, X, Y, 6, 3);
-  c.fillStyle = '#3b3a40'; c.fillRect(X - 2, Y - 70, 4, 70); c.strokeRect(X - 2, Y - 70, 4, 70);
-  rr(c, X - 7, Y - 80, 14, 10, 3, night > 0.03 ? '#ffe2a0' : '#d9d3c4');
+  if (!prop(c, `streetLamp/${night > 0.03 ? 1 : 0}`, X, Y)) {
+    shadow(c, X, Y, 6, 3);
+    c.fillStyle = '#3b3a40'; c.fillRect(X - 2, Y - 70, 4, 70); c.strokeRect(X - 2, Y - 70, 4, 70);
+    rr(c, X - 7, Y - 80, 14, 10, 3, night > 0.03 ? '#ffe2a0' : '#d9d3c4');
+  }
   if (night > 0.03) { // warm pool on the ground and a halo
     for (const [cy, rad] of [[Y - 74, 26], [Y, 44]] as const) {
       const g = c.createRadialGradient(X, cy, 0, X, cy, rad);
@@ -90,11 +105,14 @@ function lamp(c: Ctx, x: number, y: number, night: number) {
 
 function kiosk(c: Ctx, x: number, y: number) {
   const X = x * T, Y = y * T, now = campusLive.now;
-  shadow(c, X, Y, 22, 6);
-  rr(c, X - 18, Y - 58, 36, 58, 3, '#4b5a52');
-  rr(c, X - 21, Y - 64, 42, 8, 2, '#3a463f');
+  if (!prop(c, 'kiosk', X, Y)) {
+    shadow(c, X, Y, 22, 6);
+    rr(c, X - 18, Y - 58, 36, 58, 3, '#4b5a52');
+    rr(c, X - 21, Y - 64, 42, 8, 2, '#3a463f');
+  }
   for (const [i, type] of FLYER_TYPES.entries()) {
     const live = campusLive.flyers.some((f) => f.type === type && f.until > now), fx = X - 15 + i * 10.5, fy = Y - 50 + (i % 2) * 4;
+    if (propIn(c, live ? `flyer/${type}` : 'flyerTorn', fx, fy, 10, 14)) continue;
     c.globalAlpha = live ? 1 : 0.45;
     c.fillStyle = live ? FLYER_LOOK[type][0] : '#d8d0bf';
     c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx + 9, fy); c.lineTo(fx + 9, fy + (live ? 14 : 9)); c.lineTo(fx + 4, fy + (live ? 14 : 12)); c.lineTo(fx, fy + 14); c.closePath(); c.fill(); c.stroke(); // a stale one is torn
@@ -110,9 +128,11 @@ function kiosk(c: Ctx, x: number, y: number) {
 function clocktower(c: Ctx, s: State) {
   const H = 170, [a, b] = [CLOCKTOWER[0], CLOCKTOWER[2]], X = ((a.x + b.x) / 2) * T, Y = Math.max(a.y, b.y) * T;
   c.globalAlpha = behind((a.x + b.x) / 2, Math.max(a.y, b.y), 1.2, 5.3) ? 0.4 : 1;
-  prism(c, CLOCKTOWER, 0, H, concrete(c), '#8f897d');
-  const cy = Y - H + 26, h = (hourOf(s) + 12) % 12;
-  c.beginPath(); c.arc(X, cy, 13, 0, 7); c.fillStyle = '#f4ead5'; c.fill(); c.stroke();
+  const art = prop(c, 'clocktower', X, Y), cy = art ? Y - 184 + 26 : Y - H + 26, h = (hourOf(s) + 12) % 12; // sprite face centre is (28, 26)
+  if (!art) {
+    prism(c, CLOCKTOWER, 0, H, concrete(c), '#8f897d');
+    c.beginPath(); c.arc(X, cy, 13, 0, 7); c.fillStyle = '#f4ead5'; c.fill(); c.stroke();
+  }
   for (const [ang, len] of [[(h / 12) * Math.PI * 2, 7], [((h % 1) * Math.PI * 2), 11]]) {
     c.beginPath(); c.moveTo(X, cy); c.lineTo(X + Math.sin(ang) * len, cy - Math.cos(ang) * len); c.stroke();
   }
@@ -121,6 +141,7 @@ function clocktower(c: Ctx, s: State) {
 
 function hangboard(c: Ctx) {
   const { x, y, w } = HANGBOARD, X0 = (x - w / 2) * T, X1 = (x + w / 2) * T, Y = y * T;
+  if (prop(c, 'hangboard', x * T, Y)) return label(c, 'HANG', x * T, Y - 96);
   shadow(c, x * T, Y, w * T * 0.6, 6);
   for (const X of [X0, X1]) { c.fillStyle = '#5c3b24'; c.fillRect(X - 3, Y - 78, 6, 78); c.strokeRect(X - 3, Y - 78, 6, 78); }
   c.fillStyle = '#8a8f96'; c.fillRect(X0, Y - 76, X1 - X0, 4); c.strokeRect(X0, Y - 76, X1 - X0, 4); // pull-up bar
@@ -147,6 +168,7 @@ function patioLights(c: Ctx, t: number) {
 
 function patioTable(c: Ctx, x: number, y: number) {
   const X = x * T, Y = y * T;
+  if (prop(c, 'patioTable', X, Y)) return;
   shadow(c, X, Y, 18, 6);
   c.fillStyle = '#3b3a40'; c.fillRect(X - 2, Y - 20, 4, 20);
   c.beginPath(); c.ellipse(X, Y - 20, 16, 7, 0, 0, 7); c.fillStyle = '#c4935a'; c.fill(); c.stroke();
@@ -158,6 +180,7 @@ function bikeShelter(c: Ctx) {
   const [p0, p1] = [BIKE_SHELTER[3], BIKE_SHELTER[2]];
   for (let i = 0; i < 5; i++) { // racks with bikes parked under the green roof
     const f = (i + 0.5) / 5, X = (p0.x + (p1.x - p0.x) * f) * T, Y = (p0.y + (p1.y - p0.y) * f) * T - 6;
+    if (prop(c, `bike/${i}`, X, Y)) continue;
     c.lineWidth = 1.5;
     for (const dx of [-7, 7]) { c.beginPath(); c.arc(X + dx, Y - 7, 6, 0, 7); c.stroke(); }
     c.strokeStyle = ['#c0392b', '#2e86c1', '#27ae60', '#e0a030', '#7d3c98'][i]; c.lineWidth = 2;
@@ -169,15 +192,18 @@ function bikeShelter(c: Ctx) {
 
 function totem(c: Ctx, t: (typeof TOTEMS)[number]) {
   const X = t.x * T, Y = t.y * T;
-  shadow(c, X, Y, 10, 4);
-  rr(c, X - 9, Y - 56, 18, 56, 2, '#2f3d4a');
-  c.fillStyle = '#e8c24a'; c.fillRect(X - 9, Y - 56, 18, 5);
+  if (!prop(c, 'totem', X, Y)) {
+    shadow(c, X, Y, 10, 4);
+    rr(c, X - 9, Y - 56, 18, 56, 2, '#2f3d4a');
+    c.fillStyle = '#e8c24a'; c.fillRect(X - 9, Y - 56, 18, 5);
+  }
   c.font = '600 5px Fredoka, system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#f4ead5';
   t.say.forEach((s, i) => c.fillText(s, X, Y - 40 + i * 10));
 }
 
 function bollard(c: Ctx, x: number, y: number) {
   const X = x * T, Y = y * T;
+  if (prop(c, 'bollard', X, Y)) return;
   rr(c, X - 4, Y - 16, 8, 16, 3, '#9b958a');
   c.fillStyle = '#e8c24a'; c.fillRect(X - 4, Y - 12, 8, 2);
 }
