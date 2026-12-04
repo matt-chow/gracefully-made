@@ -3,7 +3,8 @@ import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE,
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
-import { distToRect, inRect, ZONES } from './world.ts';
+import { HUB_DOOR } from './campusMap.ts';
+import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
 export const SLOTS = 4;
@@ -14,8 +15,11 @@ export interface Fx { toasts: string[] }
 
 export function join(s: State, id: string, name: unknown, look: unknown) {
   const p = s.players[id];
+  const spawn = { x: HUB_DOOR.x - 4 + Math.random() * 8, y: HUB_DOOR.y + 4, zone: 'street' as const };
   if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true });
-  else s.players[id] = { name: cleanName(name), look: cleanLook(look), x: 23 + Math.random() * 4, y: 7.6, zone: 'street', dir: 0, online: true, held: null };
+  else s.players[id] = { name: cleanName(name), look: cleanLook(look), ...spawn, dir: 0, online: true, held: null };
+  // Saves from before the campus stood on the old street; anyone now inside a wall comes back out by the hub doors.
+  if (p?.zone === 'street' && blocked(ZONES.street, [], p.x, p.y)) Object.assign(p, spawn);
 }
 
 /** Wipes the café back to a fresh starter shop; everyone who was here rejoins out on the street. */
