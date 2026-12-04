@@ -1,7 +1,7 @@
 // Everything bought from the tablet: supply deliveries, furniture, staff and upgrades.
-import { DOOR, FURNITURE, furnRect, solids, unlocked } from './cafe.ts';
+import { DOOR, FURNITURE, furnRect, seatSpots, solids, unlocked } from './cafe.ts';
 import type { State, Supply, ZoneId } from './state.ts';
-import { inRect, ZONES, type Rect } from './world.ts';
+import { inRect, NOOK, ZONES, type Rect } from './world.ts';
 
 export const SUPPLIES: Record<Supply, { name: string; qty: number; price: number; low: number }> = {
   beans: { name: 'Coffee beans', qty: 10, price: 8, low: 5 },
@@ -13,38 +13,47 @@ export const SUPPLIES: Record<Supply, { name: string; qty: number; price: number
 export const DELIVERY_SECS = 25;
 
 export const STAFF: Record<string, { name: string; price: number; max: number; blurb: string }> = {
-  barista: { name: 'Barista', price: 350, max: 2, blurb: 'Takes orders and makes drinks, unhurried.' },
-  cleaner: { name: 'Cleaner', price: 150, max: 2, blurb: 'Buses mugs, washes up and scrubs stains.' },
+  barista: { name: 'Barista', price: 350, max: 5, blurb: 'Takes orders and makes drinks, unhurried.' },
+  cleaner: { name: 'Cleaner', price: 150, max: 2, blurb: 'One on dishes, one mopping and wiping tables.' },
 };
 
 export const UPGRADES: Record<string, { name: string; price: number; blurb: string }> = {
   dishReturn: { name: 'Dish-return station', price: 120, blurb: 'Guests bring their own mugs back to the sink.' },
 };
 
-/** Places nobody may build on: the queue lane, the doorway and the walk to the counter. */
+/** Places nobody may build on in the café: the queue lane, the doorway, the walk to the counter and the staff route. */
 const KEEP_CLEAR: Rect[] = [
   { x: 1.5, y: 4.9, w: 2.4, h: 7 },
-  { x: 8.6, y: 10.6, w: 2.8, h: 3 },
+  { x: DOOR.x - 1.4, y: 12.6, w: 2.8, h: 3 },
   { x: 1, y: 4.9, w: 11, h: 1.2 },
-  { x: 16.6, y: 8.3, w: 2.6, h: 1.6 }, // foot of the stairs up to the library
-  { x: 17.2, y: 9.8, w: 2, h: 2 }, // lounge door on the right wall
+  { x: 11.6, y: 1.4, w: 1.4, h: 4.8 }, // staff walk round the end of the counter
 ];
+/** A café piece and its chairs sit either all up on the nook or all down on the floor, never across the step. */
+function straddlesNook(f: { kind: string; x: number; y: number; zone: ZoneId; rot?: number }) {
+  if (f.zone !== 'cafe') return false;
+  const r = furnRect(f), pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h], ...seatSpots(f).map((p) => [p.x, p.y])];
+  const up = pts.map(([x, y]) => inRect(NOOK, x, y));
+  return up.some(Boolean) && !up.every(Boolean);
+}
+/** Room in front of any doorway or stairwell. */
+const doorway = (e: Rect): Rect => ({ x: e.x - 1, y: e.y - 1, w: e.w + 2, h: e.h + 2 });
 
-export function canPlace(s: State, kind: string, x: number, y: number, zone: ZoneId = 'cafe') {
+export function canPlace(s: State, kind: string, x: number, y: number, zone: ZoneId = 'cafe', rot = 0) {
   const d = FURNITURE[kind];
   if (!d || zone === 'street' || !unlocked(s, zone)) return false;
-  const r = furnRect({ kind, x, y });
+  const r = furnRect({ kind, x, y, rot });
   const walk = ZONES[zone].walk;
   const inside = (px: number, py: number) => inRect(walk, px, py);
   if (!inside(r.x, r.y) || !inside(r.x + r.w, r.y + r.h)) return false;
-  if (zone === 'cafe' && r.y < 5.4) return false;
+  if (zone === 'cafe' && r.y < 5.4 && r.x < 17.4) return false; // behind the bar
+  if (straddlesNook({ kind, x, y, zone, rot })) return false;
   const overlap = (a: Rect, m = 0) => a.x < r.x + r.w + m && r.x < a.x + a.w + m && a.y < r.y + r.h + m && r.y < a.y + a.h + m;
-  const clear = zone === 'cafe' ? KEEP_CLEAR : ZONES[zone].exits.map((e) => ({ x: e.r.x - 0.8, y: e.r.y - 1.4, w: e.r.w + 1.6, h: 2 }));
+  const clear = [...(zone === 'cafe' ? KEEP_CLEAR : []), ...ZONES[zone].exits.map((e) => doorway(e.r))];
   if (!d.floor && clear.some((k) => overlap(k))) return false;
   // Rugs only collide with other rugs; everything else needs a little walking room.
   const others = d.floor ? s.furniture.filter((f) => f.zone === zone && FURNITURE[f.kind].floor).map(furnRect) : solids(s, zone);
   if (others.some((o) => overlap(o, d.floor ? 0 : 0.35))) return false;
-  return (d.seats ?? []).every(([dx, dy]) => inside(x + dx, y + dy) && !solids(s, zone).some((o) => inRect(o, x + dx, y + dy, 0.2)));
+  return seatSpots({ kind, x, y, rot }).every((p) => inside(p.x, p.y) && !solids(s, zone).some((o) => inRect(o, p.x, p.y, 0.2)));
 }
 
 export function order(s: State, item: Supply, auto = false) {
@@ -63,7 +72,7 @@ export function deliveries(s: State, dt: number, toasts: string[]) {
     if (d.auto) s.inv[d.item] += d.qty;
     else {
       const n = s.boxes.length;
-      s.boxes.push({ id: d.id, item: d.item, qty: d.qty, x: DOOR.x - 1.4 + (n % 4) * 0.7 + (n % 4 > 1 ? 1.4 : 0), y: 11.9 - Math.floor(n / 4) * 0.7 });
+      s.boxes.push({ id: d.id, item: d.item, qty: d.qty, x: DOOR.x - 1.4 + (n % 4) * 0.7 + (n % 4 > 1 ? 1.4 : 0), y: DOOR.y - 0.6 - Math.floor(n / 4) * 0.7 });
       toasts.push(`📦 ${SUPPLIES[d.item].name} delivered at the door!`);
     }
   }
@@ -76,12 +85,12 @@ export function deliveries(s: State, dt: number, toasts: string[]) {
 /** Older saves can have furniture where the stairs now stand: move it somewhere free, or refund it. */
 export function tidyFurniture(s: State) {
   for (const f of [...s.furniture]) {
-    if (FURNITURE[f.kind].floor || !ZONES[f.zone].solids.some((r) => rectsOverlap(r, furnRect(f)))) continue;
+    if (FURNITURE[f.kind].floor || (!straddlesNook(f) && !ZONES[f.zone].solids.some((r) => rectsOverlap(r, furnRect(f))))) continue;
     s.furniture = s.furniture.filter((x) => x !== f);
     const walk = ZONES[f.zone].walk;
     let spot: { x: number; y: number } | undefined;
     for (let y = walk.y + walk.h - 1.5; y > walk.y && !spot; y -= 0.5)
-      for (let x = walk.x + 0.5; x < walk.x + walk.w - 1 && !spot; x += 0.5) if (canPlace(s, f.kind, x, y, f.zone)) spot = { x, y };
+      for (let x = walk.x + 0.5; x < walk.x + walk.w - 1 && !spot; x += 0.5) if (canPlace(s, f.kind, x, y, f.zone, f.rot)) spot = { x, y };
     if (spot) s.furniture.push({ ...f, ...spot });
     else s.money += FURNITURE[f.kind].price;
   }

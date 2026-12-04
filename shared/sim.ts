@@ -1,9 +1,10 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, FURNITURE, PICKUP_SPOT, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
+import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, PICKUP_SPOT, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
-import { distToRect, inRect, ZONES } from './world.ts';
+import { HUB_DOOR, STRAY_SPOTS } from './campusMap.ts';
+import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
 export const SLOTS = 4;
@@ -14,8 +15,11 @@ export interface Fx { toasts: string[] }
 
 export function join(s: State, id: string, name: unknown, look: unknown) {
   const p = s.players[id];
+  const spawn = { x: HUB_DOOR.x - 4 + Math.random() * 8, y: HUB_DOOR.y + 4, zone: 'street' as const };
   if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true });
-  else s.players[id] = { name: cleanName(name), look: cleanLook(look), x: 23 + Math.random() * 4, y: 7.6, zone: 'street', dir: 0, online: true, held: null };
+  else s.players[id] = { name: cleanName(name), look: cleanLook(look), ...spawn, dir: 0, online: true, held: null };
+  // Saves from before the campus stood on the old street; anyone now inside a wall comes back out by the hub doors.
+  if (p?.zone === 'street' && blocked(ZONES.street, [], p.x, p.y)) Object.assign(p, spawn);
 }
 
 /** Wipes the café back to a fresh starter shop; everyone who was here rejoins out on the street. */
@@ -41,7 +45,7 @@ export function step(s: State, dt: number, fx: Fx) {
     if (st.t <= 0 || (st.t -= dt) > 0) continue;
     st.t = 0;
     if (k === 'grinder') st.ready = true;
-    if (k === 'espresso') { st.cup?.push('espresso'); st.n = 0; }
+    if (k === 'espresso') { if (st.cup) { st.cup.push('espresso'); st.n = 0; } else st.n = 2; } // a shot, or tamping done
     if (k === 'steamer') st.cup?.push(st.cup.includes('milk') ? 'foam' : 'milk');
     if (k === 'sink') { s.inv.cups += st.n; st.n = 0; }
   }
@@ -59,7 +63,7 @@ export function step(s: State, dt: number, fx: Fx) {
   if ((s.spawnT -= dt) <= 0) {
     s.spawnT = Math.max(6, 45 / (1 + attraction(s) / 15));
     if (s.guests.length < seats(s).length + 3 && s.guests.filter((g) => g.st === 'queue').length < 6)
-      s.guests.push({ id: s.nextId++, seed: Math.floor(Math.random() * 1e6), x: DOOR.x, y: DOOR.y, path: [], st: 'queue', drink: null, seat: null, t: 0 });
+      s.guests.push({ id: s.nextId++, seed: Math.floor(Math.random() * 1e6), x: OUTSIDE.x, y: OUTSIDE.y, path: [DOOR], st: 'queue', drink: null, seat: null, t: 0 });
   }
 }
 
@@ -76,10 +80,11 @@ function guests(s: State, dt: number) {
     if (g.st === 'queue' || g.st === 'wait') {
       const spot = g.st === 'queue' ? QUEUE(queue.indexOf(g)) : PICKUP_SPOT(waiting.indexOf(g));
       const goal = g.path.at(-1) ?? g;
-      if (Math.hypot(goal.x - spot.x, goal.y - spot.y) > 0.01) g.path = [spot];
+      if (Math.hypot(goal.x - spot.x, goal.y - spot.y) > 0.01) g.path = g.y > DOOR.y ? [DOOR, spot] : [spot]; // still outside: in through the door first
       if ((g.t += dt) > (g.st === 'queue' ? 120 : 200)) leave(s, g, false);
     } else if (g.st === 'drink' && !g.path.length && (g.t -= dt) <= 0) leave(s, g, true);
   }
+  for (const g of s.guests) if (g.st === 'leave' && !g.path.length && g.togo && Math.random() < 0.35) stray(s);
   s.guests = s.guests.filter((g) => !(g.st === 'leave' && !g.path.length));
 }
 
@@ -87,7 +92,7 @@ function leave(s: State, g: Guest, drank: boolean) {
   const seat = seats(s).find((x) => x.key === g.seat);
   g.st = 'leave';
   g.seat = null;
-  g.path = [DOOR];
+  g.path = [DOOR, OUTSIDE];
   if (drank) {
     if (s.upgrades.includes('dishReturn')) { g.path.unshift(DISH_RETURN_SPOT); s.st.sink.n++; }
     else if (seat) s.mugs.push({ id: s.nextId++, ...seat.mug });
@@ -98,7 +103,7 @@ function leave(s: State, g: Guest, drank: boolean) {
 function stain(s: State) {
   const blocked = solids(s, 'cafe');
   for (let i = 0; i < 20; i++) {
-    const x = 2 + Math.random() * 16, y = 6 + Math.random() * 6;
+    const x = 2 + Math.random() * 20, y = 6 + Math.random() * 8;
     if (!blocked.some((r) => inRect(r, x, y, 0.4))) return void s.stains.push({ id: s.nextId++, x, y });
   }
 }
@@ -155,10 +160,11 @@ function shop(s: State, m: ClientMsg): string | undefined {
     const fromStore = m.stored === true;
     if (fromStore && !s.stored.includes(m.kind)) return;
     if (!fromStore && broke(d.price)) return broke(d.price)!;
-    if (!canPlace(s, m.kind, m.x, m.y, m.zone)) return "That spot's taken";
+    const rot = Number.isInteger(m.rot) && m.rot! >= 0 && m.rot! < 4 ? m.rot! : 0;
+    if (!canPlace(s, m.kind, m.x, m.y, m.zone, rot)) return "That spot's taken";
     if (fromStore) s.stored.splice(s.stored.indexOf(m.kind), 1);
     else s.money -= d.price;
-    s.furniture.push({ id: s.nextId++, kind: m.kind, x: m.x, y: m.y, zone: m.zone });
+    s.furniture.push({ id: s.nextId++, kind: m.kind, x: m.x, y: m.y, zone: m.zone, ...(rot ? { rot } : {}) });
     return `Placed ${d.name} (+${d.attr} attraction)`;
   }
   if (m.t === 'sell' || m.t === 'store') {
@@ -179,7 +185,7 @@ function shop(s: State, m: ClientMsg): string | undefined {
     if (s.workers.filter((w) => w.kind === m.kind).length >= st.max) return `You already have ${st.max} ${st.name.toLowerCase()}s`;
     if (broke(st.price)) return broke(st.price)!;
     s.money -= st.price;
-    s.workers.push({ id: s.nextId++, kind: m.kind as 'barista' | 'cleaner', seed: Math.floor(Math.random() * 1e6), x: DOOR.x, y: DOOR.y, path: [], todo: [], t: 0, held: null });
+    s.workers.push({ id: s.nextId++, kind: m.kind as 'barista' | 'cleaner', seed: Math.floor(Math.random() * 1e6), x: OUTSIDE.x, y: OUTSIDE.y, path: [DOOR], todo: [], t: 0, held: null });
     return `A new ${st.name.toLowerCase()} joined the team!`;
   }
   if (m.t === 'upgrade') {
@@ -190,4 +196,10 @@ function shop(s: State, m: ClientMsg): string | undefined {
     s.upgrades.push(m.k);
     return `Installed ${u.name}!`;
   }
+}
+
+/** A to-go customer abandons their mug on a free campus bench or ledge. */
+function stray(s: State) {
+  const free = [...STRAY_SPOTS.keys()].filter((i) => !s.strays.some((m) => m.i === i));
+  if (s.strays.length < 6 && free.length) s.strays.push({ id: s.nextId++, i: free[Math.floor(Math.random() * free.length)] });
 }

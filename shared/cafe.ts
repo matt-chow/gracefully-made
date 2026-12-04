@@ -1,7 +1,8 @@
 // Café rules + layout. `target()` is the single source of truth for "what does E do here":
 // the client shows its label, the server runs it.
-import type { Held, State, StationKind, Supply, ZoneId } from './state.ts';
-import { below, distToRect, THEMED, ZONES, type Rect, type Themed } from './world.ts';
+import type { Dir, Held, State, StationKind, Supply, ZoneId } from './state.ts';
+import { below, distToRect, THEMED, W, ZONES, type Rect, type Themed } from './world.ts';
+import { HANGBOARD, strayRect } from './campusMap.ts';
 
 export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
 
@@ -44,7 +45,9 @@ export const TABLET: Rect = { x: 10.3, y: 4, w: 0.9, h: 0.9 };
 export const TABLET_LABEL = 'Use tablet (shop & staff)';
 export const BOOK: Rect = { x: 8.9, y: 4, w: 0.9, h: 0.9 };
 export const BOOK_LABEL = 'Read the recipe book';
-export const DOOR = { x: 10, y: 12.5 };
+export const DOOR = { x: W / 2, y: 14.5 };
+/** Just past the front door on the pavement: guests and new hires appear here and walk in, and leave back out to it. */
+export const OUTSIDE = { x: W / 2, y: 15.7 };
 export const QUEUE = (i: number) => ({ x: 2.6, y: 5.5 + i * 0.85 });
 /** Where finished drinks are handed over; guests who've ordered wait in front of it. */
 export const PICKUP: Rect = { x: 4.8, y: 4, w: 3.8, h: 0.9 };
@@ -89,10 +92,49 @@ export const FURNITURE: Record<string, FurnitureDef> = {
   gymBench: { name: 'Gym bench', price: 30, attr: 2, w: 2.4, h: 0.7 },
   shoeRack: { name: 'Climbing shoe rack', price: 25, attr: 2, w: 1.4, h: 0.5 },
   waterCooler: { name: 'Water cooler', price: 30, attr: 2, w: 0.7, h: 0.6 },
+  // more board games
+  chessTable: { name: 'Chess table', price: 60, attr: 3, w: 1.6, h: 1.2, seats: [[-0.65, 0.6], [2.25, 0.6]] },
+  cardTable: { name: 'Card game table', price: 50, attr: 3, w: 1.6, h: 1.2, seats: [[-0.65, 0.6], [2.25, 0.6]] },
+  jengaTable: { name: 'Block tower table', price: 50, attr: 3, w: 1.6, h: 1.2, seats: [[-0.65, 0.6], [2.25, 0.6]] },
+  puzzleTable: { name: 'Jigsaw puzzle table', price: 55, attr: 3, w: 1.6, h: 1.2, seats: [[-0.65, 0.6], [2.25, 0.6]] },
+  goTable: { name: 'Go board table', price: 60, attr: 3, w: 1.6, h: 1.2, seats: [[-0.65, 0.6], [2.25, 0.6]] },
+  // plants
+  monstera: { name: 'Monstera', price: 25, attr: 3, w: 0.9, h: 0.8 },
+  cactus: { name: 'Cactus pot', price: 12, attr: 1, w: 0.6, h: 0.6 },
+  fiddleFig: { name: 'Fiddle-leaf fig', price: 40, attr: 3, w: 1, h: 0.9 },
+  plantStand: { name: 'Plant stand', price: 35, attr: 3, w: 1.2, h: 0.6 },
+  planterBox: { name: 'Flower planter', price: 30, attr: 3, w: 2, h: 0.6 },
+  // cozy extras
+  fireplace: { name: 'Fireplace', price: 140, attr: 6, w: 2, h: 0.7 },
+  piano: { name: 'Upright piano', price: 160, attr: 6, w: 1.8, h: 0.8 },
+  floorCushion: { name: 'Floor cushion', price: 15, attr: 1, w: 0.8, h: 0.8 },
+  catBed: { name: 'Café cat (with bed)', price: 80, attr: 5, w: 0.9, h: 0.7 },
 };
 
+/** Who a guest is: drawn from their seed so server and clients agree with nothing extra on the wire. */
+export const PERSONAS = ['student', 'office', 'builder', 'nurse', 'local', 'runner'] as const;
+export type Persona = (typeof PERSONAS)[number];
+export const persona = (seed: number): Persona => PERSONAS[Math.floor(seed / 7) % PERSONAS.length];
+const TOGO: Record<Persona, number> = { student: 15, office: 55, builder: 65, nurse: 50, local: 10, runner: 75 };
+/** Grabbing a coffee and heading straight back out. */
+export const togo = (seed: number) => Math.floor(seed / 131) % 100 < TOGO[persona(seed)];
+
 export const hasStation = (s: State, k: StationKind) => k !== 'dishReturn' || s.upgrades.includes('dishReturn');
-export const furnRect = (f: { kind: string; x: number; y: number }): Rect => ({ x: f.x, y: f.y, w: FURNITURE[f.kind].w, h: FURNITURE[f.kind].h });
+type Placed = { kind: string; x: number; y: number; rot?: number };
+export const furnRect = (f: Placed): Rect => {
+  const d = FURNITURE[f.kind], odd = (f.rot ?? 0) % 2 === 1;
+  return { x: f.x, y: f.y, w: odd ? d.h : d.w, h: odd ? d.w : d.h };
+};
+/** A piece's chairs, turned with it: each seat's spot, and the way someone sitting there faces (towards the table). */
+export function seatSpots(f: Placed): { x: number; y: number; dir: Dir }[] {
+  const d = FURNITURE[f.kind], r = furnRect(f), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  return (d.seats ?? []).map(([dx, dy]) => {
+    let u = dx - d.w / 2, v = dy - d.h / 2;
+    for (let i = 0; i < (f.rot ?? 0) % 4; i++) [u, v] = [-v, u];
+    const dir: Dir = Math.abs(u) > Math.abs(v) ? (u > 0 ? 1 : 2) : v > 0 ? 3 : 0;
+    return { x: cx + u, y: cy + v, dir };
+  });
+}
 
 export function solids(s: State, zone: ZoneId): Rect[] {
   const out = s.furniture.filter((f) => f.zone === zone && !FURNITURE[f.kind].floor).map(furnRect);
@@ -103,14 +145,21 @@ export function solids(s: State, zone: ZoneId): Rect[] {
   return out.concat(ZONES[zone].solids);
 }
 
+/** The nook's built-in sofas: two seats each, facing their coffee table. */
+const NOOK_SEATS = ZONES.cafe.solids.slice(0, 2).flatMap((sofa, i) => [0.55, 1.45].map((dx, j) => {
+  const table = ZONES.cafe.solids[i + 2];
+  return { key: `nook:${i * 2 + j}`, x: sofa.x + dx, y: sofa.y + sofa.h + 0.05, mug: { x: table.x + 0.4 + j * 0.6, y: table.y + 0.3 }, dir: 0 as Dir };
+}));
+
 export function seats(s: State) {
-  const out: { key: string; x: number; y: number; mug: { x: number; y: number } }[] = [];
+  const out: { key: string; x: number; y: number; mug: { x: number; y: number }; dir?: Dir }[] = [...NOOK_SEATS];
   for (const f of s.furniture) {
     const d = FURNITURE[f.kind];
     if (f.zone !== 'cafe' || !d.seats) continue;
-    d.seats.forEach(([dx, dy], i) => out.push({
-      key: `${f.id}:${i}`, x: f.x + dx, y: f.y + dy,
-      mug: { x: f.x + d.w / 2 + (dx < d.w / 2 ? -0.22 : 0.22), y: f.y + 0.35 },
+    const r = furnRect(f), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    seatSpots(f).forEach((p, i) => out.push({
+      key: `${f.id}:${i}`, x: p.x, y: p.y, dir: p.dir,
+      mug: { x: cx + (p.x - cx) * 0.25, y: cy + (p.y - cy) * 0.25 - 0.15 },
     }));
   }
   return out;
@@ -163,6 +212,10 @@ export function targets(s: State, pid: string): Target[] {
       return `🔑 The ${room.name} is open!`;
     });
   }
+  if (p.zone === 'street') {
+    for (const m of s.strays) if (!h || (h.k === 'mugs' && h.n < 6)) add(strayRect(m.i), 'Pick up stray mug', () => { s.strays = s.strays.filter((x) => x !== m); p.held = { k: 'mugs', n: (h?.k === 'mugs' ? h.n : 0) + 1 }; });
+    add({ x: HANGBOARD.x - HANGBOARD.w / 2, y: HANGBOARD.y, w: HANGBOARD.w, h: 0.3 }, 'Do a pull-up', () => '💪 One more rep before the next shift');
+  }
   if (p.zone !== 'cafe') return out;
   const cup = h?.k === 'cup' ? h.parts : null;
 
@@ -180,10 +233,10 @@ export function targets(s: State, pid: string): Target[] {
         else if (!h) add(r, s.inv.beans > 0 ? 'Grind beans' : '…Out of beans', () => { if (s.inv.beans > 0) { s.inv.beans--; start(st, 3); } });
         break;
       case 'espresso':
-        if (busy) add(r, '…Pulling shot');
+        if (busy) add(r, st.cup ? '…Pulling shot' : '…Tamping');
         else if (st.cup) add(r, h ? null : 'Take cup', () => { p.held = { k: 'cup', parts: st.cup! }; st.cup = null; });
         else if (st.n === 0) add(r, h?.k === 'grounds' ? 'Load portafilter' : '…Needs ground coffee', () => { if (h?.k === 'grounds') { st.n = 1; p.held = null; } });
-        else if (st.n === 1) add(r, h ? null : 'Tamp the grounds', () => { st.n = 2; });
+        else if (st.n === 1) add(r, h ? null : 'Tamp the grounds', () => start(st, TAMP_SECS));
         else if (cup && !cup.includes('espresso')) add(r, 'Pull shot into cup', () => { st.cup = cup; p.held = null; start(st, 4); });
         else add(r, '…Tamped — bring an empty cup');
         break;
@@ -244,6 +297,8 @@ export const target = (s: State, pid: string) => targets(s, pid).find((t) => !t.
 
 const sameSpot = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 0.15;
 
+export const TAMP_SECS = 1.5;
+
 function start(st: { t: number; dur: number }, secs: number) {
   st.t = st.dur = secs;
 }
@@ -263,10 +318,11 @@ export function serve(s: State, g: State['guests'][number]) {
   s.revenue += d.price;
   // Find a seat to enjoy it at; with none free they take it to go (no mug left behind).
   const taken = new Set(s.guests.map((x) => x.seat));
-  const seat = seats(s).find((x) => x.key === g.seat || !taken.has(x.key));
+  const seat = togo(g.seed) ? undefined : seats(s).find((x) => x.key === g.seat || !taken.has(x.key));
+  g.togo = !seat;
   g.seat = seat?.key ?? null;
   g.st = seat ? 'drink' : 'leave';
-  g.path = [seat ?? DOOR];
+  g.path = seat ? [seat] : [DOOR, OUTSIDE];
   g.t = 18 + Math.random() * 10;
   return `+$${(d.price + tip).toFixed(2)}${tip ? ' (incl. tip)' : ''}`;
 }

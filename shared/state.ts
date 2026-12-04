@@ -38,12 +38,15 @@ export interface Guest {
   drink: string | null;
   seat: string | null;
   t: number; // patience / drinking timer
+  /** Took their drink with them instead of sitting down. */
+  togo?: boolean;
 }
 
-export interface Furniture { id: number; kind: string; x: number; y: number; zone: ZoneId }
+/** `rot` is quarter turns clockwise (0–3); odd turns swap the footprint's width and depth. */
+export interface Furniture { id: number; kind: string; x: number; y: number; zone: ZoneId; rot?: number }
 
 export type Job =
-  | { k: 'order' | 'wash' | 'sink' | 'idle'; x: number; y: number; secs: number }
+  | { k: 'order' | 'wash' | 'sink' | 'idle' | 'wipe'; x: number; y: number; secs: number }
   | { k: 'serve'; x: number; y: number; secs: number; drink: string }
   | { k: 'mug' | 'stain'; x: number; y: number; secs: number; id: number }
   | { k: 'carry'; x: number; y: number; secs: number; part?: string };
@@ -63,6 +66,8 @@ export interface State {
   st: Record<StationKind, Station>;
   guests: Guest[];
   mugs: { id: number; x: number; y: number }[];
+  /** Mugs to-go customers left out on campus benches and ledges (index into STRAY_SPOTS). */
+  strays: { id: number; i: number }[];
   /** Cups players set down on the front counter to free their hands. */
   counter: { id: number; x: number; parts: string[] }[];
   stains: { id: number; x: number; y: number }[];
@@ -88,12 +93,12 @@ export const newState = (): State => ({
   drinks: ['espresso', 'latte'],
   upgrades: [],
   st: Object.fromEntries(KINDS.map((k) => [k, station()])) as Record<StationKind, Station>,
-  guests: [], mugs: [], counter: [], stains: [],
+  guests: [], mugs: [], strays: [], counter: [], stains: [],
   furniture: [
     { id: 1, kind: 'table', x: 4.5, y: 8, zone: 'cafe' },
     { id: 2, kind: 'table', x: 8, y: 10.3, zone: 'cafe' },
     { id: 3, kind: 'table', x: 13, y: 6.5, zone: 'cafe' },
-    { id: 4, kind: 'table', x: 15, y: 10, zone: 'cafe' },
+    { id: 4, kind: 'table', x: 15.5, y: 8.4, zone: 'cafe' },
     { id: 5, kind: 'plant', x: 18, y: 1.3, zone: 'cafe' },
   ],
   stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [],
@@ -145,7 +150,7 @@ export type ClientMsg =
   | { t: 'addon'; k: string }
   | { t: 'order'; item: string }
   | { t: 'auto'; on: boolean }
-  | { t: 'place'; kind: string; x: number; y: number; zone: ZoneId; stored?: boolean }
+  | { t: 'place'; kind: string; x: number; y: number; zone: ZoneId; stored?: boolean; rot?: number }
   | { t: 'sell'; id: number }
   | { t: 'store'; id: number }
   | { t: 'hire'; kind: string }

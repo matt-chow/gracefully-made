@@ -20,7 +20,7 @@
       <span id="status" class="status"></span>
       <button id="music" class="mini" aria-label="Toggle music">🎵</button>
       <button id="ambient-btn" class="mini" aria-label="Ambience mode" title="Ambience mode (I)">🌙</button>
-      <button id="shop-btn" class="mini" title="Tablet (T)">🛒</button>
+      <button id="shop-btn" class="mini" title="Phone (P)" aria-label="Open phone">📱</button>
       <button id="book-btn" class="mini" title="Recipe book (B)" aria-label="Recipe book">📖</button>
       <button id="help-btn" class="mini" title="How to play (H)" aria-label="How to play">❔</button>
       <button id="reset-btn" class="mini" title="Reset room progress" aria-label="Reset room progress">🗑️</button>
@@ -46,7 +46,8 @@
         <li><kbd>E</kbd> / <kbd>Space</kbd> do the action shown at the bottom</li>
         <li><kbd>1</kbd>–<kbd>4</kbd> pick a hotbar slot (stash what you hold, carry up to 4 things)</li>
         <li><kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd> add-ons at the assembly bar</li>
-        <li><kbd>B</kbd> recipe book · <kbd>T</kbd> tablet</li>
+        <li><kbd>B</kbd> recipe book · <kbd>P</kbd> phone (order furniture &amp; supplies anywhere)</li>
+        <li><kbd>R</kbd> rotate furniture while placing it</li>
         <li><kbd>I</kbd> ambience mode · <kbd>H</kbd> this guide · <kbd>Esc</kbd> close</li>
       </ul>
       <h3>The loop</h3>
@@ -60,15 +61,16 @@
       <p class="tip">Playing together? Hit <b>Copy invite</b> and send the link. Your café is saved, so come back any time.</p>
       <p class="tip">While this guide is open, every station in the café is labelled.</p>
     </div>
-    <div id="tablet" class="tablet panel hidden" role="dialog" aria-label="Café tablet">
-      <div class="tabs">
-        <button data-tab="supplies" class="mini on">Supplies</button>
-        <button data-tab="decor" class="mini">Furniture</button>
-        <button data-tab="staff" class="mini">Staff</button>
-        <button data-tab="menu" class="mini">Recipes</button>
-        <button id="tablet-close" class="mini close" aria-label="Close">✕</button>
-      </div>
+    <div id="tablet" class="tablet phone hidden" role="dialog" aria-label="Phone">
+      <div class="phone-bar"><span>9:41</span><span class="notch"></span><span>▮▮▮ 🔋</span></div>
+      <div class="phone-head"><b>Gracefully Made</b><button id="tablet-close" class="mini close" aria-label="Close">✕</button></div>
       <div id="tablet-body"></div>
+      <nav class="tabs phone-dock">
+        <button data-tab="supplies" class="mini on">📦<span>Supplies</span></button>
+        <button data-tab="decor" class="mini">🛋️<span>Furniture</span></button>
+        <button data-tab="staff" class="mini">👥<span>Staff</span></button>
+        <button data-tab="menu" class="mini">☕<span>Recipes</span></button>
+      </nav>
     </div>
   </div>
 
