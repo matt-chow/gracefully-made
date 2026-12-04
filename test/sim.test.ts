@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { PICKUP, PICKUP_SPOT, QUEUE, REGISTER, STATIONS, target, togo } from '../shared/cafe.ts';
+import { furnRect, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seatSpots, STATIONS, target, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
@@ -257,6 +257,20 @@ assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).f
   tidyFurniture(s);
   const f = s.furniture.find((x) => x.id === 999);
   assert.ok(!f || !(f.x === 15 && f.y === 10), 'straddling table moved');
+}
+
+// Turned furniture: a quarter turn swaps the footprint and swings the chairs to the top and bottom, facing the table;
+// the turn survives placing.
+{
+  const s = newState();
+  const r = furnRect({ kind: 'readingDesk', x: 8, y: 8, rot: 1 }), seats = seatSpots({ kind: 'readingDesk', x: 8, y: 8, rot: 1 });
+  assert.deepEqual([r.w, r.h], [1, 2.6]);
+  assert.ok(seats[0].y < r.y && seats[0].dir === 0 && seats[1].y > r.y + r.h && seats[1].dir === 3, 'chairs above and below');
+  s.money = 1000;
+  join(s, 'me', 'A', {});
+  Object.assign(s.players.me, { zone: 'cafe', x: 9, y: 9 });
+  act(s, 'me', { t: 'place', kind: 'table', x: 17.5, y: 3, zone: 'cafe', rot: 1 }, fx());
+  assert.equal(s.furniture.at(-1)!.rot, 1);
 }
 
 console.log('sim ok');

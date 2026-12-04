@@ -42,7 +42,8 @@ export interface Guest {
   togo?: boolean;
 }
 
-export interface Furniture { id: number; kind: string; x: number; y: number; zone: ZoneId }
+/** `rot` is quarter turns clockwise (0–3); odd turns swap the footprint's width and depth. */
+export interface Furniture { id: number; kind: string; x: number; y: number; zone: ZoneId; rot?: number }
 
 export type Job =
   | { k: 'order' | 'wash' | 'sink' | 'idle' | 'wipe'; x: number; y: number; secs: number }
@@ -147,7 +148,7 @@ export type ClientMsg =
   | { t: 'addon'; k: string }
   | { t: 'order'; item: string }
   | { t: 'auto'; on: boolean }
-  | { t: 'place'; kind: string; x: number; y: number; zone: ZoneId; stored?: boolean }
+  | { t: 'place'; kind: string; x: number; y: number; zone: ZoneId; stored?: boolean; rot?: number }
   | { t: 'sell'; id: number }
   | { t: 'store'; id: number }
   | { t: 'hire'; kind: string }

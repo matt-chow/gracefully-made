@@ -1,5 +1,5 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, hasStation, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
 import { cleanerRole } from '../shared/workers.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
@@ -80,9 +80,20 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
 
 export function furnitureProps(c: Ctx, s: State, zone: ZoneId, t: number): Drawable[] {
   return s.furniture.filter((f) => f.zone === zone).map((f) => {
-    const d = FURNITURE[f.kind];
-    return { y: d.floor ? -99 : f.y + d.h, draw: () => drawFurniture(c, f.kind, f.x * T, f.y * T, d.w * T, d.h * T, t) };
+    const r = furnRect(f);
+    return { y: FURNITURE[f.kind].floor ? -99 : r.y + r.h, draw: () => drawPlaced(c, f, t) };
   });
+}
+
+/** A piece in its footprint, turned: a quarter turn rotates the sprite, a half turn mirrors it (never upside down). */
+export function drawPlaced(c: Ctx, f: { kind: string; x: number; y: number; rot?: number }, t: number) {
+  const d = FURNITURE[f.kind], r = furnRect(f), rot = (f.rot ?? 0) % 4;
+  if (!rot) return drawFurniture(c, f.kind, r.x * T, r.y * T, d.w * T, d.h * T, t);
+  c.save();
+  c.translate((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
+  if (rot === 2) c.scale(-1, 1); else c.rotate(rot === 1 ? Math.PI / 2 : -Math.PI / 2);
+  drawFurniture(c, f.kind, (-d.w / 2) * T, (-d.h / 2) * T, d.w * T, d.h * T, t);
+  c.restore();
 }
 
 const seatFacing = (s: State, key: string) => {

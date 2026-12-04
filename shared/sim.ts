@@ -155,10 +155,11 @@ function shop(s: State, m: ClientMsg): string | undefined {
     const fromStore = m.stored === true;
     if (fromStore && !s.stored.includes(m.kind)) return;
     if (!fromStore && broke(d.price)) return broke(d.price)!;
-    if (!canPlace(s, m.kind, m.x, m.y, m.zone)) return "That spot's taken";
+    const rot = Number.isInteger(m.rot) && m.rot! >= 0 && m.rot! < 4 ? m.rot! : 0;
+    if (!canPlace(s, m.kind, m.x, m.y, m.zone, rot)) return "That spot's taken";
     if (fromStore) s.stored.splice(s.stored.indexOf(m.kind), 1);
     else s.money -= d.price;
-    s.furniture.push({ id: s.nextId++, kind: m.kind, x: m.x, y: m.y, zone: m.zone });
+    s.furniture.push({ id: s.nextId++, kind: m.kind, x: m.x, y: m.y, zone: m.zone, ...(rot ? { rot } : {}) });
     return `Placed ${d.name} (+${d.attr} attraction)`;
   }
   if (m.t === 'sell' || m.t === 'store') {

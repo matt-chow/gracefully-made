@@ -1,6 +1,6 @@
 // Hired help. Each worker walks a todo list of jobs; when it's empty they look for something to do.
 // They never compete with players for station timers: a barista's drink is "made" by visiting the stations.
-import { DRINKS, FURNITURE, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
+import { DRINKS, FURNITURE, furnRect, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
 import type { Guest, Job, State, Supply, Worker } from './state.ts';
 
 const SPEED = 1.6;
@@ -75,7 +75,8 @@ function freeTable(s: State, w: Worker) {
   const used = new Set(s.guests.flatMap((g) => (g.seat ? [g.seat.split(':')[0]] : [])));
   const tables = s.furniture.filter((f) => f.zone === 'cafe' && FURNITURE[f.kind].seats && !used.has(String(f.id)));
   const f = tables[Math.floor(s.time / 10 + w.id) % tables.length];
-  return f && { x: f.x + FURNITURE[f.kind].w / 2, y: f.y + FURNITURE[f.kind].h + 0.4 };
+  const r = f && furnRect(f);
+  return r && { x: r.x + r.w / 2, y: r.y + r.h + 0.4 };
 }
 
 /** Waiting orders minus the drinks staff are already making for them. */

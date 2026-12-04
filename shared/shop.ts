@@ -1,5 +1,5 @@
 // Everything bought from the tablet: supply deliveries, furniture, staff and upgrades.
-import { DOOR, FURNITURE, furnRect, solids, unlocked } from './cafe.ts';
+import { DOOR, FURNITURE, furnRect, seatSpots, solids, unlocked } from './cafe.ts';
 import type { State, Supply, ZoneId } from './state.ts';
 import { inRect, NOOK, ZONES, type Rect } from './world.ts';
 
@@ -29,31 +29,31 @@ const KEEP_CLEAR: Rect[] = [
   { x: 11.6, y: 1.4, w: 1.4, h: 4.8 }, // staff walk round the end of the counter
 ];
 /** A café piece and its chairs sit either all up on the nook or all down on the floor, never across the step. */
-function straddlesNook(f: { kind: string; x: number; y: number; zone: ZoneId }) {
+function straddlesNook(f: { kind: string; x: number; y: number; zone: ZoneId; rot?: number }) {
   if (f.zone !== 'cafe') return false;
-  const r = furnRect(f), pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h], ...(FURNITURE[f.kind].seats ?? []).map(([dx, dy]) => [f.x + dx, f.y + dy])];
+  const r = furnRect(f), pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h], ...seatSpots(f).map((p) => [p.x, p.y])];
   const up = pts.map(([x, y]) => inRect(NOOK, x, y));
   return up.some(Boolean) && !up.every(Boolean);
 }
 /** Room in front of any doorway or stairwell. */
 const doorway = (e: Rect): Rect => ({ x: e.x - 1, y: e.y - 1, w: e.w + 2, h: e.h + 2 });
 
-export function canPlace(s: State, kind: string, x: number, y: number, zone: ZoneId = 'cafe') {
+export function canPlace(s: State, kind: string, x: number, y: number, zone: ZoneId = 'cafe', rot = 0) {
   const d = FURNITURE[kind];
   if (!d || zone === 'street' || !unlocked(s, zone)) return false;
-  const r = furnRect({ kind, x, y });
+  const r = furnRect({ kind, x, y, rot });
   const walk = ZONES[zone].walk;
   const inside = (px: number, py: number) => inRect(walk, px, py);
   if (!inside(r.x, r.y) || !inside(r.x + r.w, r.y + r.h)) return false;
   if (zone === 'cafe' && r.y < 5.4 && r.x < 17.4) return false; // behind the bar
-  if (straddlesNook({ kind, x, y, zone })) return false;
+  if (straddlesNook({ kind, x, y, zone, rot })) return false;
   const overlap = (a: Rect, m = 0) => a.x < r.x + r.w + m && r.x < a.x + a.w + m && a.y < r.y + r.h + m && r.y < a.y + a.h + m;
   const clear = [...(zone === 'cafe' ? KEEP_CLEAR : []), ...ZONES[zone].exits.map((e) => doorway(e.r))];
   if (!d.floor && clear.some((k) => overlap(k))) return false;
   // Rugs only collide with other rugs; everything else needs a little walking room.
   const others = d.floor ? s.furniture.filter((f) => f.zone === zone && FURNITURE[f.kind].floor).map(furnRect) : solids(s, zone);
   if (others.some((o) => overlap(o, d.floor ? 0 : 0.35))) return false;
-  return (d.seats ?? []).every(([dx, dy]) => inside(x + dx, y + dy) && !solids(s, zone).some((o) => inRect(o, x + dx, y + dy, 0.2)));
+  return seatSpots({ kind, x, y, rot }).every((p) => inside(p.x, p.y) && !solids(s, zone).some((o) => inRect(o, p.x, p.y, 0.2)));
 }
 
 export function order(s: State, item: Supply, auto = false) {
@@ -90,7 +90,7 @@ export function tidyFurniture(s: State) {
     const walk = ZONES[f.zone].walk;
     let spot: { x: number; y: number } | undefined;
     for (let y = walk.y + walk.h - 1.5; y > walk.y && !spot; y -= 0.5)
-      for (let x = walk.x + 0.5; x < walk.x + walk.w - 1 && !spot; x += 0.5) if (canPlace(s, f.kind, x, y, f.zone)) spot = { x, y };
+      for (let x = walk.x + 0.5; x < walk.x + walk.w - 1 && !spot; x += 0.5) if (canPlace(s, f.kind, x, y, f.zone, f.rot)) spot = { x, y };
     if (spot) s.furniture.push({ ...f, ...spot });
     else s.money += FURNITURE[f.kind].price;
   }

@@ -4,7 +4,7 @@ import { SLOTS } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady } from './sprites.ts';
 import type { Dir, Held, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
-import { cafeProps, drawFurniture, drawIcon, drawStains, furnitureProps } from './cafeView.ts';
+import { cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
 import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
@@ -87,6 +87,7 @@ addEventListener('keydown', (e) => {
   if ((k === 't' || k === 'p') && S) tabletOpen() ? closeTablet() : openTablet();
   if (k === 'b' && S) bookOpen() ? closeBook() : openBook(S.drinks.at(-1));
   if (k === 'h' || k === '?') toggleHelp();
+  if (k === 'r' && build && !PICK.includes(build)) rot = (rot + 1) % 4;
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
   if (!keys.has(k) && S && (k === 'e' || k === ' ')) {
     e.preventDefault();
@@ -111,6 +112,8 @@ let sendTimer = 0;
 let fade = 0; // black fade after walking through a door
 /** Which build cells take the piece's top-left corner; recomputed when the state or piece changes. */
 let fit: { s: unknown; key: string; cells: [number, number, boolean][] } = { s: null, key: '', cells: [] };
+/** Quarter turns for the piece being placed; R turns it. */
+let rot = 0;
 let build: string | null = null; // furniture kind being bought, 'stored:<kind>' placed from storage, or 'sell' | 'store' | 'move'
 const PICK = ['sell', 'store', 'move'];
 const kindOf = (b: string) => b.replace('stored:', '');
@@ -127,11 +130,11 @@ canvas.addEventListener('pointerdown', (e) => {
     if (!f) return;
     send({ t: build === 'sell' ? 'sell' : 'store', id: f.id });
     // Moving = store it, then carry it on the cursor; Esc leaves it in storage.
-    if (build === 'move') return void (build = `stored:${f.kind}`);
+    if (build === 'move') return void ((build = `stored:${f.kind}`), (rot = f.rot ?? 0));
   } else {
     const kind = kindOf(build), g = ghost(kind);
-    if (!canPlace(S, kind, g.x, g.y, me.zone)) return toast("Can't place that there");
-    send({ t: 'place', kind, ...g, zone: me.zone, stored: build !== kind });
+    if (!canPlace(S, kind, g.x, g.y, me.zone, rot)) return toast("Can't place that there");
+    send({ t: 'place', kind, ...g, zone: me.zone, stored: build !== kind, rot });
   }
   if (!e.shiftKey || build.startsWith('stored:')) build = null;
 });
@@ -143,7 +146,7 @@ function toWorld() {
 
 /** Furniture snaps to the half-tile build grid, centred on the mouse. */
 function ghost(kind: string) {
-  const d = FURNITURE[kind];
+  const d = furnRect({ kind, x: 0, y: 0, rot });
   return { x: Math.round((mouse.x - d.w / 2) * 2) / 2, y: Math.round((mouse.y - d.h / 2) * 2) / 2 };
 }
 const TOP = 3; // tiles of wall/sky visible above y=0
@@ -214,7 +217,7 @@ function hud() {
     const what = PICK.includes(build) ? `Click furniture to ${build} it`
       : build.startsWith('stored:') ? `Click to place ${FURNITURE[kindOf(build)].name} (from storage)`
       : `Click to place ${FURNITURE[build].name} (${FURNITURE[build].price})`;
-    html('prompt', me.zone !== 'street' ? `${what} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
+    html('prompt', me.zone !== 'street' ? `${what}${PICK.includes(build) ? '' : ' · <kbd>R</kbd> rotate'} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
     return;
   }
   const pr = html('prompt', (held ? `<span class="held">Holding: ${heldName(held)}</span>` : '') + text.replace(/\[(\d)\]/g, '<kbd>⇧$1</kbd>'));
@@ -293,10 +296,10 @@ function render(t: number) {
   if (build && me.zone !== 'street') { // build grid over the walkable floor, each cell tinted by whether the piece fits there
     const r = ZONES[me.zone].walk;
     if (!PICK.includes(build)) {
-      const kind = kindOf(build), key = `${kind}/${me.zone}`;
+      const kind = kindOf(build), key = `${kind}/${me.zone}/${rot}`;
       if (fit.s !== S || fit.key !== key) {
         fit = { s: S, key, cells: [] };
-        for (let y = Math.ceil(r.y * 2) / 2; y < r.y + r.h; y += 0.5) for (let x = Math.ceil(r.x * 2) / 2; x < r.x + r.w; x += 0.5) fit.cells.push([x, y, canPlace(S, kind, x, y, me.zone)]);
+        for (let y = Math.ceil(r.y * 2) / 2; y < r.y + r.h; y += 0.5) for (let x = Math.ceil(r.x * 2) / 2; x < r.x + r.w; x += 0.5) fit.cells.push([x, y, canPlace(S, kind, x, y, me.zone, rot)]);
       }
       for (const [x, y, ok] of fit.cells) { ctx.fillStyle = ok ? 'rgba(110,190,120,.22)' : 'rgba(200,85,61,.2)'; ctx.fillRect(x * T, y * T, T / 2, T / 2); }
     }
@@ -308,11 +311,11 @@ function render(t: number) {
     ctx.stroke();
   }
   if (build && !PICK.includes(build) && me.zone !== 'street' && mouse.sx >= 0) {
-    const kind = kindOf(build), g = ghost(kind), d = FURNITURE[kind];
+    const kind = kindOf(build), g = ghost(kind), d = furnRect({ kind, ...g, rot });
     ctx.globalAlpha = 0.65;
-    drawFurniture(ctx, kind, g.x * T, g.y * T, d.w * T, d.h * T, t);
+    drawPlaced(ctx, { kind, ...g, rot }, t);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = canPlace(S, kind, g.x, g.y, me.zone) ? 'rgba(79,122,90,.35)' : 'rgba(200,85,61,.4)';
+    ctx.fillStyle = canPlace(S, kind, g.x, g.y, me.zone, rot) ? 'rgba(79,122,90,.35)' : 'rgba(200,85,61,.4)';
     ctx.fillRect(g.x * T, g.y * T, d.w * T, d.h * T);
   }
 

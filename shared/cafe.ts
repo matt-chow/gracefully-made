@@ -119,7 +119,21 @@ const TOGO: Record<Persona, number> = { student: 15, office: 55, builder: 65, nu
 export const togo = (seed: number) => Math.floor(seed / 131) % 100 < TOGO[persona(seed)];
 
 export const hasStation = (s: State, k: StationKind) => k !== 'dishReturn' || s.upgrades.includes('dishReturn');
-export const furnRect = (f: { kind: string; x: number; y: number }): Rect => ({ x: f.x, y: f.y, w: FURNITURE[f.kind].w, h: FURNITURE[f.kind].h });
+type Placed = { kind: string; x: number; y: number; rot?: number };
+export const furnRect = (f: Placed): Rect => {
+  const d = FURNITURE[f.kind], odd = (f.rot ?? 0) % 2 === 1;
+  return { x: f.x, y: f.y, w: odd ? d.h : d.w, h: odd ? d.w : d.h };
+};
+/** A piece's chairs, turned with it: each seat's spot, and the way someone sitting there faces (towards the table). */
+export function seatSpots(f: Placed): { x: number; y: number; dir: Dir }[] {
+  const d = FURNITURE[f.kind], r = furnRect(f), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  return (d.seats ?? []).map(([dx, dy]) => {
+    let u = dx - d.w / 2, v = dy - d.h / 2;
+    for (let i = 0; i < (f.rot ?? 0) % 4; i++) [u, v] = [-v, u];
+    const dir: Dir = Math.abs(u) > Math.abs(v) ? (u > 0 ? 1 : 2) : v > 0 ? 3 : 0;
+    return { x: cx + u, y: cy + v, dir };
+  });
+}
 
 export function solids(s: State, zone: ZoneId): Rect[] {
   const out = s.furniture.filter((f) => f.zone === zone && !FURNITURE[f.kind].floor).map(furnRect);
@@ -141,9 +155,10 @@ export function seats(s: State) {
   for (const f of s.furniture) {
     const d = FURNITURE[f.kind];
     if (f.zone !== 'cafe' || !d.seats) continue;
-    d.seats.forEach(([dx, dy], i) => out.push({
-      key: `${f.id}:${i}`, x: f.x + dx, y: f.y + dy,
-      mug: { x: f.x + d.w / 2 + (dx < d.w / 2 ? -0.22 : 0.22), y: f.y + 0.35 },
+    const r = furnRect(f), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    seatSpots(f).forEach((p, i) => out.push({
+      key: `${f.id}:${i}`, x: p.x, y: p.y, dir: p.dir,
+      mug: { x: cx + (p.x - cx) * 0.25, y: cy + (p.y - cy) * 0.25 - 0.15 },
     }));
   }
   return out;
