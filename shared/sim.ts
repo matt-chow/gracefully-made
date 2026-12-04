@@ -41,7 +41,7 @@ export function step(s: State, dt: number, fx: Fx) {
     if (st.t <= 0 || (st.t -= dt) > 0) continue;
     st.t = 0;
     if (k === 'grinder') st.ready = true;
-    if (k === 'espresso') { st.cup?.push('espresso'); st.n = 0; }
+    if (k === 'espresso') { if (st.cup) { st.cup.push('espresso'); st.n = 0; } else st.n = 2; } // a shot, or tamping done
     if (k === 'steamer') st.cup?.push(st.cup.includes('milk') ? 'foam' : 'milk');
     if (k === 'sink') { s.inv.cups += st.n; st.n = 0; }
   }
@@ -98,7 +98,7 @@ function leave(s: State, g: Guest, drank: boolean) {
 function stain(s: State) {
   const blocked = solids(s, 'cafe');
   for (let i = 0; i < 20; i++) {
-    const x = 2 + Math.random() * 16, y = 6 + Math.random() * 6;
+    const x = 2 + Math.random() * 20, y = 6 + Math.random() * 8;
     if (!blocked.some((r) => inRect(r, x, y, 0.4))) return void s.stains.push({ id: s.nextId++, x, y });
   }
 }

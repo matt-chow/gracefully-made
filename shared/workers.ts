@@ -1,13 +1,25 @@
 // Hired help. Each worker walks a todo list of jobs; when it's empty they look for something to do.
 // They never compete with players for station timers: a barista's drink is "made" by visiting the stations.
-import { DRINKS, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
+import { DRINKS, FURNITURE, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
 import type { Guest, Job, State, Supply, Worker } from './state.ts';
 
 const SPEED = 1.6;
 const at = (kind: string) => { const r = STATIONS.find((s) => s.kind === kind)!.r; return { x: r.x + r.w / 2, y: 2.35 }; };
 const BEHIND_REGISTER = { x: 2.6, y: 3.4 };
 const BEHIND_PICKUP = { x: 6.7, y: 3.4 };
-const HOME = { barista: { x: 8.3, y: 2.6 }, cleaner: { x: 14.5, y: 6 } };
+/** Each hire gets their own spot to hang about in, so a crew doesn't stand in one heap. */
+const HOMES = {
+  barista: [{ x: 8.3, y: 2.6 }, { x: 10.6, y: 2.6 }, { x: 6.2, y: 2.6 }, { x: 3.6, y: 2.6 }, { x: 13, y: 2.8 }],
+  cleaner: [{ x: 14.5, y: 6 }, { x: 19, y: 7 }],
+};
+const crewIndex = (s: State, w: Worker) => s.workers.filter((o) => o.kind === w.kind).indexOf(w);
+const home = (s: State, w: Worker) => { const h = HOMES[w.kind]; return h[Math.max(0, crewIndex(s, w)) % h.length]; };
+
+/** With two or more cleaners they split up: even hires do the dishes, odd hires mop and wipe tables. */
+export function cleanerRole(s: State, w: Worker): 'dishes' | 'floors' | 'both' {
+  if (s.workers.filter((o) => o.kind === 'cleaner').length < 2) return 'both';
+  return crewIndex(s, w) % 2 ? 'floors' : 'dishes';
+}
 
 /** Straight lines, except staff go round the end of the counter instead of through it. */
 function route(from: { x: number; y: number }, to: { x: number; y: number }) {
@@ -36,8 +48,8 @@ export function stepWorkers(s: State, dt: number) {
 }
 
 function plan(s: State, w: Worker) {
-  const home = HOME[w.kind];
-  const idle = (): Job[] => (Math.hypot(home.x - w.x, home.y - w.y) > 0.1 ? [{ k: 'idle', ...home, secs: 0 }] : []);
+  const spot = home(s, w);
+  const idle = (): Job[] => (Math.hypot(spot.x - w.x, spot.y - w.y) > 0.1 ? [{ k: 'idle', ...spot, secs: 0 }] : []);
   if (w.kind === 'barista') {
     const front = s.guests.find((g) => g.st === 'queue' && !g.path.length && Math.hypot(g.x - QUEUE(0).x, g.y - QUEUE(0).y) < 0.15);
     const busy = s.workers.some((o) => o !== w && o.todo.some((j) => j.k === 'order'));
@@ -45,15 +57,25 @@ function plan(s: State, w: Worker) {
     const g = unclaimedOrder(s);
     w.todo = g ? recipe(s, g.drink!) ?? idle() : idle();
   } else {
-    const c = claimed(s);
-    const mug = s.mugs.find((m) => !c.has(m.id));
-    const stain = s.stains.find((x) => !c.has(x.id));
+    const c = claimed(s), role = cleanerRole(s, w);
+    const mug = role !== 'floors' && s.mugs.find((m) => !c.has(m.id));
+    const stain = role !== 'dishes' && s.stains.find((x) => !c.has(x.id));
     const sinkBusy = s.st.sink.t > 0 || s.workers.some((o) => o !== w && o.todo.some((j) => j.k === 'wash'));
+    const table = role === 'floors' && freeTable(s, w);
     if (mug) w.todo = [{ k: 'mug', x: mug.x, y: mug.y + 0.6, secs: 1.5, id: mug.id }, { k: 'sink', ...at('sink'), secs: 1 }];
     else if (stain) w.todo = [{ k: 'stain', x: stain.x, y: stain.y + 0.3, secs: 2.5, id: stain.id }];
-    else if (s.st.sink.n > 0 && !sinkBusy) w.todo = [{ k: 'wash', ...at('sink'), secs: 1 }];
+    else if (role !== 'floors' && s.st.sink.n > 0 && !sinkBusy) w.todo = [{ k: 'wash', ...at('sink'), secs: 1 }];
+    else if (table) w.todo = [{ k: 'wipe', ...table, secs: 2 }, { k: 'idle', ...spot, secs: 8 }];
     else w.todo = idle();
   }
+}
+
+/** A table nobody is sitting at, taking turns round the room (just for show: tables don't get dirty). */
+function freeTable(s: State, w: Worker) {
+  const used = new Set(s.guests.flatMap((g) => (g.seat ? [g.seat.split(':')[0]] : [])));
+  const tables = s.furniture.filter((f) => f.zone === 'cafe' && FURNITURE[f.kind].seats && !used.has(String(f.id)));
+  const f = tables[Math.floor(s.time / 10 + w.id) % tables.length];
+  return f && { x: f.x + FURNITURE[f.kind].w / 2, y: f.y + FURNITURE[f.kind].h + 0.4 };
 }
 
 /** Waiting orders minus the drinks staff are already making for them. */

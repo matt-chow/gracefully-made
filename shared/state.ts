@@ -38,12 +38,14 @@ export interface Guest {
   drink: string | null;
   seat: string | null;
   t: number; // patience / drinking timer
+  /** Took their drink with them instead of sitting down. */
+  togo?: boolean;
 }
 
 export interface Furniture { id: number; kind: string; x: number; y: number; zone: ZoneId }
 
 export type Job =
-  | { k: 'order' | 'wash' | 'sink' | 'idle'; x: number; y: number; secs: number }
+  | { k: 'order' | 'wash' | 'sink' | 'idle' | 'wipe'; x: number; y: number; secs: number }
   | { k: 'serve'; x: number; y: number; secs: number; drink: string }
   | { k: 'mug' | 'stain'; x: number; y: number; secs: number; id: number }
   | { k: 'carry'; x: number; y: number; secs: number; part?: string };
