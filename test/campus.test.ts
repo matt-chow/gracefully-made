@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { run } from '../campus/cli.ts';
-import { ANCHORS, COLLIDERS, EDGE_PATHS, HUB_DOOR, type Pt } from '../shared/campusMap.ts';
-import { blocked, inRect, ZONES } from '../shared/world.ts';
+import { ANCHORS, COLLIDERS, EDGE_PATHS, HANGBOARD, hits, HUB_DOOR, PATHS, PROP_COLLIDERS, STRAY_SPOTS, strayRect, type Pt } from '../shared/campusMap.ts';
+import { blocked, distToRect, inRect, ZONES } from '../shared/world.ts';
 import { canLease } from '../campus/contractor.ts';
 import { shortestPath } from '../campus/graph.ts';
 import { BOULDER_CAPACITY, HOLD_THEMES, SETTER_BOOST_MINUTES, TOPROPE_CAPACITY, joinClimbNode, newGym } from '../campus/gym.ts';
@@ -125,6 +125,12 @@ import { MUG_TOTAL, absMinute, advanceMinutes, collectMugs, goalWeights, invaria
   const door = z.exits[0].r;
   assert.ok(queue.some((q) => inRect(door, q.x, q.y, 0.3)), 'hub doors reachable');
   assert.ok(blocked(z, [], 17, 15) && blocked(z, [], 80, 15) && blocked(z, [], 50, 54), 'buildings are solid');
+  for (const p of PATHS) for (let i = 1; i < p.pts.length; i++) for (let f = 0; f < 1; f += 0.1) { // props leave the walks clear
+    const a = p.pts[i - 1], b = p.pts[i], x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+    assert.ok(!PROP_COLLIDERS.some((c) => hits(c, x, y, 0.45)), `prop on the walk at ${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  for (const i of STRAY_SPOTS.keys()) assert.ok(queue.some((q) => distToRect(strayRect(i), q.x, q.y) < 0.85), `stray spot ${i} reachable`);
+  assert.ok(reach(HANGBOARD), 'hangboard reachable');
 }
 
 console.log('campus ok');

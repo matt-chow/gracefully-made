@@ -2,6 +2,7 @@
 // the client shows its label, the server runs it.
 import type { Dir, Held, State, StationKind, Supply, ZoneId } from './state.ts';
 import { below, distToRect, THEMED, W, ZONES, type Rect, type Themed } from './world.ts';
+import { HANGBOARD, strayRect } from './campusMap.ts';
 
 export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
 
@@ -210,6 +211,10 @@ export function targets(s: State, pid: string): Target[] {
       s.upgrades.push(`zone:${z}`);
       return `🔑 The ${room.name} is open!`;
     });
+  }
+  if (p.zone === 'street') {
+    for (const m of s.strays) if (!h || (h.k === 'mugs' && h.n < 6)) add(strayRect(m.i), 'Pick up stray mug', () => { s.strays = s.strays.filter((x) => x !== m); p.held = { k: 'mugs', n: (h?.k === 'mugs' ? h.n : 0) + 1 }; });
+    add({ x: HANGBOARD.x - HANGBOARD.w / 2, y: HANGBOARD.y, w: HANGBOARD.w, h: 0.3 }, 'Do a pull-up', () => '💪 One more rep before the next shift');
   }
   if (p.zone !== 'cafe') return out;
   const cup = h?.k === 'cup' ? h.parts : null;

@@ -6,6 +6,7 @@ import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
 import { below, blocked, inRect, R, STAIRS, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
+import { STRAY_SPOTS } from '../shared/campusMap.ts';
 
 const fx = (): Fx => ({ toasts: [] });
 const run = (s: State, secs: number) => { for (let t = 0; t < secs; t += 0.2) step(s, 0.2, fx()); };
@@ -274,3 +275,17 @@ assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).f
 }
 
 console.log('sim ok');
+
+{ // a mug left on a campus bench can be carried back in
+  const k = newState();
+  join(k, 'p1', 'Mo', {});
+  k.strays.push({ id: 900, i: 0 });
+  const sp = STRAY_SPOTS[0];
+  act(k, 'p1', { t: 'pos', x: sp.x, y: sp.y + 0.8, zone: 'street', dir: 0, moving: false }, fx());
+  assert.equal(target(k, 'p1')?.label, 'Pick up stray mug');
+  act(k, 'p1', { t: 'use' }, fx());
+  assert.equal(k.strays.length, 0);
+  assert.deepEqual(k.players.p1.held, { k: 'mugs', n: 1 });
+  const { strays: _, ...old } = newState();
+  assert.equal(loadState(old as any).strays.length, 0, 'old saves get no strays');
+}

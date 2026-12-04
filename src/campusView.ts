@@ -5,6 +5,7 @@ import {
 import type { State } from '../shared/state.ts';
 import { brick, ink, INK, label, pattern, T, type Ctx } from './draw.ts';
 import type { Drawable } from './scene.ts';
+import { outdoorProps } from './campusProps.ts';
 
 /** Moves along pts as a smooth curve (quadratics through the midpoints), in tile units. */
 export function curve(c: Ctx, pts: Pt[]) {
@@ -235,7 +236,7 @@ function quad(c: Ctx, a: Pt, b: Pt, f0: number, f1: number, z0: number, z1: numb
   c.closePath();
 }
 /** Footprint extruded from z0 to z1 px: camera-facing walls, then the lid. `wall` decorates each face. */
-function prism(c: Ctx, pts: Pt[], z0: number, z1: number, side: string | CanvasPattern, lid: string | CanvasPattern, wall?: (a: Pt, b: Pt) => void) {
+export function prism(c: Ctx, pts: Pt[], z0: number, z1: number, side: string | CanvasPattern, lid: string | CanvasPattern, wall?: (a: Pt, b: Pt) => void) {
   for (const [a, b] of southEdges(pts)) {
     quad(c, a, b, 0, 1, z0, z1); c.fillStyle = side; c.fill();
     wall?.(a, b);
@@ -348,11 +349,12 @@ function hub(c: Ctx, night: number) {
 }
 
 /** Y-sorted campus scenery (main.ts merges players and walkers in). */
-export function campusProps(c: Ctx, s: State, _t: number): Drawable[] {
+export function campusProps(c: Ctx, s: State, t: number): Drawable[] {
   const night = nightOf(s);
   return [
     { y: span(BRUTALIST.upper).y1, draw: () => brutalist(c, night) },
     { y: span(PAVILION.roof).y1, draw: () => pavilion(c, night) },
     { y: HUB.y + HUB.h, draw: () => hub(c, night) },
+    ...outdoorProps(c, s, t),
   ];
 }

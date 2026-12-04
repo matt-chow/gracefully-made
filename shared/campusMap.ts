@@ -87,7 +87,46 @@ export const ANCHORS: Record<NodeId, Pt> = {
   sunken_plaza: P(28.2, 37.2), brutalist_hall_shell: P(25.6, 27.6), glass_pavilion_shell: P(74.5, 26.6), quad_kiosk: P(45, 33.2),
 };
 
+// ───────── props: foliage, furniture and touchpoints (placed clear of the walks; test/campus.test.ts checks) ─────────
+export type TreeKind = 'fir' | 'cedar' | 'maple';
+export const TREES = ([
+  [3, 30, 'fir', 1.1], [6, 34.5, 'cedar'], [3.5, 44, 'fir', 1.2], [8, 47, 'cedar', 0.9], [4, 53, 'fir'], [10, 55.5, 'maple'], [5, 61, 'fir', 1.2],
+  [14, 60, 'cedar'], [3, 68, 'fir'], [18, 72.5, 'fir', 1.1], [25, 73.5, 'cedar', 0.9], [3, 22, 'cedar', 1.1], [6, 26, 'fir'], [11, 28, 'maple', 0.9],
+  [12.5, 32, 'fir', 0.9], [16, 36, 'cedar', 0.8], [36, 8, 'fir', 1.2], [41, 4.5, 'cedar'], [46, 9, 'fir'], [52, 5.5, 'fir', 1.2], [57, 10, 'cedar'],
+  [62, 5, 'fir'], [66, 9.5, 'maple'], [38, 17, 'cedar', 0.9], [61, 18, 'fir', 0.9], [43, 22, 'maple', 0.8], [95, 8, 'fir', 1.2], [97, 18, 'cedar'],
+  [94, 28, 'fir'], [88, 31, 'maple'], [97, 37, 'fir', 1.1], [76, 46, 'cedar'], [82, 51, 'fir', 1.1], [90, 46, 'fir'], [95, 55, 'cedar'], [89, 61, 'fir', 0.9],
+  [73, 53, 'maple', 0.8], [93, 68, 'fir', 1.1], [80, 73, 'cedar'], [18, 45.5, 'fir'], [22, 51, 'cedar', 0.9], [15, 52, 'fir', 1.1], [24, 58, 'maple', 0.8],
+] as [number, number, TreeKind, number?][]).map(([x, y, k, s = 1]) => ({ x, y, k, s }));
+export const PLANTERS = [{ cx: 38.5, cy: 36.6, rx: 1.8, ry: 0.9 }, { cx: 61, cy: 37.8, rx: 1.8, ry: 0.8 }, { cx: 33, cy: 69.2, rx: 1.4, ry: 0.6 }, { cx: 65.2, cy: 69.3, rx: 1.3, ry: 0.6 }];
+/** Board-formed concrete benches with timber seats: centre, length, turn. */
+export const BENCHES = ([[31.4, 30.4, 0], [41, 35.8, 8], [58.6, 30.4, -20], [40.5, 69.7, 0], [16, 42.3, 0], [72.5, 62.5, -30]] as const).map(([x, y, deg]) => ({ x, y, pts: rotRect(x, y, 2.4, 0.7, deg) }));
+export const PATIO = { tables: [P(55.5, 68.6), P(60.5, 68.8), P(62.5, 63.6), P(66, 66.6)], poles: [P(54, 63.4), P(68.4, 63.4), P(53.6, 70), P(68, 69.6)] };
+export const HANGBOARD = { x: 25.5, y: 55, w: 2.4 };
+export const KIOSKS = [P(46.6, 31.2), P(61.5, 42.6)];
+export const CLOCKTOWER = rotRect(50, 30, 1.6, 1.6, 0);
+export const TOTEMS = [{ ...P(32.4, 42.2), say: ['HALL ↑', 'PLAZA ←', 'GYM ↓'] }, { ...P(54.6, 42.6), say: ['QUAD ↑', 'CAFÉ ↓', 'PAVILION →'] }, { ...P(70.6, 61.2), say: ['PAVILION ↑', 'PATIO ←'] }];
+export const LAMPS = [P(31.8, 48), P(65.6, 50), P(36.5, 30.2), P(55, 29.6), P(62, 26), P(44, 41.4), P(46, 70.2), P(53, 70.2), P(25, 64), P(74, 31)];
+export const BOLLARDS = Array.from({ length: 10 }, (_, i) => P(36 + i * 3.1, 71.1));
+export const BIKE_SHELTER = rotRect(85, 22.6, 5, 1.8, -20);
+/** Benches and terrace ledges where to-go customers abandon their mugs; z lifts the mug onto the surface (px). */
+export const STRAY_SPOTS = [...BENCHES.map((b) => ({ x: b.x, y: b.y, z: 12, w: 2, h: 0.7 })), ...[P(12, 40.3), P(36, 39.4), P(57, 39.6), P(84, 40.3)].map((p) => ({ ...p, z: 18, w: 1.6, h: 0.2 }))];
+/** Where you can reach a stray mug from: the whole seat or ledge, not just its centre. */
+export const strayRect = (i: number) => { const s = STRAY_SPOTS[i]; return { x: s.x - s.w / 2, y: s.y - s.h / 2, w: s.w, h: s.h }; };
+
+const circ = (x: number, y: number, r: number) => arc(x, y, r, r, 0, Math.PI * 2, 8);
+export const PROP_COLLIDERS: Collider[] = [
+  ...TREES.map((t) => circ(t.x, t.y, 0.3 * t.s)),
+  ...PLANTERS.map((p) => arc(p.cx, p.cy, p.rx, p.ry, 0, Math.PI * 2, 16)),
+  ...BENCHES.map((b) => b.pts),
+  ...PATIO.tables.map((p) => circ(p.x, p.y, 0.55)), ...PATIO.poles.map((p) => circ(p.x, p.y, 0.12)),
+  rotRect(HANGBOARD.x, HANGBOARD.y, HANGBOARD.w, 0.3, 0),
+  ...KIOSKS.map((k) => rotRect(k.x, k.y, 1.1, 0.5, 0)), CLOCKTOWER,
+  ...TOTEMS.map((t) => rotRect(t.x, t.y, 0.5, 0.25, 0)), ...LAMPS.map((p) => circ(p.x, p.y, 0.12)), ...BOLLARDS.map((p) => circ(p.x, p.y, 0.14)),
+  BIKE_SHELTER,
+].map((pts) => ({ pts, closed: true }));
+
 export const COLLIDERS: Collider[] = [
+  ...PROP_COLLIDERS,
   { pts: BRUTALIST.base, closed: true }, { pts: BRUTALIST.stair, closed: true },
   { pts: PAVILION.base, closed: true },
   { pts: HUB_POLY, closed: true },

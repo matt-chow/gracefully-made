@@ -3,7 +3,7 @@ import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE,
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
-import { HUB_DOOR } from './campusMap.ts';
+import { HUB_DOOR, STRAY_SPOTS } from './campusMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
@@ -84,6 +84,7 @@ function guests(s: State, dt: number) {
       if ((g.t += dt) > (g.st === 'queue' ? 120 : 200)) leave(s, g, false);
     } else if (g.st === 'drink' && !g.path.length && (g.t -= dt) <= 0) leave(s, g, true);
   }
+  for (const g of s.guests) if (g.st === 'leave' && !g.path.length && g.togo && Math.random() < 0.35) stray(s);
   s.guests = s.guests.filter((g) => !(g.st === 'leave' && !g.path.length));
 }
 
@@ -195,4 +196,10 @@ function shop(s: State, m: ClientMsg): string | undefined {
     s.upgrades.push(m.k);
     return `Installed ${u.name}!`;
   }
+}
+
+/** A to-go customer abandons their mug on a free campus bench or ledge. */
+function stray(s: State) {
+  const free = [...STRAY_SPOTS.keys()].filter((i) => !s.strays.some((m) => m.i === i));
+  if (s.strays.length < 6 && free.length) s.strays.push({ id: s.nextId++, i: free[Math.floor(Math.random() * free.length)] });
 }
