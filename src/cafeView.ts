@@ -69,8 +69,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat && g.st === 'drink' ? (seatFacing(s, g.seat) ?? 0) : 3;
     out.push({ y: p.y, draw: () => {
       const sipping = g.st === 'drink' && !moving, holding = sipping || (g.togo && g.st === 'leave');
-      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null });
-      accessory(c, p.x * T, p.y * T + (sipping && g.seat ? 4 : 0), g.seed, dir); // the seated frame sits 4px lower
+      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null, persona: persona(g.seed) });
       if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!);
       if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, p.x * T, p.y * T - 50, null);
     } });
@@ -156,24 +155,6 @@ function timer(c: Ctx, st: Station, x: number, y: number, t: number, kind: strin
   const ready = st.t <= 0 && (st.ready || !!st.cup);
   if (st.t <= 0 && !ready) return;
   ring(c, x, y - 32, ready ? null : 1 - st.t / st.dur, ready && st.cup ? iconFor({ k: 'cup', parts: st.cup }) : STATION_ICON[kind]?.(st) ?? 'cups', t);
-}
-
-/** A little something that says who a guest is: hard hat, lanyard, backpack strap, headband… */
-function accessory(c: Ctx, x: number, y: number, seed: number, dir: number) {
-  const p = persona(seed), hy = y - 40;
-  ink(c, 1);
-  if (p === 'builder') { c.fillStyle = '#f2c230'; c.beginPath(); c.ellipse(x, hy + 2, 9, 5, 0, Math.PI, 0); c.fill(); c.stroke(); c.fillRect(x - 10, hy + 1, 20, 2); c.fillStyle = 'rgba(242,194,48,.85)'; c.fillRect(x - 6, y - 11, 12, 2); }
-  // Below the big head the torso only spans y-15..y-6.
-  else if (p === 'office' && dir !== 3) { c.fillStyle = '#3a3550'; c.beginPath(); c.moveTo(x, y - 15); c.lineTo(x - 2, y - 11); c.lineTo(x, y - 7); c.lineTo(x + 2, y - 11); c.fill(); }
-  else if (p === 'student') {
-    c.fillStyle = '#c8553d';
-    if (dir === 3) rr(c, x - 6, y - 16, 12, 10, 3, '#c8553d');
-    else if (dir === 0) { c.fillRect(x - 6, y - 15, 2, 8); c.fillRect(x + 4, y - 15, 2, 8); }
-    else { rr(c, dir === 1 ? x + 5 : x - 10, y - 15, 5, 9, 2, '#c8553d'); c.fillRect(x - 1, y - 15, 2, 8); } // pack on the back, one strap
-  }
-  else if (p === 'nurse') { c.fillStyle = '#7ec4c0'; c.fillRect(x - 7, hy - 1, 14, 4); }
-  else if (p === 'runner') { c.fillStyle = '#e0503a'; c.fillRect(x - 8, hy + 3, 16, 3); }
-  ink(c);
 }
 
 function steam(c: Ctx, x: number, y: number, t: number) {

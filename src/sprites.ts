@@ -104,7 +104,7 @@ const idx = (a: readonly string[], v: string) => Math.max(0, a.indexOf(v));
 const rigs = new Map<string, HTMLCanvasElement>();
 
 /** Composites the layer strips for one look + role into a single 20-cell strip, cached. */
-function rig(look: Look, role: Role, seed: number) {
+function rig(look: Look, role: Role, seed: number, persona = '') {
   const s = idx(SHIRTS, look.shirt);
   const bottom = [`legs/${idx(PANTS, look.pants)}`, `skirt/${idx(PANTS, look.pants)}`, `dress/${s}`][look.fit ?? 0];
   const top = role === 'visitor' ? `${GARMENTS[seed % 3]}/${s}` : `shirt/${s}`;
@@ -112,8 +112,10 @@ function rig(look: Look, role: Role, seed: number) {
     'shadow',
     ...(look.fit ? [top, bottom] : [bottom, top]), // skirts sit over the shirt's hem
     { player: 'apron', barista: 'vestTeal', cleaner: 'vestNavy', visitor: '' }[role],
+    persona && `wear/${persona}`, // personas without one are simply missing from the atlas
     `head/${idx(SKINS, look.skin)}`,
     `hair/${look.style}/${idx(HAIRS, look.hair)}`,
+    persona && `hat/${persona}`,
   ];
   const key = layers.join();
   let cv = rigs.get(key);
@@ -128,7 +130,7 @@ function rig(look: Look, role: Role, seed: number) {
   return cv;
 }
 
-export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean }
+export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean; persona?: string }
 
 export const CharacterSpriteRenderer = {
   /** Character standing (or sitting) with feet at (x, y), plus its held item in hand. */
@@ -140,7 +142,7 @@ export const CharacterSpriteRenderer = {
     const [hx, hy] = A.chars.map!.hand?.[dir][frame] ?? [16, 28];
     const item = () => o.held && icon(c, iconFor(o.held), left + hx - 8, top + hy - 14, 16);
     if (dir === 3) item(); // facing away: the item is tucked behind the body
-    c.drawImage(rig(look, o.role, o.seed ?? 0), (dir * FRAMES + frame) * CELL_W, 0, CELL_W, CELL_H, left, top, CELL_W, CELL_H);
+    c.drawImage(rig(look, o.role, o.seed ?? 0, o.persona), (dir * FRAMES + frame) * CELL_W, 0, CELL_W, CELL_H, left, top, CELL_W, CELL_H);
     if (dir !== 3) item();
     return true;
   },

@@ -2053,12 +2053,68 @@ function indexed(prefix, count) {
   return Array.from({ length: count }, (_, i) => prefix + '/' + i);
 }
 
+// Guest persona accessories (persona() in shared/cafe.ts). `wear/` goes over the shirt, under the head; `hat/` over the hair.
+const WEAR = {
+  student(s, { side, back, body }) {
+    const y = 22 + body, [shade, base, light] = ramp('#c8553d');
+    if (back) {
+      rect(s, 10, y, 12, 10, shade);
+      rect(s, 11, y + 1, 10, 8, base);
+      line(s, 11, y + 1, 20, y + 1, light);
+      rect(s, 12, y + 5, 8, 3, shade); // front pocket
+      line(s, 13, y + 5, 18, y + 5, light);
+    } else if (!side) {
+      for (const x of [10, 20]) { rect(s, x, y, 2, 8, shade); line(s, x, y, x, y + 6, base); }
+    } else {
+      const bx = side < 0 ? 22 : 5; // the pack sticks out behind
+      rect(s, bx, y, 5, 9, shade);
+      rect(s, bx + 1, y + 1, 3, 7, base);
+      line(s, bx + 1, y + 1, bx + 3, y + 1, light);
+      line(s, 16 + side * 3, y, 16 + side * 3, y + 7, shade);
+    }
+  },
+  office(s, { side, back, body }) {
+    const x = 16 + side * 4, y = 21 + body, [shade, base, light] = ramp('#a8323a');
+    if (back) { line(s, 11, y + 1, 20, y + 1, shade); line(s, 12, y + 1, 19, y + 1, base); return; } // tie's cord round the collar
+    rect(s, x - 1, y, 3, 2, shade);
+    polygon(s, [[x - 1, y + 2], [x + 1, y + 2], [x + 2, y + 7], [x, y + 9], [x - 2, y + 7]], base);
+    px(s, x, y + 3, light);
+  },
+  builder(s, { body }) {
+    const y = 26 + body;
+    rect(s, 8, y, 16, 2, '#f2c230');
+    line(s, 8, y, 23, y, '#fff2b6');
+  },
+};
+const HATS = {
+  builder(s, { headX: x, headY: y }) {
+    const [shade, base, light] = ramp('#f2c230');
+    for (let dy = 0; dy <= 9; dy++) { // dome, row by row
+      const half = Math.round(Math.sqrt(1 - (dy / 9.5) ** 2) * 10);
+      rect(s, x - half, y + 11 - dy, half * 2 + 1, 1, dy < 2 ? shade : base);
+    }
+    rect(s, x - 12, y + 11, 25, 2, shade); // brim
+    line(s, x - 12, y + 11, x + 12, y + 11, base);
+    line(s, x, y + 3, x, y + 10, light); // ridge
+    line(s, x - 6, y + 5, x - 8, y + 8, light);
+  },
+  nurse: (s, { headX: x, headY: y }) => headband(s, x, y, '#7ec4c0'),
+  runner: (s, { headX: x, headY: y }) => headband(s, x, y, '#e0503a'),
+};
+function headband(s, x, y, color) {
+  const [shade, base, light] = ramp(color);
+  rect(s, x - 10, y + 9, 21, 3, shade);
+  line(s, x - 9, y + 9, x + 9, y + 9, light);
+  line(s, x - 9, y + 10, x + 9, y + 10, base);
+}
+
 const HAIR_STYLE_COUNT = 10;
 const characterNames = [
   'shadow', ...indexed('legs', 5), ...GARMENTS.flatMap((name) => indexed(name, 7)),
   'apron', 'vestTeal', 'vestNavy', ...indexed('head', 5),
   ...Array.from({ length: HAIR_STYLE_COUNT }, (_, i) => indexed('hair/' + i, 7)).flat(),
   ...indexed('skirt', 5), ...indexed('dress', 7),
+  ...Object.keys(WEAR).map((p) => 'wear/' + p), ...Object.keys(HATS).map((p) => 'hat/' + p),
 ];
 const chars = atlas('chars', 640, 40 * characterNames.length, {
   cell: [32, 40],
@@ -2105,6 +2161,8 @@ SHIRTS.forEach((base, i) => characterLayer('dress/' + i, base, skirt, true));
 for (let style = 0; style < HAIR_STYLE_COUNT; style++) {
   HAIRS.forEach((base, i) => characterLayer('hair/' + style + '/' + i, base, hair, style));
 }
+for (const [p, draw] of Object.entries(WEAR)) characterStrip('wear/' + p, (state) => sprite(32, 40, (s) => draw(s, state)));
+for (const [p, draw] of Object.entries(HATS)) characterStrip('hat/' + p, (state) => sprite(32, 40, (s) => draw(s, state)));
 
 const iconNames = [
   'beans', 'grounds', 'portafilter', 'milk', 'steamedMilk', 'emptyCup', 'espresso', 'latte',
