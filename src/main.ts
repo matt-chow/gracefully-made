@@ -82,7 +82,8 @@ const toggleHelp = (on = !helpOpen()) => $('help').classList.toggle('hidden', !o
 addEventListener('pointerdown', wake);
 
 addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement) return;
+  // Only text fields eat keys: a focused checkbox (the phone's Auto-restock) used to swallow every hotkey.
+  if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') return;
   const k = e.key.toLowerCase();
   const wasAmbient = ambientNow;
   wake();
