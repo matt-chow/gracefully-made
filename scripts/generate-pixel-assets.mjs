@@ -2148,8 +2148,10 @@ const propNames = [
   'studyDesk', 'studyPod', 'whiteboard', 'vending', 'coffeeTable', 'conveyor',
   'crashMat', 'boulder', 'holdBin', 'gymBench', 'shoeRack', 'waterCooler',
   'rugRound', 'rugRunner', 'stairsLong', 'stairsShort', 'stairRope', 'stairsDown',
+  'chessTable', 'cardTable', 'jengaTable', 'puzzleTable', 'goTable', 'monstera', 'cactus', 'floorCushion',
+  'fiddleFig', 'plantStand', 'planterBox', 'catBed', 'fireplace', 'piano',
 ];
-const props = atlas('props', 192, 1284);
+const props = atlas('props', 192, 1508);
 const bush = image(32, 32);
 shrub(bush);
 place(props, 'tree', tree(), 0, 0);
@@ -2222,6 +2224,20 @@ for (const [name, x, y, w, h, draw, shadowRadius] of [
   ['stairsShort', 44, 1100, 36, 144, stairsUp, 16],
   ['stairRope', 80, 1100, 48, 28, stairRope, 22],
   ['stairsDown', 128, 1100, 64, 32, stairsDown, 0],
+  ['chessTable', 0, 1284, 52, 48, chessTable, 24],
+  ['cardTable', 52, 1284, 52, 48, cardTable, 24],
+  ['jengaTable', 104, 1284, 52, 48, jengaTable, 24],
+  ['puzzleTable', 0, 1332, 52, 48, puzzleTable, 24],
+  ['goTable', 52, 1332, 52, 48, goTable, 24],
+  ['monstera', 104, 1332, 32, 48, monstera, 12],
+  ['cactus', 136, 1332, 24, 32, cactus, 9],
+  ['floorCushion', 160, 1332, 28, 24, floorCushion, 12],
+  ['fiddleFig', 0, 1380, 36, 60, fiddleFig, 12],
+  ['plantStand', 36, 1380, 44, 44, plantStand, 20],
+  ['planterBox', 80, 1380, 68, 32, planterBox, 32],
+  ['catBed', 148, 1380, 32, 28, catBed, 14],
+  ['fireplace', 0, 1444, 68, 64, fireplace, 32],
+  ['piano', 68, 1444, 60, 60, piano, 28],
 ]) {
   let cell;
   if (shadowRadius > 0) {
@@ -2239,6 +2255,104 @@ for (const [name, x, y, w, h, draw, shadowRadius] of [
     draw(cell);
   }
   place(props, name, cell, x, y);
+}
+
+
+// ───────── more board games, plants and cozy extras ─────────
+function chessTable(s) {
+  tabletop(s, 15, 17, WOOD);
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 6; col++) {
+    const x = 14 - 2 * row + 4 * col, y = 17 + 3 * row;
+    polygon(s, [[x, y], [x + 4, y], [x + 2, y + 3], [x - 2, y + 3]], (row + col) % 2 ? NAVY : '#f5dfae');
+  }
+  for (const [x, y, c] of [[16, 18, GLINT], [24, 18, GLINT], [20, 26, NAVY], [30, 25, NAVY]]) { rect(s, x - 1, y - 5, 3, 5, c); px(s, x, y - 7, c); }
+}
+function cardTable(s) {
+  tabletop(s, 15, 17, WOOD);
+  polygon(s, [[14, 17], [40, 17], [36, 29], [10, 29]], '#2f6b4a');
+  for (let i = 0; i < 4; i++) { rect(s, 16 + i * 5, 19 + (i % 2), 4, 6, GLINT); px(s, 17 + i * 5, 20 + (i % 2), i % 2 ? CARS[0][1] : NAVY); }
+  ellipse(s, 32, 25, 3, 2, BRASS[1]); ellipse(s, 32, 24, 3, 2, BRASS[2]);
+}
+function jengaTable(s) {
+  tabletop(s, 15, 17, WOOD);
+  for (let i = 0; i < 9; i++) rect(s, 22 + (i % 2), 26 - i * 2.5, 9, 2, i % 2 ? '#e6c48a' : '#d4a96a');
+  rect(s, 34, 27, 7, 2, '#e6c48a');
+}
+function puzzleTable(s) {
+  tabletop(s, 15, 17, WOOD);
+  polygon(s, [[14, 18], [34, 18], [31, 28], [11, 28]], '#7ea6b8');
+  polygon(s, [[18, 19], [30, 19], [28, 25], [16, 25]], '#a5b461');
+  for (const [x, y, c] of [[36, 20, '#e0a43a'], [38, 26, '#c8553d'], [9, 25, '#7ea6b8']]) rect(s, x, y, 3, 3, c);
+}
+function goTable(s) {
+  tabletop(s, 15, 17, WOOD);
+  polygon(s, [[14, 17], [36, 17], [33, 29], [11, 29]], '#e6b86a');
+  for (let i = 0; i < 4; i++) line(s, 14 - i * 0.7 + 1, 19 + i * 3, 34 - i * 0.7, 19 + i * 3, '#8f593b');
+  for (const [x, y, c] of [[18, 19, NAVY], [24, 22, GLINT], [28, 25, NAVY], [20, 25, GLINT], [30, 19, GLINT]]) ellipse(s, x, y, 1.5, 1, c);
+  ellipse(s, 40, 24, 3, 2, WALNUT[2]); ellipse(s, 8, 24, 3, 2, WALNUT[2]);
+}
+function pot(s, cx, top, w, h, palette = PAPER) {
+  polygon(s, [[cx - w / 2, top], [cx + w / 2, top], [cx + w / 2 - 2, top + h], [cx - w / 2 + 2, top + h]], palette[1]);
+  rect(s, cx - w / 2, top, w, 2, palette[2]);
+  line(s, cx - w / 2 + 2, top + 3, cx - w / 2 + 3, top + h - 1, palette[0]);
+}
+function monstera(s) {
+  for (const [x, y, r] of [[8, 14, 7], [24, 12, 7], [16, 6, 8], [10, 24, 6], [23, 23, 6]]) {
+    line(s, 16, 36, x, y, LEAVES[1]);
+    ellipse(s, x, y, r, r * 0.8, LEAVES[1]); ellipse(s, x - 1, y - 1, r - 2, r * 0.6, LEAVES[2]);
+    line(s, x - r + 2, y, x, y, LEAVES[0]); line(s, x, y - r * 0.6, x + 1, y, LEAVES[0]);
+  }
+  pot(s, 16, 34, 16, 12, ['#3f4650', '#5d6878', '#8a96a6']);
+}
+function cactus(s) {
+  rect(s, 9, 6, 6, 20, MATCHA[1]); rect(s, 10, 6, 2, 20, MATCHA[2]);
+  rect(s, 4, 12, 4, 3, MATCHA[1]); rect(s, 4, 8, 3, 6, MATCHA[1]); rect(s, 16, 14, 4, 3, MATCHA[1]); rect(s, 17, 10, 3, 6, MATCHA[1]);
+  px(s, 12, 5, '#e889a0'); px(s, 11, 5, '#e889a0');
+  pot(s, 12, 24, 14, 7);
+}
+function fiddleFig(s) {
+  line(s, 18, 50, 18, 10, WOOD[1]);
+  for (let i = 0; i < 9; i++) {
+    const y = 6 + i * 5, x = 18 + (i % 2 ? 7 : -7);
+    ellipse(s, x, y, 6, 4, LEAVES[i % 2 ? 1 : 2]); line(s, 18, y + 2, x, y, LEAVES[0]);
+  }
+  pot(s, 18, 46, 16, 12, ['#7a6a5a', '#c9b48f', '#e8dcc0']);
+}
+function plantStand(s) {
+  for (const [x, y] of [[6, 18], [38, 18]]) rect(s, x - 1, y, 2, 24, WOOD[0]);
+  rect(s, 4, 30, 36, 3, WOOD[1]); rect(s, 4, 18, 36, 3, WOOD[2]);
+  pot(s, 12, 10, 10, 8); pot(s, 32, 22, 10, 8, ['#3f4650', '#5d6878', '#8a96a6']);
+  for (const [x, y] of [[12, 6], [32, 18], [22, 8]]) { ellipse(s, x, y, 6, 4, LEAVES[1]); ellipse(s, x - 1, y - 1, 3, 2, LEAVES[2]); }
+  pot(s, 22, 12, 8, 6, ['#8a3f2c', '#b5543c', '#d97a5a']);
+  for (let i = 0; i < 4; i++) line(s, 30 + i * 2, 24, 28 + i * 3, 34 + i, LEAVES[2]);
+}
+function planterBox(s) {
+  for (let i = 0; i < 12; i++) { const x = 5 + i * 5; line(s, x, 16, x + (i % 3) - 1, 6 + (i % 4), LEAVES[1]); ellipse(s, x + (i % 3) - 1, 5 + (i % 4), 2.5, 2.5, ['#e889a0', '#f5d687', '#fff0f5', '#c8553d'][i % 4]); }
+  obliqueBox(s, 2, 15, 64, 15, 4, WOOD);
+}
+function fireplace(s) {
+  obliqueBox(s, 2, 6, 64, 54, 6, ['#5a4a3e', '#8a7a6a', '#b8a892']);
+  for (let y = 16; y < 56; y += 6) for (let x = 4 + ((y / 6) % 2) * 5; x < 62; x += 10) line(s, x, y, x + 8, y, '#6e5e50');
+  rect(s, 0, 8, 68, 5, WOOD[2]); line(s, 0, 8, 67, 8, GLINT);
+  ellipse(s, 34, 40, 15, 14, NAVY); rect(s, 19, 40, 31, 16, NAVY);
+  rect(s, 24, 50, 20, 3, WOOD[1]); rect(s, 26, 47, 16, 3, WOOD[0]);
+  for (const x of [12, 54]) { rect(s, x - 2, 0, 4, 8, '#f4ead5'); }
+}
+function piano(s) {
+  obliqueBox(s, 3, 6, 54, 50, 8, WALNUT);
+  rect(s, 6, 30, 48, 8, GLINT);
+  for (let x = 8; x < 54; x += 4) { line(s, x, 30, x, 37, '#c9b48f'); if (x % 8) rect(s, x + 1, 30, 2, 4, NAVY); }
+  rect(s, 18, 14, 22, 10, '#f5dfae'); line(s, 20, 17, 37, 17, NAVY); line(s, 20, 20, 33, 20, NAVY);
+  rect(s, 46, 4, 4, 6, BRASS[2]);
+}
+function floorCushion(s) {
+  ellipse(s, 14, 15, 12, 7, OXBLOOD[1]); ellipse(s, 13, 13, 9, 5, OXBLOOD[2]); px(s, 14, 15, OXBLOOD[0]);
+}
+function catBed(s) {
+  ellipse(s, 16, 18, 14, 7, VELVET[1]); ellipse(s, 16, 17, 10, 4, '#f4ead5');
+  ellipse(s, 16, 14, 7, 4, '#e0a43a'); ellipse(s, 21, 12, 4, 3, '#e0a43a');
+  polygon(s, [[19, 10], [20, 7], [21, 10]], '#e0a43a'); polygon(s, [[22, 10], [23, 7], [24, 10]], '#e0a43a');
+  line(s, 19, 12, 20, 12, NAVY); line(s, 10, 16, 8, 12, '#e0a43a');
 }
 
 function panelAtlas(name, selected) {
