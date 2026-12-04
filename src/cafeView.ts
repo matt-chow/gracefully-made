@@ -46,7 +46,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
   out.push({ y: COUNTER.y + COUNTER.h, draw: () => counter(c, s) });
 
   out.push(...furnitureProps(c, s, 'cafe', t));
-  for (const seat of seats(s)) if (seat.dir === undefined) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
+  for (const seat of seats(s)) if (!seat.key.startsWith('nook:')) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
   for (const m of s.mugs) out.push({ y: m.y + 0.7, draw: () => mug(c, m.x * T, m.y * T - 0.5 * T) });
 
   for (const b of s.boxes) out.push({ y: b.y, draw: () => crate(c, b.x * T, b.y * T, b.item) });
