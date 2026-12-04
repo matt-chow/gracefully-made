@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 const NAVY = '#141322';
 const GLINT = '#fff8e6';
-const SHADOW = '#00000050';
+const SHADOW = '#14132250';
 // Each ramp runs from shade to base to light.
 const STEEL = ['#526278', '#899fb0', '#c9dde0'];
 const CERAMIC = ['#8d9bb0', '#d5dfe3', '#f6f1df'];
@@ -21,15 +21,6 @@ const CARS = [
   ['#3b4579', '#5b6fb5', '#8f9fda'],
   ['#a99d99', '#f2ede1', '#fff9e9'],
 ];
-const PEOPLE = [
-  [['#a65d51', '#db9272', '#f6b58c'], ['#422936', '#67383a', '#955346'], CARS[1]],
-  [['#643e42', '#995f4d', '#c2815c'], ['#211a2c', '#39263a', '#573b52'], CARS[2]],
-  [['#ad6f62', '#e0a181', '#ffca9a'], ['#815143', '#ba8755', '#e8b974'], CARS[3], CARS[0]],
-  [['#825044', '#b47456', '#dfa178'], ['#302334', '#523044', '#794857'], CARS[0]],
-  [['#b07062', '#e9ac8e', '#ffd3a6'], ['#545568', '#85838e', '#b9afb0'], CARS[1], CARS[3]],
-  [['#57333d', '#845043', '#b07558'], ['#37253a', '#593447', '#875069'], CARS[4]],
-];
-
 const image = (w, h) => ({ w, h, data: Buffer.alloc(w * h * 4) });
 const colors = new Map();
 
@@ -136,15 +127,19 @@ function beans(s) {
 }
 
 function grounds(s) {
-  polygon(s, [[8, 20], [11, 15], [14, 14], [16, 9], [19, 12], [21, 17], [24, 20], [22, 24], [10, 24]], COFFEE[0]);
-  polygon(s, [[9, 21], [12, 16], [15, 15], [16, 10], [19, 13], [21, 18], [23, 21], [17, 23]], COFFEE[1]);
+  rect(s, 7, 14, 19, 5, COFFEE[0]);
+  ellipse(s, 16, 19, 9, 5, COFFEE[0]);
+  ellipse(s, 16, 14, 9, 5, COFFEE[1]);
   const random = seeded(14);
-  for (let y = 12; y < 23; y++) {
-    for (let x = 9; x < 24; x++) {
-      if (opaque(s, x, y) && random() < 0.26) px(s, x, y, COFFEE[2]);
+  for (let y = 10; y < 19; y++) {
+    for (let x = 8; x < 25; x++) {
+      if (((x - 16) / 8) ** 2 + ((y - 14) / 4) ** 2 < 1 && random() < 0.32) {
+        px(s, x, y, COFFEE[2]);
+      }
     }
   }
-  px(s, 15, 15, PAPER[2]);
+  line(s, 9, 13, 12, 11, COFFEE[2]);
+  px(s, 12, 11, PAPER[2]);
 }
 
 function portafilter(s) {
@@ -201,8 +196,10 @@ const emptyCup = (s) => mug(s, STEEL);
 const espresso = (s) => mug(s, COFFEE, true);
 function latte(s) {
   mug(s, FOAM);
-  rect(s, 12, 8, 4, 1, CERAMIC[2]);
-  rect(s, 13, 9, 2, 1, CERAMIC[2]);
+  line(s, 11, 8, 14, 9, CERAMIC[2]);
+  line(s, 17, 8, 14, 9, CERAMIC[2]);
+  line(s, 12, 9, 14, 10, CERAMIC[2]);
+  line(s, 16, 9, 14, 10, CERAMIC[2]);
   px(s, 14, 10, CERAMIC[2]);
 }
 const matcha = (s) => mug(s, MATCHA);
@@ -271,61 +268,6 @@ function icon(draw) {
   return result;
 }
 
-function character([skin, hair, outfit, hat], facing, frame) {
-  const result = image(32, 48);
-  const s = image(32, 48);
-  const side = facing === 1 ? -1 : facing === 2 ? 1 : 0;
-  const back = facing === 3;
-  const head = 16 + side;
-  ellipse(result, 16, 45, 12, 2, SHADOW);
-
-  const stride = frame ? 2 : 0;
-  for (const sign of [-1, 1]) {
-    const foot = 16 + sign * (side ? 2 + stride : 4);
-    const end = (sign === -1) === Boolean(frame) ? 44 : 42;
-    rect(s, foot - 2, 35, 5, end - 35, '#384057');
-    ellipse(s, foot, end - 1, 2.5, 1, '#2b2538');
-    px(s, foot - 1, end - 1, '#686578');
-  }
-  ellipse(s, 16, 31, 8, 8, outfit[0]);
-  ellipse(s, 15, 29, 7, 7, outfit[1]);
-  line(s, 11, 27, 10, 32, outfit[2]);
-  dither(s, 14, 34, 6, 2, outfit[0]);
-  const arm = side ? 16 - side * 4 : 8;
-  const armY = frame ? 33 : 31;
-  ellipse(s, arm, armY - 2, 3, 4, outfit[0]);
-  ellipse(s, arm - 1, armY, 2, 2, skin[1]);
-  if (!side) ellipse(s, 23, frame ? 30 : 33, 2, 3, skin[0]);
-  ellipse(s, head, 16, 10, 11, hair[0]);
-  if (back) {
-    ellipse(s, head - 1, 15, 8, 9, hair[1]);
-    line(s, head - 6, 11, head - 2, 8, hair[2]);
-    line(s, head + 2, 14, head + 3, 22, hair[0]);
-    rect(s, head - 2, 25, 5, 2, skin[0]);
-  } else {
-    ellipse(s, head + side * 2, 18, side ? 8 : 9, 8, skin[0]);
-    ellipse(s, head + side * 2 - 1, 17, side ? 7 : 8, 7, skin[1]);
-    line(s, head - 4, 19, head - 3, 21, skin[2]);
-    ellipse(s, head - side * 2, 11, 8, 5, hair[1]);
-    line(s, head - 6, 10, head - 2, 8, hair[2]);
-    if (side) {
-      rect(s, head + side * 5, 16, 2, 2, NAVY);
-    } else {
-      rect(s, head - 5, 16, 2, 2, NAVY);
-      rect(s, head + 3, 16, 2, 2, NAVY);
-    }
-    rect(s, head + side * 6 - 1, 22, 2, 1, skin[0]);
-  }
-  if (hat) {
-    ellipse(s, head, 9, 10, 5, hat[0]);
-    ellipse(s, head - 1, 8, 8, 4, hat[1]);
-    line(s, head - 6, 7, head - 3, 5, hat[2]);
-    rect(s, head + (side < 0 ? -11 : -7), 11, back ? 14 : 18, 2, hat[2]);
-  }
-  outlined(result, s);
-  return result;
-}
-
 function texture(s, seed, ramp, density) {
   const random = seeded(seed);
   rect(s, 0, 0, 32, 32, ramp[1]);
@@ -342,10 +284,13 @@ function wrapPx(s, x, y, color) {
   px(s, (x + 32) % 32, (y + 32) % 32, color);
 }
 
-function brick(s) {
+function brick(s, dark = false) {
+  const [mortar, shade, light, ...reds] = dark
+    ? ['#322632', '#493141', '#876273', '#624552', '#70505e', '#795360']
+    : ['#402b35', '#673c3b', '#bc745c', '#83473e', '#995446', '#a65b4a'];
   const random = seeded(23);
-  rect(s, 0, 0, 32, 32, '#402b35');
-  const reds = ['#83473e', '#995446', '#a65b4a'];
+  rect(s, 0, 0, 32, 32, mortar);
+
   for (let row = 0; row < 4; row++) {
     for (let column = 0; column < 2; column++) {
       const start = column * 16 - 8 * (row % 2);
@@ -353,7 +298,7 @@ function brick(s) {
       for (let y = 1; y < 8; y++) {
         for (let x = 1; x < 16; x++) {
           const worn = random();
-          const color = y === 1 || worn < 0.05 ? '#bc745c' : y === 7 || worn > 0.89 ? '#673c3b' : base;
+          const color = y === 1 || worn < 0.05 ? light : y === 7 || worn > 0.89 ? shade : base;
           wrapPx(s, start + x, row * 8 + y, color);
         }
       }
@@ -482,29 +427,12 @@ function car(paint) {
   return result;
 }
 
-function panel(selected) {
-  const s = image(24, 24);
-  const light = selected ? '#e0a43a' : '#879bb3';
-  const corner = selected ? '#f7cf71' : '#becad6';
-  rect(s, 0, 0, 24, 24, NAVY);
-  rect(s, 2, 2, 20, 20, '#293449');
-  rect(s, 2, 2, 20, 3, light);
-  rect(s, 2, 2, 3, 20, light);
-  line(s, 3, 3, 20, 3, corner);
-  line(s, 3, 3, 3, 20, corner);
-  rect(s, 5, 5, 14, 14, '#52617a');
-  rect(s, 6, 6, 13, 13, '#3d4a63');
-  line(s, 6, 19, 19, 19, NAVY);
-  line(s, 19, 6, 19, 19, NAVY);
-  return s;
-}
-
 function tree() {
   const result = image(64, 96);
   const s = image(64, 96);
   ellipse(result, 32, 91, 24, 4, SHADOW);
-  polygon(s, [[29, 49], [36, 49], [36, 78], [38, 86], [43, 92], [32, 92], [29, 90], [21, 92], [26, 85]], WOOD[0]);
-  polygon(s, [[30, 52], [34, 54], [33, 78], [35, 87], [37, 91], [31, 88], [25, 90], [29, 82]], WOOD[1]);
+  polygon(s, [[29, 49], [36, 49], [36, 78], [38, 86], [43, 91], [32, 91], [29, 89], [21, 91], [26, 85]], WOOD[0]);
+  polygon(s, [[30, 52], [34, 54], [33, 78], [35, 87], [37, 90], [31, 88], [25, 89], [29, 82]], WOOD[1]);
   line(s, 30, 68, 29, 85, WOOD[2]);
   line(s, 32, 72, 33, 83, WOOD[0]);
   ellipse(s, 32, 37, 27, 26, LEAVES[0]);
@@ -558,51 +486,1855 @@ function png(s) {
   return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND')]);
 }
 
-const icons = image(384, 32);
-const iconDrawers = [beans, grounds, portafilter, milk, steamedMilk, emptyCup, espresso, latte, matcha, iced, dirtyMug, sponge];
-iconDrawers.forEach((draw, i) => blit(icons, icon(draw), i * 32));
 
-const chars = image(256, 288);
-PEOPLE.forEach((person, row) => {
-  for (let facing = 0; facing < 4; facing++) {
-    for (let frame = 0; frame < 2; frame++) {
-      blit(chars, character(person, facing, frame), (facing * 2 + frame) * 32, row * 48);
+const PANTS = ['#2e3b55', '#4a3a2c', '#5e6b45', '#262226', '#8a8f99'];
+const SHIRTS = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#f2ede1', '#2f3a3f'];
+const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];
+const HAIRS = ['#2b1d16', '#5a3420', '#a0612f', '#e3b25a', '#c94f3b', '#6f6a7a', '#3f6fb3'];
+const GARMENTS = ['shirt', 'hoodie', 'jacket', 'sweater'];
+const OVERLAYS = { apron: '#efe4cc', vestTeal: '#2f8f86', vestNavy: '#2e3b6b' };
+const DIRS = 4;
+const FRAMES = 5;
+
+function mix(a, b, weight) {
+  const from = Buffer.from(a.slice(1), 'hex');
+  const to = Buffer.from(b.slice(1), 'hex');
+  return '#' + Buffer.from(Array.from(from, (value, i) =>
+    Math.round(value + (to[i] - value) * weight))).toString('hex');
+}
+
+function ramp(base) {
+  return [mix(base, '#362137', 0.33), base, mix(base, '#fff0c9', 0.26)];
+}
+
+function sprite(w, h, draw, shadow) {
+  const result = image(w, h);
+  const art = image(w, h);
+  if (shadow) ellipse(result, ...shadow, SHADOW);
+  draw(art);
+  outlined(result, art);
+  return result;
+}
+
+function pose(dir, frame) {
+  const side = [0, -1, 1, 0][dir];
+  const seated = frame === 4;
+  const stride = [0, 1, 0, -1, 0][frame];
+  const body = seated ? 5 : 0;
+  const hands = [
+    [side ? 16 - side * 5 : 8, 29 + body - stride],
+    [side ? 16 + side * 6 : 24, 29 + body + stride],
+  ];
+  return {
+    side, seated, stride, body, hands, passing: frame === 2,
+    back: dir === 3,
+    headX: 16 + side * 2,
+    headY: body - Math.abs(stride),
+  };
+}
+
+function legs(s, { side, seated, stride, passing }, [shade, base, light]) {
+  for (const sign of [-1, 1]) {
+    const step = stride * sign;
+    const x = 16 + sign * (seated ? 5 : 2) + side * step * 3;
+    const bottom = seated ? 37 : 35 + step - Number(passing && sign === -1);
+    rect(s, x - 2, bottom - (seated ? 4 : 7), 5, seated ? 4 : 7, shade);
+    rect(s, x - 2, bottom - (seated ? 4 : 7), 3, seated ? 3 : 6, base);
+    px(s, x - 2, bottom - 3, light);
+    rect(s, x - 2 + Math.min(side, 0), bottom - 1, 5 + Math.abs(side), 2, '#282538');
+    px(s, x - 2, bottom - 1, '#615565');
+  }
+}
+
+const TIGHTS = ramp('#3a3046');
+const BOW = '#e0708f';
+
+/** Skirt (or a dress's long skirt) over dark tights. */
+function skirt(s, state, [shade, base, light], long) {
+  legs(s, state, TIGHTS);
+  const { side, back, body, seated } = state;
+  // Drawn over the shirt (see rig() in src/sprites.ts), so it starts at the waist.
+  const top = 28 + body, hem = seated ? 36 : long ? 36 : 35;
+  polygon(s, [[9, top], [23, top], [27, hem], [5, hem]], shade);
+  polygon(s, [[10, top], [22, top], [25, hem - 1], [7, hem - 1]], base);
+  line(s, 9, top, 22, top, shade);
+  line(s, 10, top + 1, 9, hem - 2, light);
+  if (!back) for (const x of [13, 16, 19]) line(s, x, top + 2, x + side, hem - 1, shade);
+}
+
+function torso(s, { side, back, body }, [shade, base, light], garment) {
+  const y = 21 + body;
+  if (garment === 'hoodie') ellipse(s, 16 - side * 3, y, 7, 3, shade);
+  polygon(s, [[10, y], [22, y], [25, y + 4], [24, y + 8], [21, y + 11],
+    [11, y + 11], [8, y + 8], [7, y + 4]], shade);
+  polygon(s, [[10, y], [21, y], [23, y + 4], [21, y + 8], [11, y + 9],
+    [9, y + 7], [8, y + 4]], base);
+  line(s, 10, y + 2, 9, y + 5, light);
+  line(s, 11, y + 7, 11, y + 9, shade);
+  const front = 16 + side * 4;
+  if (garment === 'jacket' && !back) {
+    rect(s, front - 2, y + 3, 4, 7, shade);
+    rect(s, front - 1, y + 3, 2, 7, '#dfceb5');
+    line(s, front - 4, y + 2, front - 2, y + 5, light);
+    line(s, front + 3, y + 3, front + 2, y + 5, light);
+  }
+  if (garment === 'hoodie' && !back) {
+    rect(s, front - 3, y + 7, 6, 2, shade);
+    rect(s, front - 2, y + 7, 4, 1, light);
+    px(s, front - 2, y + 5, '#f2ede1');
+    px(s, front + 1, y + 6, '#f2ede1');
+  }
+  if (garment === 'sweater') {
+    dither(s, 12, y + 4, 8, 4, light);
+    dither(s, 11, y + 9, 10, 2, base);
+    px(s, 9, y + 6, light);
+    px(s, 22, y + 6, light);
+  }
+}
+
+function overlay(s, { side, back, body }, [shade, base, light], name) {
+  const x = 16 + side * 3;
+  const y = 23 + body;
+  if (name === 'apron') {
+    if (back) {
+      line(s, 12, y, 20, y + 6, base);
+      line(s, 20, y, 12, y + 6, light);
+      rect(s, 10, y + 7, 12, 1, base);
+      rect(s, 15, y + 7, 3, 2, light);
+      return;
+    }
+    line(s, x - 3, y + 3, x - 2, y - 1, light);
+    line(s, x + 2, y - 1, x + 3, y + 3, base);
+    polygon(s, [[x - 3, y + 2], [x + 3, y + 2], [x + 5, y + 9], [x - 5, y + 9]], base);
+    rect(s, x - 1, y + 6, 5, 2, shade);
+    rect(s, x - 1, y + 6, 5, 1, light);
+  } else {
+    polygon(s, [[x - 5, y], [x + 4, y], [x + 6, y + 8], [x - 6, y + 8]], shade);
+    rect(s, x - 4, y + 1, 8, 6, base);
+    line(s, x - 4, y + 1, x - 5, y + 6, light);
+    if (!back) {
+      line(s, x, y + 3, x, y + 7, shade);
+      px(s, x + 2, y + 5, light);
     }
   }
+}
+
+function head(s, { side, back, headX: x, headY: y, hands }, [shade, base, light]) {
+  polygon(s, [[x - 5, y + 4], [x + 5, y + 4], [x + 9, y + 8], [x + 10, y + 16],
+    [x + 8, y + 21], [x + 4, y + 23], [x - 5, y + 23], [x - 9, y + 20],
+    [x - 10, y + 16], [x - 9, y + 8]], shade);
+  polygon(s, [[x - 5, y + 5], [x + 4, y + 5], [x + 8, y + 9], [x + 9, y + 16],
+    [x + 6, y + 21], [x - 5, y + 21], [x - 8, y + 18], [x - 9, y + 12],
+    [x - 8, y + 8]], base);
+  line(s, x - 7, y + 10, x - 8, y + 15, light);
+  if (!back) {
+    for (const eye of side ? [x + side * 4 - 1] : [x - 5, x + 3]) {
+      rect(s, eye, y + 16, 2, 3, NAVY);
+    }
+    px(s, x - 6, y + 19, mix(base, '#d77865', 0.32));
+    px(s, x + 6, y + 19, mix(base, '#d77865', 0.32));
+    line(s, x + side * 4 - 1, y + 20, x + side * 4, y + 20, shade);
+  }
+  for (const [hx, hy] of hands) {
+    rect(s, hx - 1, hy - 1, 3, 3, shade);
+    rect(s, hx - 1, hy - 1, 2, 2, base);
+    px(s, hx - 1, hy - 1, light);
+  }
+}
+
+function hair(s, { side, back, headX: x, headY: y }, [shade, base, light], style) {
+  if (style === 1 || style === 9) {
+    for (const sign of [-1, 1]) {
+      const edge = x + (side === sign ? 10 : 9) * sign;
+      ellipse(s, edge, y + 18, 3, 9, shade);
+      line(s, edge - 1, y + 13, edge - 1, y + 24, base);
+    }
+  }
+  if (back && style !== 4 && style !== 5) {
+    ellipse(s, x, y + 13, 9, 9, shade);
+    ellipse(s, x - 1, y + 12, 8, 8, base);
+    line(s, x + 4, y + 14, x + 4, y + 19, shade);
+  }
+  if (back && (style === 4 || style === 5)) {
+    ellipse(s, x, y + 10, 9, 6, shade);
+    rect(s, x - 6, y + 12, 12, 2, base);
+  }
+  const top = style === 4 ? 7 : 8;
+  ellipse(s, x, y + top, 10, 4, shade);
+  ellipse(s, x - 1, y + top - 1, 8, 3, base);
+  line(s, x - 6, y + top - 2, x - 2, y + top - 3, light);
+  px(s, x - 5, y + top - 2, mix(light, GLINT, 0.22));
+  if (style <= 2 || style >= 7) {
+    const temple = side ? x - side * 8 : x - 8;
+    line(s, temple, y + 11, temple, y + 16, shade);
+  }
+  if (style === 3) {
+    polygon(s, [[x - 9, y + 9], [x - 7, y + 3], [x - 4, y + 5], [x - 1, y + 2],
+      [x + 2, y + 5], [x + 6, y + 4], [x + 9, y + 9]], base);
+    line(s, x - 7, y + 5, x - 5, y + 7, light);
+    px(s, x - 1, y + 3, light);
+  }
+  if (style === 4) {
+    dither(s, x - 5, y + 6, 10, 4, light);
+    rect(s, x - 9, y + 11, 19, 2, '#efe4cc');
+    rect(s, x - 8, y + 13, 17, 1, '#b7a791');
+  }
+  if (style === 5) {
+    const brim = x + (side < 0 ? -12 : -5);
+    rect(s, brim, y + 12, back ? 11 : 12, 2, base);
+    if (!back) line(s, brim, y + 12, brim + 7, y + 12, light);
+    if (back) rect(s, x - 3, y + 12, 7, 2, shade);
+    px(s, x - 1, y + 4, light);
+  }
+  if (style === 7 && (side || back)) { // ponytail swinging behind the head
+    const tx = back ? x : x - side * 10;
+    ellipse(s, tx, y + 16, 3, 7, shade);
+    line(s, tx - 1, y + 11, tx - 1, y + 21, base);
+    rect(s, tx - 2, y + 9, 4, 2, BOW);
+  }
+  if (style === 8) for (const sign of [-1, 1]) { // pigtails
+    const px0 = x + sign * 11;
+    ellipse(s, px0, y + 17, 3, 5, shade);
+    ellipse(s, px0, y + 16, 2, 4, base);
+    rect(s, px0 - 2, y + 11, 4, 2, BOW);
+  }
+  if (style === 9) { // long hair with a bow
+    const bx = x + 4, by = y + 5;
+    polygon(s, [[bx - 4, by - 2], [bx, by], [bx - 4, by + 2]], BOW);
+    polygon(s, [[bx + 4, by - 2], [bx, by], [bx + 4, by + 2]], BOW);
+    px(s, bx, by, mix(BOW, '#fff0c9', 0.4));
+  }
+  if (style === 2) { // round topknot, nudged toward the back of the head in profile
+    const bx = x - side * 4, by = y + 4; // top outline clips by 1px on the bob frames (headY -1); no more headroom in the 40px cell
+    ellipse(s, bx, by, 4, 3, mix(shade, NAVY, 0.55)); // dark rim separates the ball from the cap
+    ellipse(s, bx, by, 3, 2, base);
+    px(s, bx - 1, by - 1, light);
+    px(s, bx - 2, by, light);
+    px(s, bx + 1, by + 1, shade); // swirl of the twist
+    rect(s, bx - 2, by + 3, 5, 1, mix(shade, NAVY, 0.55)); // hair tie
+  }
+  if (style === 6) {
+    line(s, x - 7, y + 10, x + 1, y + 6, light);
+    line(s, x - 4, y + 11, x + 5, y + 7, light);
+    line(s, x - 5, y + 9, x - 2, y + 8, mix(light, GLINT, 0.48));
+  }
+}
+
+
+function espressoTin(s) {
+  const [shade, base, light] = CARS[2];
+  rect(s, 9, 10, 14, 11, base);
+  ellipse(s, 16, 21, 7, 4, shade);
+  ellipse(s, 16, 19, 7, 3, base);
+  rect(s, 19, 11, 4, 10, shade);
+  rect(s, 10, 12, 2, 8, light);
+  ellipse(s, 16, 10, 8, 4, light);
+  ellipse(s, 16, 10, 5, 2, base);
+  rect(s, 13, 14, 6, 5, '#f2e2b7');
+  ellipse(s, 16, 16, 2, 1, COFFEE[0]);
+  px(s, 10, 9, GLINT);
+}
+
+function dirtyDishes(s) {
+  ellipse(s, 16, 22, 10, 4, CERAMIC[0]);
+  ellipse(s, 16, 20, 10, 4, CERAMIC[2]);
+  ellipse(s, 16, 20, 7, 2, CERAMIC[1]);
+  ellipse(s, 16, 17, 9, 4, CERAMIC[0]);
+  ellipse(s, 16, 15, 9, 4, CERAMIC[2]);
+  ellipse(s, 15, 15, 6, 2, FOAM[1]);
+  rect(s, 12, 8, 9, 6, CERAMIC[1]);
+  ellipse(s, 16, 8, 5, 3, CERAMIC[2]);
+  ellipse(s, 16, 8, 3, 1, COFFEE[1]);
+  rect(s, 18, 10, 2, 3, FOAM[0]);
+  px(s, 12, 7, GLINT);
+}
+
+function chocolate(s) {
+  rect(s, 9, 6, 14, 20, COFFEE[0]);
+  for (const x of [10, 16]) {
+    for (const y of [7, 12, 17, 22]) {
+      rect(s, x, y, 5, 3, COFFEE[1]);
+      line(s, x, y, x + 3, y, COFFEE[2]);
+    }
+  }
+  polygon(s, [[9, 17], [13, 19], [17, 18], [23, 21], [23, 26], [9, 26]], CARS[0][0]);
+  line(s, 10, 21, 19, 24, CARS[0][2]);
+  px(s, 10, 7, GLINT);
+}
+
+function pastry(s) {
+  polygon(s, [[5, 21], [7, 14], [11, 10], [19, 9], [24, 12], [27, 20],
+    [24, 23], [20, 20], [15, 18], [10, 21], [7, 24]], PAPER[0]);
+  for (const [x, y, rx, ry] of [[10, 16, 4, 5], [15, 14, 5, 5], [21, 15, 4, 5], [24, 18, 2, 3]]) {
+    ellipse(s, x, y, rx, ry, PAPER[1]);
+    line(s, x - 2, y - 1, x, y - 3, PAPER[2]);
+  }
+  dither(s, 12, 16, 7, 2, PAPER[2]);
+  px(s, 14, 11, GLINT);
+}
+
+function syrup(s) {
+  polygon(s, [[13, 9], [19, 9], [19, 12], [22, 15], [22, 24], [20, 26],
+    [12, 26], [10, 24], [10, 15], [13, 12]], PAPER[0]);
+  rect(s, 12, 15, 8, 9, PAPER[1]);
+  rect(s, 12, 15, 2, 8, PAPER[2]);
+  rect(s, 13, 17, 7, 5, '#e6d9a9');
+  px(s, 15, 19, COFFEE[1]);
+  rect(s, 14, 5, 4, 5, STEEL[0]);
+  rect(s, 14, 5, 8, 2, STEEL[1]);
+  px(s, 14, 5, GLINT);
+}
+
+function cups(s) {
+  polygon(s, [[9, 8], [23, 8], [20, 25], [12, 25]], CERAMIC[1]);
+  polygon(s, [[19, 9], [23, 8], [20, 25], [17, 25]], CERAMIC[0]);
+  for (const y of [8, 12, 16, 20]) line(s, 9 + (y - 8) / 4, y, 23 - (y - 8) / 4, y, CERAMIC[2]);
+  ellipse(s, 16, 8, 7, 3, CERAMIC[2]);
+  ellipse(s, 16, 8, 5, 1, PAPER[1]);
+  px(s, 11, 7, GLINT);
+}
+
+function mop(s) {
+  rect(s, 15, 4, 3, 17, WOOD[0]);
+  rect(s, 15, 4, 1, 16, WOOD[2]);
+  rect(s, 13, 17, 7, 4, STEEL[1]);
+  polygon(s, [[13, 20], [20, 20], [24, 26], [21, 28], [11, 28], [8, 26]], CERAMIC[0]);
+  for (const x of [10, 13, 16, 19, 22]) line(s, Math.round((x + 16) / 2), 21, x, 26, CERAMIC[2]);
+  px(s, 13, 18, GLINT);
+}
+
+function siding(s) {
+  for (let y = 0; y < 32; y += 8) {
+    rect(s, 0, y, 32, 1, '#14132252');
+    rect(s, 0, y + 1, 32, 1, '#fff0cf43');
+    rect(s, 0, y + 7, 32, 1, '#14132220');
+  }
+}
+
+function parkingBay(s) {
+  asphalt(s);
+  rect(s, 0, 0, 3, 32, '#9d9997');
+  rect(s, 0, 0, 2, 32, '#e8dfcb');
+  dither(s, 1, 0, 1, 32, '#c8bfb0');
+}
+
+function dirtEdge(s) {
+  const soil = image(32, 32);
+  dirt(soil);
+  grass(s);
+  for (let x = 0; x < 32; x++) {
+    const edge = Math.round(16 + 2 * Math.sin(x * Math.PI / 8) + Math.cos(x * Math.PI / 4));
+    for (let y = edge + (x % 2); y < 32; y++) {
+      const offset = (y * 32 + x) * 4;
+      soil.data.copy(s.data, offset, offset, offset + 4);
+    }
+    px(s, x, edge - 1, '#405b3d');
+  }
+}
+
+function planks(s) {
+  const random = seeded(53);
+  for (let y = 0; y < 32; y += 8) {
+    const start = (y / 8 % 2) * 8;
+    for (let board = 0; board < 2; board++) {
+      const x = start + board * 16;
+      const base = ['#a56c49', '#b87b53', '#ad714e'][Math.floor(random() * 3)];
+      for (let dx = 0; dx < 16; dx++) {
+        for (let dy = 0; dy < 8; dy++) {
+          const color = dy === 0 || dx === 0 ? '#67443b' : dy === 1 ? '#d09a6a' : base;
+          wrapPx(s, x + dx, y + dy, color);
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        const grainX = x + 2 + Math.floor(random() * 9);
+        const grainY = y + 2 + Math.floor(random() * 5);
+        for (let j = 0; j < 4; j++) wrapPx(s, grainX + j, grainY, mix(base, WOOD[0], 0.25));
+      }
+    }
+  }
+}
+
+function checker(s) {
+  for (const y of [0, 16]) {
+    for (const x of [0, 16]) {
+      const [shade, base, light] = x === y
+        ? ['#b5a48d', '#ede0c5', '#fbefd6'] : ['#23212d', '#36323d', '#4d4651'];
+      rect(s, x, y, 16, 16, shade);
+      rect(s, x, y, 15, 15, light);
+      rect(s, x + 1, y + 1, 14, 14, base);
+      dither(s, x + 11, y + 13, 3, 2, shade);
+    }
+  }
+}
+
+function wallpaper(s) {
+  texture(s, 54, ['#e3cfad', '#efdfc1', '#f9ead0'], 0.065);
+  for (let x = 3; x < 32; x += 8) {
+    rect(s, x, 0, 1, 32, '#e6d3b3');
+    rect(s, x + 1, 0, 1, 32, '#f7e8cb');
+  }
+}
+
+function windowSprite(lit) {
+  const glass = lit ? ['#a46c4c', '#e7ad61', '#f5cf87'] : ['#2b354e', '#425974', '#638095'];
+  return sprite(32, 32, (s) => {
+    rect(s, 5, 4, 22, 22, WOOD[0]);
+    rect(s, 6, 5, 20, 19, WOOD[2]);
+    for (const x of [8, 17]) {
+      rect(s, x, 7, 7, 16, glass[0]);
+      rect(s, x, 7, 6, 14, glass[1]);
+      line(s, x, 13, x + 5, 8, glass[2]);
+      line(s, x, 16, x + 5, 11, glass[2]);
+    }
+    rect(s, 3, 25, 26, 4, WOOD[1]);
+    rect(s, 3, 25, 25, 1, WOOD[2]);
+    px(s, 9, 9, lit ? GLINT : STEEL[2]);
+  });
+}
+
+function door() {
+  return sprite(32, 48, (s) => {
+    rect(s, 5, 4, 22, 41, WOOD[0]);
+    rect(s, 6, 5, 20, 39, WOOD[2]);
+    rect(s, 8, 7, 16, 36, WOOD[1]);
+    rect(s, 10, 9, 12, 18, WOOD[0]);
+    rect(s, 11, 10, 10, 16, '#af865e');
+    line(s, 11, 18, 19, 10, '#e7c58e');
+    line(s, 13, 21, 20, 14, '#d0a574');
+    rect(s, 10, 32, 12, 9, WOOD[0]);
+    rect(s, 11, 32, 10, 7, WOOD[2]);
+    rect(s, 12, 33, 8, 5, WOOD[1]);
+    rect(s, 20, 28, 3, 2, '#e0a43a');
+    px(s, 20, 28, GLINT);
+    rect(s, 5, 43, 22, 2, STEEL[0]);
+  });
+}
+
+function lamp() {
+  return sprite(16, 96, (s) => {
+    rect(s, 6, 19, 4, 70, STEEL[0]);
+    rect(s, 6, 19, 1, 69, STEEL[1]);
+    rect(s, 5, 84, 6, 6, STEEL[0]);
+    rect(s, 3, 89, 10, 3, STEEL[0]);
+    rect(s, 3, 89, 8, 1, STEEL[1]);
+    polygon(s, [[2, 11], [13, 11], [11, 23], [5, 23]], '#a8754c');
+    polygon(s, [[3, 12], [12, 12], [10, 21], [5, 21]], '#f7cf71');
+    rect(s, 5, 13, 2, 6, '#fff2b6');
+    line(s, 10, 12, 9, 21, '#c48950');
+    polygon(s, [[2, 11], [5, 7], [7, 6], [10, 7], [13, 11], [13, 13], [2, 13]], STEEL[0]);
+    line(s, 4, 10, 7, 7, STEEL[2]);
+    px(s, 5, 14, GLINT);
+  }, [8, 92, 7, 2]);
+}
+
+function crate() {
+  return sprite(32, 32, (s) => {
+    polygon(s, [[4, 11], [12, 5], [28, 7], [28, 23], [20, 28], [4, 26]], WOOD[0]);
+    polygon(s, [[4, 11], [12, 5], [28, 7], [20, 13]], WOOD[2]);
+    polygon(s, [[4, 12], [20, 14], [20, 27], [4, 25]], WOOD[1]);
+    polygon(s, [[21, 14], [27, 9], [27, 23], [21, 27]], '#895a43');
+    line(s, 5, 12, 12, 6, '#d49868');
+    line(s, 9, 11, 16, 6, WOOD[1]);
+    line(s, 15, 12, 22, 7, WOOD[1]);
+    for (const y of [16, 20, 24]) line(s, 5, y, 19, y + 2, WOOD[0]);
+    line(s, 7, 14, 17, 25, WOOD[2]);
+    px(s, 7, 14, GLINT);
+    px(s, 17, 25, NAVY);
+  }, [16, 27, 14, 3]);
+}
+
+function obliqueBox(s, x, y, w, h, depth, [shade, base, light]) {
+  polygon(s, [[x, y + depth], [x + depth, y], [x + w - 1, y],
+    [x + w - 1, y + h - depth], [x + w - depth - 1, y + h - 1], [x, y + h - 1]], shade);
+  rect(s, x, y + depth, w - depth, h - depth, base);
+  polygon(s, [[x, y + depth], [x + depth, y], [x + w - 1, y],
+    [x + w - depth - 1, y + depth + 1], [x, y + depth + 1]], light);
+  line(s, x + 1, y + depth, x + w - depth - 2, y + depth, light);
+}
+
+function espressoMachine(s) {
+  obliqueBox(s, 3, 3, 42, 32, 5, STEEL);
+  for (const y of [4, 6]) rect(s, 12, y, 26, 1, STEEL[0]);
+  rect(s, 7, 17, 31, 13, NAVY);
+  rect(s, 8, 18, 28, 9, STEEL[0]);
+  ellipse(s, 22, 13, 4, 4, STEEL[0]);
+  ellipse(s, 22, 13, 3, 3, GLINT);
+  line(s, 22, 13, 23, 11, NAVY);
+  for (const x of [13, 29]) {
+    rect(s, x - 4, 18, 8, 3, STEEL[2]);
+    ellipse(s, x, 22, 4, 2, STEEL[1]);
+    line(s, x, 23, x + 6, 26, NAVY);
+    line(s, x + 3, 24, x + 6, 25, STEEL[1]);
+    px(s, x - 2, 21, GLINT);
+  }
+  obliqueBox(s, 3, 29, 42, 9, 3, STEEL);
+  dither(s, 7, 31, 29, 2, STEEL[0]);
+  rect(s, 6, 9, 9, 1, GLINT);
+  rect(s, 4, 10, 1, 19, STEEL[2]);
+}
+
+function coffeeGrinder(s) {
+  obliqueBox(s, 4, 15, 17, 23, 3, CARS[0]);
+  polygon(s, [[4, 5], [20, 5], [18, 13], [15, 17], [8, 17], [5, 12]], STEEL[1]);
+  ellipse(s, 12, 5, 8, 3, STEEL[0]);
+  ellipse(s, 12, 5, 6, 2, COFFEE[1]);
+  polygon(s, [[6, 7], [18, 7], [16, 13], [14, 15], [9, 15], [7, 12]], COFFEE[0]);
+  dither(s, 8, 8, 8, 5, COFFEE[2]);
+  line(s, 5, 6, 7, 12, STEEL[2]);
+  px(s, 5, 6, GLINT);
+  rect(s, 7, 23, 9, 9, NAVY);
+  rect(s, 9, 23, 5, 2, STEEL[2]);
+  ellipse(s, 16, 20, 2, 2, STEEL[0]);
+  rect(s, 6, 34, 11, 2, CARS[0][2]);
+}
+
+function milkSteamer(s) {
+  obliqueBox(s, 3, 3, 15, 29, 3, STEEL);
+  rect(s, 5, 10, 8, 15, STEEL[0]);
+  ellipse(s, 9, 10, 3, 2, STEEL[2]);
+  line(s, 9, 11, 9, 19, GLINT);
+  line(s, 9, 19, 12, 23, STEEL[2]);
+  ellipse(s, 18, 26, 3, 4, STEEL[0]);
+  ellipse(s, 18, 26, 1, 2, STEEL[2]);
+  polygon(s, [[6, 23], [18, 23], [17, 31], [15, 34], [8, 34]], STEEL[0]);
+  rect(s, 8, 24, 7, 8, STEEL[1]);
+  ellipse(s, 12, 23, 6, 3, STEEL[2]);
+  ellipse(s, 12, 23, 4, 1, STEEL[0]);
+  line(s, 8, 25, 9, 30, GLINT);
+}
+
+function paperCups(s) {
+  for (const [x, y, h] of [[14, 6, 12], [7, 4, 17], [16, 16, 6]]) {
+    polygon(s, [[x - 5, y], [x + 5, y], [x + 4, y + h], [x - 4, y + h]], PAPER[1]);
+    rect(s, x - 4, y + 1, 2, h - 2, PAPER[2]);
+    for (let row = y + 2; row < y + h; row += 3) rect(s, x - 4, row, 8, 1, PAPER[0]);
+    ellipse(s, x, y, 5, 2, CERAMIC[2]);
+    ellipse(s, x, y, 3, 1, y === 16 ? CERAMIC[0] : PAPER[0]);
+    px(s, x - 3, y - 1, GLINT);
+  }
+}
+
+function steelSink(s) {
+  obliqueBox(s, 2, 10, 44, 12, 5, STEEL);
+  polygon(s, [[6, 15], [11, 11], [42, 11], [37, 18], [8, 18]], STEEL[0]);
+  line(s, 9, 17, 36, 17, STEEL[1]);
+  ellipse(s, 25, 15, 3, 1, NAVY);
+  const faucet = [[12, 13], [12, 6], [15, 3], [20, 3], [23, 6], [23, 8]];
+  for (let i = 1; i < faucet.length; i++) {
+    const [x, y] = faucet[i - 1];
+    const [endX, endY] = faucet[i];
+    line(s, x, y, endX, endY, STEEL[2]);
+    line(s, x + 1, y, endX + 1, endY, STEEL[0]);
+  }
+  px(s, 16, 3, GLINT);
+  for (const [x, y, r] of [[29, 15, 2], [32, 14, 2], [35, 15, 1], [27, 13, 1]]) {
+    ellipse(s, x, y, r, r, CERAMIC[1]);
+    px(s, x, y - 1, GLINT);
+  }
+}
+
+function dishReturn(s) {
+  obliqueBox(s, 3, 5, 34, 17, 5, WOOD);
+  polygon(s, [[6, 13], [12, 7], [34, 7], [29, 15], [6, 15]], WOOD[0]);
+  for (const x of [8, 13, 18, 23, 28]) {
+    line(s, x, 15, x + 5, 8, WOOD[2]);
+    line(s, x, 16, x + 5, 9, WOOD[1]);
+  }
+  rect(s, 4, 16, 27, 3, WOOD[2]);
+  dither(s, 6, 19, 23, 2, WOOD[0]);
+  px(s, 5, 16, GLINT);
+}
+
+function assemblyStation(s) {
+  obliqueBox(s, 2, 16, 52, 6, 2, WOOD);
+  for (const [x, paint] of [[6, PAPER], [14, CARS[0]]]) {
+    obliqueBox(s, x - 3, 9, 8, 11, 2, paint);
+    rect(s, x - 2, 13, 4, 3, CERAMIC[2]);
+    rect(s, x, 5, 2, 5, STEEL[0]);
+    rect(s, x - 2, 4, 6, 2, STEEL[2]);
+    px(s, x - 2, 4, GLINT);
+  }
+  rect(s, 20, 11, 10, 9, MATCHA[0]);
+  rect(s, 21, 12, 7, 6, MATCHA[1]);
+  ellipse(s, 24, 11, 5, 2, MATCHA[2]);
+  px(s, 22, 10, GLINT);
+  obliqueBox(s, 31, 12, 14, 9, 3, STEEL);
+  for (const [x, y] of [[34, 14], [38, 13], [40, 14]]) rect(s, x, y, 2, 2, GLINT);
+  rect(s, 46, 9, 7, 10, CERAMIC[0]);
+  rect(s, 47, 10, 4, 8, CERAMIC[2]);
+  rect(s, 46, 13, 7, 3, CARS[0][1]);
+  ellipse(s, 49, 9, 3, 2, CERAMIC[1]);
+  rect(s, 48, 5, 2, 4, GLINT);
+  px(s, 50, 5, GLINT);
+}
+
+function cashRegister(s) {
+  obliqueBox(s, 3, 19, 26, 11, 4, CERAMIC);
+  polygon(s, [[5, 21], [10, 9], [25, 9], [27, 19], [23, 23], [5, 23]], STEEL[0]);
+  polygon(s, [[6, 20], [11, 10], [24, 10], [22, 20], [6, 22]], CERAMIC[1]);
+  obliqueBox(s, 9, 3, 17, 10, 2, STEEL);
+  rect(s, 11, 6, 11, 5, MATCHA[0]);
+  for (const x of [15, 18, 21]) rect(s, x, 7, 1, 3, MATCHA[2]);
+  for (const y of [15, 18, 21]) dither(s, 9, y, 12, 1, STEEL[0]);
+  rect(s, 5, 25, 18, 3, STEEL[0]);
+  rect(s, 12, 25, 4, 1, GLINT);
+  px(s, 12, 4, GLINT);
+}
+
+function posTablet(s) {
+  obliqueBox(s, 6, 10, 13, 4, 2, STEEL);
+  rect(s, 11, 7, 4, 5, STEEL[1]);
+  polygon(s, [[3, 9], [6, 2], [21, 2], [18, 10], [3, 10]], STEEL[0]);
+  polygon(s, [[5, 8], [7, 3], [19, 3], [17, 8]], '#467e88');
+  line(s, 7, 4, 13, 4, STEEL[2]);
+  rect(s, 14, 6, 3, 2, MATCHA[2]);
+  px(s, 7, 4, GLINT);
+}
+
+function openRecipeBook(s) {
+  polygon(s, [[2, 11], [5, 4], [11, 5], [15, 3], [22, 4], [20, 12], [12, 15], [2, 13]], CARS[0][0]);
+  polygon(s, [[3, 11], [6, 4], [12, 6], [15, 3], [21, 4], [19, 11], [12, 13]], CERAMIC[2]);
+  polygon(s, [[12, 6], [15, 4], [21, 4], [19, 11], [12, 13]], CERAMIC[1]);
+  line(s, 12, 6, 11, 12, CERAMIC[0]);
+  line(s, 6, 7, 9, 8, PAPER[1]);
+  line(s, 5, 9, 9, 10, PAPER[1]);
+  line(s, 14, 8, 18, 6, PAPER[1]);
+  line(s, 14, 10, 18, 8, PAPER[1]);
+  px(s, 6, 5, GLINT);
+}
+
+function swingBin(s) {
+  obliqueBox(s, 3, 9, 18, 21, 3, ['#272735', '#41404d', '#62616e']);
+  polygon(s, [[3, 13], [5, 7], [9, 3], [17, 3], [20, 7], [21, 12], [17, 16], [3, 16]], '#62616e');
+  rect(s, 5, 10, 12, 4, NAVY);
+  rect(s, 6, 10, 10, 2, '#525364');
+  rect(s, 6, 17, 2, 9, '#555563');
+  dither(s, 10, 26, 7, 2, '#272735');
+  line(s, 7, 6, 12, 4, STEEL[2]);
+}
+
+function cafeTable(s) {
+  ellipse(s, 20, 34, 11, 4, STEEL[0]);
+  ellipse(s, 20, 33, 10, 3, '#383343');
+  rect(s, 17, 14, 6, 20, '#383343');
+  rect(s, 17, 16, 2, 17, STEEL[0]);
+  ellipse(s, 20, 13, 17, 9, WOOD[0]);
+  ellipse(s, 20, 10, 17, 7, WOOD[1]);
+  ellipse(s, 19, 9, 15, 6, WOOD[2]);
+  for (const [x, y, w] of [[10, 6, 11], [6, 9, 22], [11, 12, 20]]) rect(s, x, y, w, 1, WOOD[1]);
+  dither(s, 17, 13, 12, 2, WOOD[1]);
+  line(s, 7, 8, 12, 5, PAPER[2]);
+  px(s, 12, 5, GLINT);
+}
+
+function cafeChair(s) {
+  for (const [x, y, h] of [[9, 16, 9], [17, 17, 10], [5, 15, 14], [12, 19, 11]]) {
+    rect(s, x, y, 3, h, WOOD[0]);
+    rect(s, x, y, 1, h - 1, WOOD[1]);
+  }
+  obliqueBox(s, 5, 14, 16, 8, 5, WOOD);
+  line(s, 7, 18, 13, 15, PAPER[2]);
+  polygon(s, [[3, 5], [10, 2], [12, 4], [12, 9], [6, 13], [6, 19], [4, 20]], WOOD[0]);
+  polygon(s, [[3, 5], [10, 2], [10, 8], [4, 12]], WOOD[1]);
+  line(s, 4, 5, 10, 2, WOOD[2]);
+  px(s, 4, 5, GLINT);
+}
+
+function mirrorSprite(s) {
+  const result = image(s.w, s.h);
+  for (let y = 0; y < s.h; y++) {
+    for (let x = 0; x < s.w; x++) {
+      const offset = (y * s.w + x) * 4;
+      s.data.copy(result.data, (y * s.w + s.w - x - 1) * 4, offset, offset + 4);
+    }
+  }
+  return result;
+}
+
+function floorProp(w, h, draw, radius, faint = false) {
+  const result = image(w, h);
+  const center = (w - 1) / 2;
+  ellipse(result, center, h - 3.25, radius, 2.75, faint ? '#14132218' : '#14132228');
+  blit(result, sprite(w, h, draw, faint ? undefined : [center, h - 3, radius - 2, 1.5]));
+  return result;
+}
+
+const LEATHER = ['#62283d', '#a13d4d', '#ce6267'];
+const VELVET = ['#482944', '#704367', '#9d668c'];
+
+function boothBench(s) {
+  obliqueBox(s, 4, 24, 32, 14, 5, WOOD);
+  obliqueBox(s, 4, 5, 32, 21, 5, LEATHER);
+  for (const x of [12, 20, 28]) {
+    line(s, x, 11, x, 23, LEATHER[0]);
+    px(s, x - 1, 14, LEATHER[2]);
+  }
+  obliqueBox(s, 4, 22, 33, 12, 6, LEATHER);
+  line(s, 5, 29, 29, 29, LEATHER[2]);
+  dither(s, 7, 31, 22, 1, LEATHER[0]);
+  rect(s, 10, 7, 11, 1, '#e78b82');
+}
+
+function pottedFern(s) {
+  for (const [endX, endY, bendX, bendY] of [
+    [3, 17, 6, 13], [4, 8, 9, 9], [12, 3, 14, 9], [20, 3, 18, 9],
+    [28, 8, 23, 10], [29, 17, 24, 14], [25, 23, 21, 18], [6, 23, 11, 18],
+  ]) {
+    polygon(s, [[16, 25], [bendX - 3, bendY + 2], [endX, endY], [bendX + 2, bendY - 2]], LEAVES[0]);
+    line(s, 16, 25, bendX, bendY, LEAVES[1]);
+    line(s, bendX, bendY, endX, endY, LEAVES[2]);
+    line(s, bendX, bendY + 3, bendX - 2, bendY + 1, MATCHA[1]);
+    px(s, bendX, bendY, MATCHA[2]);
+  }
+  polygon(s, [[6, 26], [26, 26], [23, 36], [20, 38], [12, 38], [9, 36]], PAPER[0]);
+  polygon(s, [[7, 27], [22, 27], [20, 36], [10, 36]], PAPER[1]);
+  ellipse(s, 16, 26, 10, 4, PAPER[2]);
+  ellipse(s, 16, 25, 8, 2, COFFEE[0]);
+  line(s, 16, 25, 16, 19, LEAVES[2]);
+  line(s, 9, 30, 10, 34, PAPER[2]);
+  px(s, 8, 26, GLINT);
+}
+
+function standingLamp(s) {
+  ellipse(s, 12, 58, 9, 4, WOOD[0]);
+  ellipse(s, 12, 57, 8, 3, STEEL[0]);
+  line(s, 6, 56, 11, 55, STEEL[2]);
+  rect(s, 10, 17, 4, 40, WOOD[0]);
+  rect(s, 10, 18, 1, 38, PAPER[2]);
+  polygon(s, [[3, 19], [6, 6], [9, 3], [15, 3], [18, 6], [21, 19], [18, 23], [6, 23]], '#b47550');
+  polygon(s, [[4, 18], [7, 6], [15, 6], [17, 18]], '#f7cf71');
+  polygon(s, [[6, 18], [8, 7], [11, 7], [11, 18]], '#fff2b6');
+  ellipse(s, 12, 5, 6, 3, '#e7ad61');
+  ellipse(s, 12, 19, 9, 3, '#f7cf71');
+  ellipse(s, 11, 19, 6, 2, GLINT);
+  px(s, 9, 4, GLINT);
+}
+
+function bookcase(s) {
+  obliqueBox(s, 3, 3, 42, 67, 5, WOOD);
+  const bookColors = [CARS[0], CARS[3], MATCHA, PAPER, CARS[1], CARS[2]];
+  for (const [row, y] of [10, 29, 48].entries()) {
+    rect(s, 6, y, 31, 17, WOOD[0]);
+    for (let i = 0; i < 6; i++) {
+      const x = 8 + i * 4;
+      const h = 9 + (i * 3 + row * 2) % 6;
+      const [shade, base, light] = bookColors[(i + row * 2) % bookColors.length];
+      rect(s, x, y + 16 - h, 4, h, shade);
+      rect(s, x, y + 16 - h, 3, h - 1, base);
+      rect(s, x, y + 17 - h, 3, 1, light);
+      px(s, x, y + 14, light);
+    }
+    polygon(s, [[31, y + 15], [33, y + 4], [36, y + 5], [34, y + 16]], VELVET[2]);
+    rect(s, 5, y + 16, 32, 2, WOOD[2]);
+    rect(s, 5, y + 18, 32, 1, WOOD[0]);
+  }
+  line(s, 5, 8, 9, 4, PAPER[2]);
+  px(s, 9, 4, GLINT);
+  dither(s, 7, 68, 28, 2, WOOD[0]);
+}
+
+function velvetSofa(s) {
+  obliqueBox(s, 5, 31, 55, 23, 6, VELVET);
+  obliqueBox(s, 7, 6, 51, 33, 6, VELVET);
+  for (const x of [11, 30]) {
+    rect(s, x, 14, 18, 17, VELVET[1]);
+    line(s, x + 1, 14, x + 15, 14, VELVET[2]);
+    px(s, x + 8, 21, VELVET[0]);
+    px(s, x + 8, 22, VELVET[2]);
+  }
+  for (const x of [11, 30]) {
+    obliqueBox(s, x, 31, 23, 14, 4, VELVET);
+    dither(s, x + 3, 40, 12, 2, VELVET[2]);
+  }
+  obliqueBox(s, 3, 24, 16, 24, 5, VELVET);
+  obliqueBox(s, 49, 24, 13, 24, 5, VELVET);
+  rect(s, 5, 29, 6, 1, '#bd8ba7');
+  rect(s, 51, 29, 4, 1, '#bd8ba7');
+  rect(s, 11, 12, 12, 1, '#bd8ba7');
+  dither(s, 13, 49, 39, 2, VELVET[0]);
+}
+
+function wovenRug() {
+  const s = image(72, 48);
+  polygon(s, [[15, 2], [71, 2], [57, 48], [1, 48]], '#3a2a3a');
+  polygon(s, [[16, 3], [70, 3], [56, 47], [2, 47]], '#805466');
+  polygon(s, [[19, 7], [65, 7], [54, 42], [8, 42]], '#c08b76');
+  polygon(s, [[22, 10], [61, 10], [51, 39], [12, 39]], '#69495b');
+  for (const x of [25, 36, 47]) {
+    polygon(s, [[x + 4, 14], [x + 10, 24], [x, 36], [x - 6, 24]], '#a87172');
+    polygon(s, [[x + 3, 19], [x + 6, 24], [x + 1, 30], [x - 2, 24]], '#d4a482');
+  }
+  for (let y = 5; y < 45; y += 2) {
+    const left = Math.ceil(16 - (y - 3) * 14 / 44) + 1;
+    dither(s, left + (y % 4 === 1 ? 1 : 0), y, 4, 1, '#98677a');
+  }
+  for (let x = 4; x < 56; x += 3) line(s, x + 1, 44, x, 47, '#d4a482');
+  return s;
+}
+
+const WALNUT = ['#36232a', '#624034', '#9c6747'];
+const OXBLOOD = ['#502033', '#863447', '#bd5460'];
+const BRASS = ['#8f593b', '#c99550', '#f5d687'];
+const CYAN = '#55e0d0';
+const BOOKS = [OXBLOOD, LEAVES, WALNUT, CARS[3], BRASS];
+const HOLDS = [CARS[0], CARS[1], CARS[2], CARS[3], VELVET, LEAVES];
+
+function furnitureLeg(s, x, y, w, h, palette = WALNUT) {
+  rect(s, x, y, w, h, palette[0]);
+  rect(s, x, y, w - 2, h - 2, palette[1]);
+  line(s, x, y, x, y + h - 3, palette[2]);
+}
+
+function tabletop(s, y, depth, palette) {
+  for (const x of [5, s.w - depth - 1]) {
+    furnitureLeg(s, x + 3, y + 3, 4, s.h - y - 14, palette);
+  }
+  for (const x of [4, s.w - depth - 4]) {
+    furnitureLeg(s, x, y + depth, 5, s.h - y - depth - 2, palette);
+  }
+  obliqueBox(s, 2, y, s.w - 4, depth + 7, depth, palette);
+  for (let i = 3; i < depth; i += 4) {
+    line(s, depth - i + 5, y + i, s.w - i - 6, y + i, palette[1]);
+  }
+  dither(s, 7, y + depth + 4, s.w - depth - 12, 2, palette[0]);
+  px(s, depth + 3, y + 1, GLINT);
+}
+
+function leatherSeat(s) {
+  const chair = s.w === 32;
+  const w = s.w;
+  const bottom = s.h - 2;
+  const seat = bottom - 15;
+  for (const x of [6, w - 11]) furnitureLeg(s, x, bottom - 7, 5, 7);
+  polygon(s, [[5, seat], [9, 6], [13, 3], [w - 13, 3], [w - 8, 6],
+    [w - 5, seat], [w - 7, bottom - 4], [6, bottom - 4]], OXBLOOD[0]);
+  polygon(s, [[8, seat], [10, 8], [14, 5], [w - 13, 5], [w - 10, 8],
+    [w - 8, seat]], OXBLOOD[1]);
+  line(s, 13, 5, w - 14, 5, OXBLOOD[2]);
+  for (let y = 9; y < seat - 3; y += 5) {
+    for (let x = 12 + (y % 2) * 2; x < w - 10; x += 8) {
+      line(s, x - 2, y - 1, x, y + 1, OXBLOOD[0]);
+      line(s, x, y + 1, x + 2, y - 1, OXBLOOD[0]);
+      px(s, x, y + 2, OXBLOOD[2]);
+    }
+  }
+  if (chair) {
+    for (const x of [7, 24]) {
+      ellipse(s, x, 13, 4, 8, OXBLOOD[0]);
+      ellipse(s, x - 1, 12, 2, 6, OXBLOOD[1]);
+      px(s, x - 1, 7, OXBLOOD[2]);
+    }
+  }
+  obliqueBox(s, 6, seat - 4, w - 12, 13, 5, OXBLOOD);
+  for (let x = 11; x < w - 13; x += 24) {
+    line(s, x, seat + 2, Math.min(x + 16, w - 14), seat + 2, OXBLOOD[2]);
+  }
+  for (const x of [chair ? 6 : 9, w - (chair ? 7 : 11)]) {
+    const radius = chair ? 4 : 7;
+    rect(s, x - radius, seat - 6, radius * 2, 13, OXBLOOD[0]);
+    ellipse(s, x, seat - 5, radius, 5, OXBLOOD[1]);
+    ellipse(s, x, seat + 2, radius, 6, OXBLOOD[1]);
+    ellipse(s, x - 1, seat + 1, radius - 2, 3, OXBLOOD[2]);
+    px(s, x - 2, seat - 1, GLINT);
+    for (let y = seat + 4; y <= seat + 8; y += 2) px(s, x, y, BRASS[2]);
+  }
+  dither(s, 11, bottom - 7, w - 23, 2, OXBLOOD[1]);
+}
+
+function smallBook(s, x, y, w, palette) {
+  obliqueBox(s, x, y, w, 6, 2, palette);
+  rect(s, x + 2, y + 3, w - 6, 1, '#e5c590');
+}
+
+function readingDesk(s) {
+  tabletop(s, 17, 15, WALNUT);
+  smallBook(s, 58, 19, 16, OXBLOOD);
+  smallBook(s, 59, 16, 13, LEAVES);
+  polygon(s, [[15, 22], [24, 21], [28, 23], [35, 22], [34, 28], [14, 28]], BRASS[0]);
+  polygon(s, [[17, 22], [24, 21], [27, 23], [34, 22], [33, 27], [15, 27]], '#f3dfb3');
+  line(s, 26, 23, 25, 27, BRASS[1]);
+  line(s, 18, 24, 23, 24, BRASS[1]);
+  line(s, 28, 25, 32, 24, BRASS[1]);
+  ellipse(s, 42, 24, 7, 2, BRASS[0]);
+  ellipse(s, 41, 23, 5, 1, BRASS[2]);
+  rect(s, 41, 8, 2, 15, BRASS[1]);
+  polygon(s, [[31, 11], [34, 5], [49, 5], [52, 11], [49, 14], [31, 14]], LEAVES[0]);
+  polygon(s, [[32, 10], [35, 6], [48, 6], [50, 11], [32, 11]], LEAVES[2]);
+  rect(s, 33, 12, 16, 1, '#a9ba77');
+  line(s, 47, 14, 47, 18, BRASS[2]);
+}
+
+function globe(s) {
+  for (const [x, y] of [[4, 36], [12, 38], [19, 36]]) {
+    line(s, 12, 25, x, y, WALNUT[0]);
+    line(s, 11, 25, x - 1, y - 1, WALNUT[2]);
+  }
+  rect(s, 10, 20, 4, 11, WALNUT[1]);
+  ellipse(s, 12, 13, 9, 11, BRASS[0]);
+  ellipse(s, 11, 12, 8, 10, BRASS[2]);
+  ellipse(s, 11, 12, 7, 8, CARS[1][0]);
+  ellipse(s, 10, 11, 6, 7, CARS[1][1]);
+  polygon(s, [[5, 8], [8, 5], [12, 7], [11, 10], [8, 11], [9, 15], [7, 14]], '#d8bb79');
+  polygon(s, [[11, 12], [16, 10], [17, 13], [14, 17], [12, 18]], '#b18c55');
+  line(s, 13, 4, 17, 18, BRASS[1]);
+  px(s, 7, 6, GLINT);
+}
+
+function cardCatalog(s) {
+  for (const x of [5, 30]) furnitureLeg(s, x, 38, 5, 8);
+  obliqueBox(s, 2, 3, 36, 39, 5, WALNUT);
+  for (let y = 10; y < 39; y += 6) {
+    for (let x = 4; x < 32; x += 7) {
+      rect(s, x, y, 7, 6, WALNUT[0]);
+      rect(s, x, y, 6, 5, WALNUT[2]);
+      rect(s, x + 1, y + 1, 5, 4, WALNUT[1]);
+      rect(s, x + 2, y + 1, 3, 2, BRASS[0]);
+      px(s, x + 3, y + 1, BRASS[2]);
+      px(s, x + 3, y + 3, BRASS[1]);
+    }
+  }
+  line(s, 7, 4, 24, 4, BRASS[1]);
+}
+
+function bookSpine(s, x, baseY, w, h, [shade, base, light]) {
+  rect(s, x, baseY - h, w, h, shade);
+  rect(s, x, baseY - h, w - 1, h - 1, base);
+  line(s, x, baseY - h, x + w - 2, baseY - h, light);
+  px(s, x, baseY - 3, BRASS[1]);
+  if (h >= 9) rect(s, x, baseY - h + 2, w - 1, 1, BRASS[0]);
+}
+
+function wheel(s, x, y) {
+  ellipse(s, x, y, 3, 3, '#303043');
+  ellipse(s, x - 1, y - 1, 1.5, 1.5, STEEL[1]);
+}
+
+function bookCart(s) {
+  wheel(s, 8, 31);
+  wheel(s, 30, 31);
+  obliqueBox(s, 3, 23, 34, 8, 4, WALNUT);
+  for (const x of [4, 31]) furnitureLeg(s, x, 8, 4, 22);
+  rect(s, 30, 4, 7, 3, BRASS[1]);
+  for (let i = 0; i < 6; i++) bookSpine(s, 7 + i * 4, 18, 4, 7 + i % 3 * 2, BOOKS[i % 5]);
+  obliqueBox(s, 3, 15, 34, 9, 3, WALNUT);
+  smallBook(s, 10, 23, 13, OXBLOOD);
+  smallBook(s, 20, 24, 10, LEAVES);
+  line(s, 5, 20, 28, 20, WALNUT[2]);
+}
+
+function wallBookcase(s) {
+  rect(s, 3, 3, 78, 65, WALNUT[1]);
+  rect(s, 5, 5, 74, 2, WALNUT[2]);
+  for (let row = 0; row < 4; row++) {
+    const y = 19 + row * 15;
+    rect(s, 7, y - 12, 70, 13, WALNUT[0]);
+    for (let i = 0; i < 13; i++) {
+      const x = 8 + i * 5;
+      const color = BOOKS[(i * 3 + row) % BOOKS.length];
+      if ((i + 3 * row) % 11 === 8) {
+        polygon(s, [[x, y], [x + 2, y - 11], [x + 5, y - 10], [x + 3, y + 1]], color[1]);
+        px(s, x + 2, y - 10, color[2]);
+      } else {
+        bookSpine(s, x, y + 1, 4 + i % 2, 7 + (i * 3 + row * 2) % 6, color);
+      }
+    }
+    rect(s, 5, y + 1, 74, 2, WALNUT[2]);
+    rect(s, 5, y + 3, 74, 1, WALNUT[0]);
+  }
+  rect(s, 36, 64, 12, 3, BRASS[1]);
+  rect(s, 39, 65, 6, 1, BRASS[0]);
+  px(s, 36, 64, GLINT);
+}
+
+function archWindow(s) {
+  ellipse(s, 32, 26, 25, 24, WALNUT[0]);
+  rect(s, 7, 24, 51, 22, WALNUT[0]);
+  ellipse(s, 31, 25, 22, 21, WALNUT[2]);
+  rect(s, 9, 24, 45, 20, WALNUT[2]);
+  ellipse(s, 32, 26, 19, 20, '#1b2440');
+  rect(s, 13, 24, 39, 20, '#1b2440');
+  ellipse(s, 29, 22, 13, 13, '#232d4e');
+  rect(s, 30, 7, 3, 37, WALNUT[0]);
+  rect(s, 13, 26, 39, 2, WALNUT[0]);
+  for (const x of [15, 34]) {
+    for (const y of [21, 32]) {
+      line(s, x, y, x + 7, y + 7, '#495169');
+      line(s, x + 7, y + 7, x + 14, y, '#495169');
+    }
+  }
+  obliqueBox(s, 3, 42, 58, 8, 3, ['#514350', '#81727a', '#baaa9e']);
+  line(s, 8, 44, 34, 44, '#d9c9b7');
+}
+
+function diamond(s, x, y, rx, ry, color) {
+  polygon(s, [[x, y - ry], [x + rx, y], [x, y + ry], [x - rx, y]], color);
+}
+
+function libraryRug(s) {
+  rect(s, 8, 1, 176, 63, '#3a2a3a');
+  rect(s, 10, 3, 172, 59, BRASS[1]);
+  rect(s, 12, 5, 168, 55, OXBLOOD[1]);
+  rect(s, 18, 11, 156, 43, BRASS[2]);
+  rect(s, 19, 12, 154, 41, '#752d45');
+  for (let x = 16; x < 180; x += 8) {
+    for (const y of [8, 57]) diamond(s, x, y, 3, 3, BRASS[2]);
+  }
+  for (const x of [15, 176]) {
+    for (let y = 15; y < 52; y += 7) diamond(s, x, y, 3, 3, BRASS[1]);
+  }
+  for (let y = 4; y < 62; y += 3) {
+    line(s, 2 + y % 2, y, 9, y, '#e7c28d');
+    line(s, 182, y, 189 - y % 2, y, '#e7c28d');
+  }
+  diamond(s, 96, 32, 31, 19, BRASS[2]);
+  diamond(s, 96, 32, 28, 17, '#343451');
+  diamond(s, 96, 32, 18, 12, '#a7515e');
+  diamond(s, 96, 32, 9, 7, BRASS[1]);
+  for (const x of [30, 51, 141, 162]) {
+    for (const y of [21, 43]) {
+      diamond(s, x, y, 6, 5, '#4a3a55');
+      diamond(s, x, y, 3, 3, BRASS[1]);
+    }
+  }
+  for (const x of [46, 146]) {
+    line(s, x - 16, 32, x + 16, 32, BRASS[1]);
+    diamond(s, x, 32, 8, 5, OXBLOOD[2]);
+    px(s, x, 31, BRASS[2]);
+  }
+}
+
+function gameTable(s) {
+  tabletop(s, 15, 17, WOOD);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 5; col++) {
+      const x = 16 - 2 * row + 4 * col;
+      const y = 17 + 3 * row;
+      polygon(s, [[x, y], [x + 4, y], [x + 2, y + 3], [x - 2, y + 3]],
+        (row + col) % 2 ? '#4b9786' : '#f5dfae');
+    }
+  }
+  for (const [x, y, palette] of [[17, 21, CARS[0]], [27, 26, BRASS], [33, 20, CARS[0]]]) {
+    ellipse(s, x, y, 2, 1.5, palette[0]);
+    rect(s, x - 1, y - 3, 2, 3, palette[2]);
+  }
+  polygon(s, [[37, 23], [43, 22], [40, 28], [35, 28]], '#f5dfae');
+  px(s, 39, 25, CARS[0][1]);
+  line(s, 5, 30, 9, 25, '#f5dfae');
+}
+
+function gameBox(s, x, y, w, h, palette) {
+  rect(s, x, y, w, h, palette[0]);
+  rect(s, x, y, w - 1, h - 1, palette[1]);
+  line(s, x, y, x + w - 2, y, palette[2]);
+  rect(s, x + 1, y + 2, Math.max(1, w - 4), 1, '#f2dca9');
+  if (h > 6) diamond(s, x + Math.floor(w / 2), y + h - 4, 2, 2, palette[2]);
+}
+
+function gameShelf(s) {
+  obliqueBox(s, 2, 3, 44, 67, 5, WOOD);
+  for (let row = 0; row < 4; row++) {
+    const y = 21 + 15 * row;
+    rect(s, 5, y - 12, 33, 13, WOOD[0]);
+    gameBox(s, 6, y - 3, 16, 4, CARS[row % 4]);
+    gameBox(s, 7, y - 7, 15, 4, CARS[(row + 2) % 4]);
+    gameBox(s, 9, y - 11, 12, 4, CARS[(row + 1) % 4]);
+    gameBox(s, 23, y - 10, 6, 11, CARS[(row + 3) % 4]);
+    gameBox(s, 30, y - 12, 7, 13, CARS[(row + 2) % 4]);
+    rect(s, 4, y + 1, 35, 2, WOOD[2]);
+  }
+}
+
+function beanbag(s) {
+  polygon(s, [[2, 19], [5, 13], [9, 11], [11, 5], [17, 3], [23, 6],
+    [25, 12], [29, 16], [30, 22], [25, 26], [8, 26], [3, 23]], CARS[2][0]);
+  polygon(s, [[3, 19], [7, 15], [12, 13], [13, 6], [18, 5], [22, 8],
+    [24, 14], [28, 17], [28, 21], [23, 23], [8, 24]], CARS[2][1]);
+  polygon(s, [[6, 17], [13, 13], [14, 7], [18, 6], [20, 8], [18, 14], [11, 19]], CARS[2][2]);
+  line(s, 16, 22, 26, 19, CARS[2][0]);
+  dither(s, 7, 20, 8, 2, CARS[2][2]);
+  px(s, 15, 7, GLINT);
+}
+
+function arcade(s) {
+  polygon(s, [[6, 4], [23, 3], [28, 7], [27, 28], [30, 39], [29, 60],
+    [24, 62], [4, 62], [4, 35], [7, 28], [4, 9]], '#332940');
+  polygon(s, [[22, 5], [27, 7], [26, 29], [29, 40], [28, 59], [23, 61]], '#594158');
+  rect(s, 6, 6, 17, 8, CARS[0][1]);
+  rect(s, 7, 7, 15, 2, CARS[2][2]);
+  rect(s, 8, 16, 14, 16, '#22273e');
+  rect(s, 9, 17, 11, 12, '#3e8d87');
+  line(s, 9, 17, 19, 17, CYAN);
+  diamond(s, 15, 23, 4, 3, CYAN);
+  px(s, 12, 19, GLINT);
+  polygon(s, [[8, 32], [22, 32], [26, 39], [4, 39]], '#ac624d');
+  rect(s, 9, 31, 1, 6, STEEL[2]);
+  ellipse(s, 9, 31, 2, 2, CARS[0][2]);
+  for (const x of [15, 19]) ellipse(s, x, 36, 1.5, 1, BRASS[2]);
+  rect(s, 6, 41, 15, 17, '#494058');
+  for (let i = 0; i < 3; i++) line(s, 23 + i, 51 + i * 2, 28, 43 + i * 3, CARS[i][2]);
+  rect(s, 11, 45, 5, 3, STEEL[0]);
+  px(s, 13, 45, BRASS[2]);
+}
+
+function gameWall(s) {
+  rect(s, 0, 3, s.w, 55, WALNUT[0]);
+  for (let row = 0; row < 3; row++) {
+    const y = 18 + row * 18;
+    gameBox(s, 3, y - 4, 12, 4, CARS[row]);
+    gameBox(s, 4, y - 8, 12, 4, CARS[row + 1]);
+    gameBox(s, 6, y - 12, 9, 4, CARS[(row + 2) % 4]);
+    gameBox(s, 17, y - 13, 6, 13, CARS[(row + 3) % 4]);
+    gameBox(s, 24, y - 10, 6, 10, CARS[row]);
+    rect(s, 0, y, s.w, 5, WOOD[1]);
+    rect(s, 0, y, s.w, 2, WOOD[2]);
+    rect(s, 0, y + 4, s.w, 1, NAVY);
+    line(s, 6, y + 2, 15, y + 2, '#bb8860');
+  }
+}
+
+function monitor(s, x, y, w) {
+  rect(s, x + 1, y + 1, w, 15, STEEL[0]);
+  rect(s, x, y, w, 14, '#303a55');
+  rect(s, x + 1, y + 1, w - 3, 11, '#235b67');
+  line(s, x + 2, y + 2, x + w - 4, y + 2, CYAN);
+  for (let i = 0; i < 3; i++) rect(s, x + 3, y + 5 + i * 2, w - 7 - i * 2, 1, CYAN);
+  px(s, x + 2, y + 2, GLINT);
+  rect(s, x + w / 2 - 1, y + 14, 3, 4, STEEL[0]);
+  rect(s, x + w / 2 - 3, y + 17, 7, 1, STEEL[1]);
+}
+
+function deskMug(s, x, y, palette = CERAMIC) {
+  ellipse(s, x + 3, y + 2, 2, 2, palette[0]);
+  px(s, x + 4, y + 1, palette[2]);
+  rect(s, x - 2, y, 5, 5, palette[1]);
+  ellipse(s, x, y, 2.5, 1.5, palette[2]);
+  rect(s, x - 1, y, 3, 1, COFFEE[0]);
+  px(s, x - 2, y, GLINT);
+}
+
+function keyboard(s, x, y) {
+  polygon(s, [[x + 2, y], [x + 15, y], [x + 13, y + 4], [x, y + 4]], STEEL[0]);
+  dither(s, x + 3, y + 1, 10, 2, CERAMIC[2]);
+}
+
+function studyDesk(s) {
+  tabletop(s, 18, 13, CERAMIC);
+  monitor(s, 14, 7, 16);
+  keyboard(s, 12, 26);
+  deskMug(s, 33, 24, CARS[1]);
+  line(s, 39, 21, 40, 11, STEEL[0]);
+  ellipse(s, 39, 21, 3, 1, STEEL[0]);
+  polygon(s, [[36, 9], [42, 8], [45, 12], [36, 13]], CERAMIC[0]);
+  line(s, 36, 12, 43, 11, GLINT);
+}
+
+function studyPod(s) {
+  tabletop(s, 23, 14, CERAMIC);
+  polygon(s, [[6, 15], [9, 7], [17, 3], [45, 3], [53, 7], [52, 33], [8, 33]], STEEL[0]);
+  polygon(s, [[8, 15], [12, 8], [19, 5], [45, 5], [50, 8], [49, 30], [10, 30]], '#a6b8c6');
+  monitor(s, 20, 12, 18);
+  obliqueBox(s, 8, 30, 43, 14, 6, CERAMIC);
+  keyboard(s, 19, 33);
+  for (const x of [3, 45]) {
+    polygon(s, [[x, 19], [x + 3, 11], [x + 9, 7], [x + 10, 31],
+      [x + 7, 44], [x, 47]], CERAMIC[0]);
+    polygon(s, [[x + 1, 19], [x + 4, 12], [x + 8, 9], [x + 8, 31],
+      [x + 5, 42], [x + 1, 44]], CERAMIC[2]);
+    line(s, x + 2, 25, x + 2, 41, CERAMIC[1]);
+  }
+  line(s, 13, 42, 43, 42, '#448f92');
+  line(s, 14, 43, 42, 43, CYAN);
+}
+
+function whiteboard(s) {
+  for (const x of [7, 44]) {
+    furnitureLeg(s, x - 2, 28, 5, 22, STEEL);
+    ellipse(s, x, 48, 4, 2, STEEL[0]);
+    wheel(s, x, 51);
+  }
+  obliqueBox(s, 3, 4, 46, 34, 4, STEEL);
+  rect(s, 5, 9, 37, 24, CERAMIC[2]);
+  rect(s, 5, 9, 37, 1, '#ffffff');
+  const blue = CARS[3][1];
+  const red = CARS[0][1];
+  line(s, 9, 28, 9, 15, blue);
+  line(s, 9, 28, 23, 28, blue);
+  for (const [x, y, xx, yy] of [[10, 26, 14, 22], [14, 22, 17, 24], [17, 24, 22, 17]]) {
+    line(s, x, y, xx, yy, red);
+  }
+  diamond(s, 32, 18, 5, 4, blue);
+  for (const y of [24, 27, 29]) line(s, 27, y, 37 - y % 3, y, red);
+  rect(s, 9, 35, 23, 2, STEEL[0]);
+  rect(s, 17, 34, 5, 1, red);
+}
+
+function vending(s) {
+  obliqueBox(s, 2, 3, 36, 67, 5, ['#283047', '#455571', '#7796a9']);
+  rect(s, 4, 9, 23, 45, '#28384e');
+  rect(s, 5, 10, 20, 2, CYAN);
+  rect(s, 5, 12, 1, 40, CYAN);
+  for (let row = 0; row < 4; row++) {
+    const y = 20 + row * 9;
+    for (let col = 0; col < 3; col++) {
+      const x = 7 + col * 6;
+      const h = 4 + (row + col) % 3;
+      gameBox(s, x, y - h, 5, h, CARS[(row + col) % CARS.length]);
+    }
+    rect(s, 6, y, 19, 1, STEEL[1]);
+  }
+  line(s, 7, 21, 15, 12, '#a2e9df88');
+  line(s, 7, 25, 19, 12, '#a2e9df66');
+  rect(s, 28, 26, 4, 5, '#263044');
+  line(s, 29, 27, 30, 27, CYAN);
+  for (const y of [33, 35, 37]) px(s, 29, y, CERAMIC[2]);
+  rect(s, 8, 59, 20, 7, '#24283d');
+  rect(s, 10, 60, 16, 1, STEEL[0]);
+  px(s, 6, 10, GLINT);
+}
+
+function coffeeTable(s) {
+  tabletop(s, 8, 10, WOOD);
+  smallBook(s, 11, 10, 14, CARS[1]);
+  smallBook(s, 15, 7, 12, OXBLOOD);
+  rect(s, 18, 8, 6, 1, BRASS[2]);
+  deskMug(s, 33, 10);
+}
+
+function conveyor(s) {
+  rect(s, 0, 7, s.w, 31, NAVY);
+  rect(s, 0, 9, s.w, 14, '#3d4b5d');
+  for (let x = 3; x < s.w - 3; x += 5) {
+    line(s, x + 1, 11, x, 20, '#262f43');
+    line(s, x + 2, 11, x + 1, 20, STEEL[0]);
+  }
+  rect(s, 0, 9, s.w, 2, STEEL[1]);
+  rect(s, 0, 21, s.w, 3, STEEL[2]);
+  rect(s, 0, 24, s.w, 3, '#295461');
+  rect(s, 0, 24, s.w, 1, CYAN);
+  rect(s, 0, 27, s.w, 8, STEEL[0]);
+  rect(s, 0, 27, s.w, 2, STEEL[1]);
+  dither(s, 4, 32, 24, 2, '#3d4b5d');
+  rect(s, 0, 38, s.w, 1, SHADOW);
+  rect(s, 0, 39, s.w, 1, '#14132228');
+}
+
+function crashMat(s) {
+  const red = ['#733447', '#b1444d', '#d75c5a'];
+  polygon(s, [[19, 3], [112, 3], [112, 19], [99, 56], [3, 56], [3, 46]], '#464052');
+  polygon(s, [[20, 5], [110, 5], [99, 46], [5, 46]], red[2]);
+  polygon(s, [[22, 7], [108, 7], [97, 44], [8, 44]], red[1]);
+  line(s, 22, 7, 107, 7, '#f18a76');
+  line(s, 22, 7, 8, 44, '#ee7665');
+  for (const x of [49, 81]) {
+    line(s, x, 7, x - 13, 44, red[0]);
+    line(s, x + 1, 7, x - 12, 44, red[2]);
+  }
+  rect(s, 4, 49, 94, 5, red[0]);
+  for (const x of [33, 65]) {
+    rect(s, x, 44, 7, 9, '#514553');
+    line(s, x + 1, 45, x + 5, 45, '#847181');
+  }
+  dither(s, 8, 51, 9, 2, red[1]);
+}
+
+function climbingHold(s, x, y, rx, ry, palette) {
+  polygon(s, [[x - rx, y], [x - rx + 1, y - ry], [x + rx - 1, y - ry],
+    [x + rx, y + 1], [x, y + ry + 1], [x - rx + 1, y + ry]], palette[0]);
+  ellipse(s, x - 0.5, y - 0.5, rx - 0.5, ry - 0.25, palette[1]);
+  line(s, x - rx + 1, y - 1, x, y - ry + 1, palette[2]);
+  px(s, x + 1, y, '#514553');
+}
+
+function boulder(s) {
+  const plywood = ['#92818a', '#bcaa9a', '#dfcdb6'];
+  polygon(s, [[3, 60], [7, 31], [22, 8], [45, 3], [59, 16],
+    [62, 54], [51, 67], [32, 70], [13, 68]], plywood[0]);
+  polygon(s, [[3, 60], [7, 31], [22, 8], [35, 24], [32, 70], [13, 68]], plywood[1]);
+  polygon(s, [[7, 31], [22, 8], [45, 3], [59, 16], [35, 24]], plywood[2]);
+  polygon(s, [[35, 24], [59, 16], [55, 42], [32, 70]], '#aa9690');
+  line(s, 8, 31, 34, 24, '#f4e1c7');
+  line(s, 35, 25, 32, 68, '#7e6b76');
+  line(s, 34, 45, 56, 38, '#887682');
+  line(s, 6, 47, 33, 42, '#9a8586');
+  const random = seeded(82);
+  for (let i = 0; i < 130; i++) {
+    const x = 4 + Math.floor(random() * 57);
+    const y = 6 + Math.floor(random() * 62);
+    if (opaque(s, x - 1, y) && opaque(s, x + 1, y) && opaque(s, x, y + 1) && opaque(s, x, y - 1)) {
+      px(s, x, y, i % 3 === 0 ? '#f1e2cd' : '#c8b2a4');
+    }
+  }
+  const holds = [[24, 14], [35, 11], [46, 12], [17, 25], [28, 24], [40, 21],
+    [52, 22], [10, 37], [22, 34], [29, 42], [40, 32], [51, 33], [57, 42],
+    [15, 46], [24, 50], [39, 44], [48, 47], [9, 55], [18, 60], [29, 60],
+    [39, 55], [52, 56], [42, 63]];
+  for (const [i, [x, y]] of holds.entries()) {
+    dither(s, x - 2, y + 1, 4, 3, '#e4d4c5');
+    climbingHold(s, x, y, 2 + i % 3, 2 + i % 2, HOLDS[i % HOLDS.length]);
+  }
+}
+
+function holdBin(s) {
+  const plastic = ['#293e53', '#426276', '#7492a0'];
+  obliqueBox(s, 3, 10, 26, 20, 6, plastic);
+  polygon(s, [[10, 12], [27, 12], [22, 16], [5, 16]], plastic[0]);
+  for (const [i, [x, y]] of [[10, 13], [15, 9], [21, 11], [19, 15], [24, 8], [10, 7]].entries()) {
+    climbingHold(s, x, y, 3, 2, HOLDS[i]);
+  }
+  rect(s, 3, 17, 21, 2, plastic[2]);
+  for (let x = 6; x < 23; x += 4) rect(s, x, 21, 2, 5, plastic[0]);
+  line(s, 25, 17, 27, 14, plastic[2]);
+  px(s, 5, 17, GLINT);
+}
+
+function gymBench(s) {
+  tabletop(s, 14, 12, WOOD);
+  rect(s, 22, 8, 6, 12, CARS[3][0]);
+  rect(s, 22, 8, 4, 11, CARS[3][1]);
+  rect(s, 23, 5, 4, 3, CARS[3][2]);
+  line(s, 23, 9, 23, 16, CARS[3][2]);
+  ellipse(s, 52, 18, 7, 4, BRASS[0]);
+  rect(s, 47, 12, 10, 6, BRASS[1]);
+  ellipse(s, 52, 12, 5, 2, BRASS[2]);
+  rect(s, 50, 12, 5, 1, WALNUT[0]);
+  line(s, 56, 13, 61, 16, BRASS[2]);
+}
+
+function climbingShoe(s, x, y, palette) {
+  polygon(s, [[x, y + 2], [x + 4, y + 1], [x + 6, y - 3], [x + 9, y - 3],
+    [x + 10, y + 2], [x + 8, y + 4], [x, y + 4]], '#433846');
+  polygon(s, [[x, y + 2], [x + 5, y], [x + 6, y - 3], [x + 8, y - 3],
+    [x + 9, y + 2], [x, y + 3]], palette[1]);
+  line(s, x + 4, y + 1, x + 7, y, palette[2]);
+  px(s, x + 8, y - 2, '#efd6ae');
+}
+
+function shoeRack(s) {
+  for (const x of [5, 36]) furnitureLeg(s, x, 25, 4, 13);
+  for (const [row, y] of [24, 10].entries()) {
+    obliqueBox(s, 3, y, 42, 10, 5, WOOD);
+    for (let i = 0; i < 2; i++) {
+      const x = 6 + i * 17;
+      const palette = HOLDS[(row * 2 + i) % HOLDS.length];
+      climbingShoe(s, x + 5, y, palette);
+      climbingShoe(s, x, y + 2, palette);
+    }
+  }
+}
+
+function waterCooler(s) {
+  obliqueBox(s, 3, 19, 18, 27, 3, CERAMIC);
+  rect(s, 6, 26, 10, 11, STEEL[0]);
+  rect(s, 7, 27, 8, 8, '#354b63');
+  rect(s, 8, 27, 2, 3, CARS[3][2]);
+  rect(s, 12, 27, 2, 3, CARS[0][2]);
+  line(s, 6, 36, 15, 36, STEEL[2]);
+  polygon(s, [[5, 5], [8, 2], [15, 2], [19, 6], [19, 16], [16, 19],
+    [16, 22], [8, 22], [8, 19], [5, 16]], '#345b84');
+  rect(s, 6, 6, 11, 10, '#518cba');
+  rect(s, 7, 5, 2, 10, '#a8dbef');
+  line(s, 7, 10, 16, 10, '#83c6db');
+  rect(s, 9, 19, 6, 2, '#83c6db');
+  px(s, 8, 5, GLINT);
+}
+
+function rugRound(s) {
+  const rings = [[31, 20, '#3a2a3a'], [30, 19, '#a85450'], [26, 16, '#df8a6e'],
+    [22, 13, '#f4cca2'], [18, 10, '#99504d'], [14, 8, '#df8a6e'],
+    [10, 6, '#eeb48a'], [6, 3, '#a85450']];
+  for (const [rx, ry, color] of rings) ellipse(s, 31.5, 19, rx, ry, color);
+  rect(s, 30, 39, 4, 1, '#3a2a3a');
+  for (const [rx, ry] of [[28, 18], [24, 14.5], [20, 11.5], [12, 7]]) {
+    for (let a = 0; a < 360; a += 11) {
+      const angle = a * Math.PI / 180;
+      px(s, Math.round(31.5 + rx * Math.cos(angle)), Math.round(19 + ry * Math.sin(angle)), '#b96b5c');
+    }
+  }
+}
+
+function rugRunner(s) {
+  rect(s, 7, 0, 82, 28, '#3a2a3a');
+  rect(s, 9, 2, 78, 24, '#3c7974');
+  rect(s, 11, 4, 74, 20, '#edcfa3');
+  rect(s, 12, 5, 72, 18, '#345f61');
+  for (const x of [20, 34, 48, 62, 76]) {
+    diamond(s, x, 14, 7, 7, '#edcfa3');
+    diamond(s, x, 14, 5, 5, '#63948a');
+    diamond(s, x, 14, 2, 3, '#3c7974');
+  }
+  for (let y = 2; y < 27; y += 2) {
+    line(s, 2 + y % 3, y, 8, y, '#edcfa3');
+    line(s, 87, y, 93 - y % 3, y, '#edcfa3');
+  }
+}
+
+function stairPost(s, x, y, h) {
+  rect(s, x - 2, y + 3, 5, h - 3, WALNUT[0]);
+  rect(s, x - 1, y + 3, 2, h - 3, WALNUT[2]);
+  rect(s, x - 3, y + 5, 7, 2, WALNUT[1]);
+  rect(s, x - 3, y + h - 3, 7, 3, WALNUT[1]);
+  ellipse(s, x, y + 2, 3, 2, WALNUT[1]);
+  px(s, x - 1, y + 1, BRASS[1]);
+}
+
+function stairsUp(s) {
+  const rise = Math.floor((s.h - 34) / 7);
+  const first = s.h - 2 - 7 * rise;
+  const left = 6;
+  const right = s.w - 7;
+  const tread = Math.round(rise * 0.58);
+  obliqueBox(s, left, first - 11, right - left + 1, 12, 3, WOOD);
+  for (let i = 0; i < 7; i++) {
+    const y = first + i * rise;
+    const riser = mix(WALNUT[1], WALNUT[0], i / 7);
+    rect(s, left, y, right - left + 1, rise, riser);
+    polygon(s, [[left + 2, y], [right - 2, y], [right, y + tread],
+      [left, y + tread]], '#b98154');
+    line(s, left + 3, y + 2, right - 4, y + 2, '#a76c49');
+    line(s, left, y + tread, right, y + tread, '#dfab73');
+    rect(s, left, y + tread + 1, right - left + 1, 2, WALNUT[2]);
+    dither(s, left + 2, y + rise - 2, right - left - 3, 2, WALNUT[0]);
+  }
+  for (const x of [left, right]) {
+    const outside = x === left ? -1 : 1;
+    const rail = x + outside * 2;
+    for (let i = 0; i <= 7; i++) {
+      const y = first + i * rise;
+      stairPost(s, x, y - 29, 27);
+    }
+    rect(s, rail - 1, first - 27, 3, 7 * rise + 1, WALNUT[0]);
+    line(s, rail - 1, first - 27, rail - 1, first - 27 + 7 * rise, WALNUT[2]);
+    for (let i = 0; i <= 7; i++) {
+      const y = first + i * rise;
+      ellipse(s, x, y - 27, 3, 2, WALNUT[1]);
+      px(s, x - 1, y - 28, BRASS[1]);
+    }
+  }
+}
+
+function stairRope(s) {
+  for (const x of [5, 42]) {
+    ellipse(s, x, 24, 4, 2, BRASS[0]);
+    ellipse(s, x - 1, 23, 3, 1, BRASS[2]);
+    rect(s, x - 1, 6, 3, 17, BRASS[1]);
+    line(s, x - 1, 8, x - 1, 22, BRASS[2]);
+    ellipse(s, x, 5, 3, 3, BRASS[1]);
+    px(s, x - 1, 4, GLINT);
+  }
+  let previous = 8;
+  for (let x = 6; x <= 41; x++) {
+    const y = Math.round(8 + 8 * (1 - ((x - 23.5) / 18.5) ** 2));
+    line(s, x - 1, previous + 1, x, y + 1, OXBLOOD[0]);
+    px(s, x, y, OXBLOOD[2]);
+    previous = y;
+  }
+  ellipse(s, 23, 18, 2, 2, BRASS[2]);
+  rect(s, 21, 19, 6, 5, BRASS[0]);
+  rect(s, 21, 19, 5, 4, BRASS[1]);
+  px(s, 23, 21, WALNUT[0]);
+}
+
+function stairsDown(s) {
+  polygon(s, [[3, 13], [14, 5], [60, 5], [62, 13], [51, 30], [3, 30]], WALNUT[0]);
+  polygon(s, [[14, 7], [53, 7], [49, 26], [10, 26]], '#272233');
+  for (let i = 0; i < 4; i++) {
+    const x = 14 - i * 2;
+    const y = 10 + i * 5;
+    const color = mix(WALNUT[0], WALNUT[2], i / 3);
+    polygon(s, [[x + 2, y], [x + 37, y], [x + 35, y + 4], [x, y + 4]], color);
+    line(s, x, y + 4, x + 35, y + 4, i === 3 ? BRASS[2] : WALNUT[0]);
+  }
+  for (const x of [5, 49]) {
+    stairPost(s, x + 7, 3, 12);
+    stairPost(s, x, 15, 13);
+    line(s, x, 17, x + 7, 5, WALNUT[0]);
+    line(s, x - 1, 16, x + 6, 4, WALNUT[2]);
+    line(s, x, 16, x + 7, 4, WALNUT[1]);
+  }
+  px(s, 16, 29, GLINT);
+}
+
+function climbWall(s) {
+  rect(s, 0, 0, 32, 32, '#b9a99c');
+  rect(s, 1, 1, 30, 30, '#ded1bd');
+  rect(s, 1, 1, 30, 1, '#ede0cb');
+  rect(s, 1, 2, 1, 29, '#e9dbc5');
+  const random = seeded(114);
+  for (let i = 0; i < 115; i++) {
+    const x = 2 + Math.floor(random() * 28);
+    const y = 2 + Math.floor(random() * 28);
+    px(s, x, y, i % 2 ? '#d3c3b2' : '#eaddc7');
+  }
+  for (const y of [5, 13, 21, 29]) {
+    for (const x of [5, 13, 21, 29]) {
+      px(s, x, y, '#625761');
+      px(s, x, y + 1, '#f0e2cb');
+    }
+  }
+  climbingHold(s, 13, 5, 3, 2, CARS[0]);
+  climbingHold(s, 21, 21, 3, 2, CARS[1]);
+  climbingHold(s, 5, 29, 2, 1, CARS[2]);
+}
+
+function counterPanel() {
+  const s = image(32, 28);
+  rect(s, 0, 0, 32, 28, WOOD[0]);
+  rect(s, 0, 6, 32, 16, WOOD[1]);
+  rect(s, 0, 0, 32, 3, PAPER[2]);
+  rect(s, 0, 3, 32, 2, WOOD[2]);
+  rect(s, 0, 23, 32, 1, WOOD[2]);
+  rect(s, 0, 26, 32, 1, '#352631');
+  for (const x of [2, 18]) {
+    rect(s, x, 7, 12, 14, WOOD[0]);
+    rect(s, x + 1, 8, 10, 12, WOOD[2]);
+    rect(s, x + 2, 9, 9, 10, '#956349');
+    line(s, x + 3, 11, x + 8, 11, WOOD[2]);
+    dither(s, x + 3, 16, 7, 2, WOOD[1]);
+  }
+  return s;
+}
+
+function carEnd([shade, base, light], rear) {
+  return sprite(48, 48, (s) => {
+    for (const x of [8, 34]) rect(s, x, 31, 6, 12, '#312b3c');
+    for (const x of [3, 39]) {
+      rect(s, x, 20, 6, 3, shade);
+      rect(s, x, 20, 5, 1, light);
+    }
+    polygon(s, [[6, 25], [11, 20], [14, 10], [19, 7], [31, 7], [35, 10],
+      [38, 20], [42, 25], [42, 38], [38, 41], [10, 41], [6, 38]], base);
+    polygon(s, [[11, 21], [15, 10], [33, 10], [37, 21], [33, 23], [15, 23]], light);
+    polygon(s, [[13, 20], [16, 12], [32, 12], [35, 20], [32, 21], [16, 21]], '#33455b');
+    line(s, 15, 19, 18, 13, '#7195a3');
+    line(s, 19, 13, 24, 13, '#7195a3');
+    if (rear) line(s, 16, 18, 33, 18, '#52697a');
+    line(s, 18, 9, 28, 9, light);
+    px(s, 18, 9, GLINT);
+    line(s, 10, 25, 36, 25, light);
+    rect(s, 7, 31, 35, 7, shade);
+    rect(s, 10, 38, 29, 2, STEEL[0]);
+    for (const x of [9, 32]) {
+      rect(s, x, 31, 8, 4, rear ? '#a6303b' : '#e6bb77');
+      rect(s, x, 31, 7, 1, rear ? '#f17a68' : GLINT);
+    }
+    rect(s, 18, 32, 12, 5, '#302c3a');
+    rect(s, 21, 34, 6, 3, '#f2ede1');
+    px(s, 23, 35, STEEL[1]);
+  }, [24, 42, 22, 4]);
+}
+
+function panel(selected) {
+  const s = image(24, 24);
+  rect(s, 0, 0, 24, 24, NAVY);
+  rect(s, 2, 2, 20, 20, selected ? '#9b6836' : '#33475c');
+  rect(s, 2, 2, 19, 19, selected ? '#e0a43a' : '#b9d0e6');
+  rect(s, 3, 3, 18, 18, selected ? '#876544' : '#4a6580');
+  rect(s, 3, 3, 18, 13, selected ? '#ab8152' : '#63839f');
+  rect(s, 3, 3, 18, 5, selected ? '#c99c60' : '#7ea2c4');
+  return s;
+}
+
+
+function atlas(name, width, height, extra = {}) {
+  return {
+    art: image(width, height),
+    metadata: { image: name + '.png', size: [width, height], sprites: {}, ...extra },
+  };
+}
+
+function place({ art, metadata }, name, cell, x, y) {
+  assert(!Object.hasOwn(metadata.sprites, name), 'Duplicate sprite: ' + name);
+  assert(x >= 0 && y >= 0 && x + cell.w <= art.w && y + cell.h <= art.h, name);
+  metadata.sprites[name] = [x, y, cell.w, cell.h];
+  blit(art, cell, x, y);
+}
+
+function indexed(prefix, count) {
+  return Array.from({ length: count }, (_, i) => prefix + '/' + i);
+}
+
+const HAIR_STYLE_COUNT = 10;
+const characterNames = [
+  'shadow', ...indexed('legs', 5), ...GARMENTS.flatMap((name) => indexed(name, 7)),
+  'apron', 'vestTeal', 'vestNavy', ...indexed('head', 5),
+  ...Array.from({ length: HAIR_STYLE_COUNT }, (_, i) => indexed('hair/' + i, 7)).flat(),
+  ...indexed('skirt', 5), ...indexed('dress', 7),
+];
+const chars = atlas('chars', 640, 40 * characterNames.length, {
+  cell: [32, 40],
+  frames: FRAMES,
+  origin: [16, 37],
+  hand: Array.from({ length: DIRS }, (_, dir) => Array.from({ length: FRAMES }, (_, frame) => {
+    const { hands } = pose(dir, frame);
+    const [x, y] = hands[1];
+    return [dir === 0 || dir === 3 ? x - 3 : x, y + 1];
+  })),
+  order: ['shadow', 'legs', 'torso', 'overlay', 'head', 'hair'],
 });
 
-const tiles = image(288, 32);
-const tileDrawers = [brick, roof, asphalt, laneLine, sidewalk, curb, grass, dirt, shrub];
-tileDrawers.forEach((draw, i) => {
+function characterStrip(name, draw) {
+  const strip = image(640, 40);
+  for (let dir = 0; dir < DIRS; dir++) {
+    for (let frame = 0; frame < FRAMES; frame++) {
+      const cell = draw(pose(dir, frame));
+      blit(strip, cell, (dir * FRAMES + frame) * 32);
+    }
+  }
+  place(chars, name, strip, 0, Object.keys(chars.metadata.sprites).length * 40);
+}
+
+function characterLayer(name, base, draw, variant) {
+  const colors = ramp(base);
+  characterStrip(name, (state) => sprite(32, 40, (s) => draw(s, state, colors, variant)));
+}
+
+characterStrip('shadow', () => {
+  const cell = image(32, 40);
+  ellipse(cell, 16, 37, 12, 2, '#14132232');
+  ellipse(cell, 16, 37, 9, 1, SHADOW);
+  return cell;
+});
+PANTS.forEach((base, i) => characterLayer('legs/' + i, base, legs));
+for (const name of GARMENTS) {
+  SHIRTS.forEach((base, i) => characterLayer(name + '/' + i, base, torso, name));
+}
+for (const [name, base] of Object.entries(OVERLAYS)) characterLayer(name, base, overlay, name);
+SKINS.forEach((base, i) => characterLayer('head/' + i, base, head));
+PANTS.forEach((base, i) => characterLayer('skirt/' + i, base, skirt, false));
+SHIRTS.forEach((base, i) => characterLayer('dress/' + i, base, skirt, true));
+for (let style = 0; style < HAIR_STYLE_COUNT; style++) {
+  HAIRS.forEach((base, i) => characterLayer('hair/' + style + '/' + i, base, hair, style));
+}
+
+const iconNames = [
+  'beans', 'grounds', 'portafilter', 'milk', 'steamedMilk', 'emptyCup', 'espresso', 'latte',
+  'matcha', 'iced', 'espressoTin', 'mug', 'dirtyMug', 'dirtyDishes', 'chocolate', 'pastry',
+  'syrup', 'cups', 'sponge', 'mop',
+];
+const iconDrawers = {
+  beans, grounds, portafilter, milk, steamedMilk, emptyCup, espresso, latte, matcha, iced,
+  espressoTin, mug: (s) => mug(s, CERAMIC), dirtyMug, dirtyDishes, chocolate, pastry, syrup,
+  cups, sponge, mop,
+};
+const icons = atlas('icons', 160, 128);
+Object.entries(iconDrawers).forEach(([name, draw], i) => {
+  place(icons, name, icon(draw), (i % 5) * 32, Math.floor(i / 5) * 32);
+});
+
+const tileNames = [
+  'brick', 'brickDark', 'siding', 'roof', 'asphalt', 'laneLine', 'parkingBay', 'sidewalk',
+  'curb', 'grass', 'dirt', 'dirtEdge', 'planks', 'checker', 'wallpaper', 'climbWall',
+];
+const tileDrawers = {
+  brick, brickDark: (s) => brick(s, true), siding, roof, asphalt, laneLine, parkingBay,
+  sidewalk, curb, grass, dirt, dirtEdge, planks, checker, wallpaper, climbWall,
+};
+const tiles = atlas('tiles', 160, 128);
+Object.entries(tileDrawers).forEach(([name, draw], i) => {
   const tile = image(32, 32);
   draw(tile);
-  blit(tiles, tile, i * 32);
+  place(tiles, name, tile, (i % 5) * 32, Math.floor(i / 5) * 32);
 });
 
-const cars = image(480, 48);
-CARS.forEach((paint, i) => blit(cars, car(paint), i * 96));
+const propNames = [
+  'tree', 'bush', 'window', 'windowDark', 'door', 'lamp', 'crate',
+  ...indexed('carSide', 5), ...indexed('carFront', 5), ...indexed('carRear', 5),
+  'espresso', 'grinder', 'steamer', 'cupStack', 'sink', 'dishRack', 'assemblyBar',
+  'register', 'tablet', 'recipeBook', 'trash', 'table', 'chairR', 'chairL',
+  'booth', 'plant', 'floorLamp', 'shelf', 'sofa', 'rug', 'counterFront',
+  'armchair', 'readingDesk', 'globe', 'cardCatalog', 'bookCart', 'chesterfield',
+  'libraryRug', 'wallBookcase', 'archWindow',
+  'gameTable', 'gameShelf', 'beanbag', 'arcade', 'gameWall',
+  'studyDesk', 'studyPod', 'whiteboard', 'vending', 'coffeeTable', 'conveyor',
+  'crashMat', 'boulder', 'holdBin', 'gymBench', 'shoeRack', 'waterCooler',
+  'rugRound', 'rugRunner', 'stairsLong', 'stairsShort', 'stairRope', 'stairsDown',
+];
+const props = atlas('props', 192, 1284);
+const bush = image(32, 32);
+shrub(bush);
+place(props, 'tree', tree(), 0, 0);
+place(props, 'bush', bush, 64, 0);
+place(props, 'window', windowSprite(true), 96, 0);
+place(props, 'windowDark', windowSprite(false), 128, 0);
+place(props, 'door', door(), 64, 32);
+place(props, 'crate', crate(), 96, 32);
+place(props, 'lamp', lamp(), 176, 0);
+CARS.forEach((paint, i) => {
+  const y = 96 + i * 48;
+  place(props, 'carSide/' + i, car(paint), 0, y);
+  place(props, 'carFront/' + i, carEnd(paint, false), 96, y);
+  place(props, 'carRear/' + i, carEnd(paint, true), 144, y);
+});
 
+place(props, 'espresso', sprite(48, 40, espressoMachine), 0, 336);
+place(props, 'grinder', sprite(24, 40, coffeeGrinder), 48, 336);
+place(props, 'steamer', sprite(24, 36, milkSteamer), 72, 336);
+place(props, 'cupStack', sprite(24, 24, paperCups), 96, 336);
+place(props, 'sink', sprite(48, 24, steelSink), 120, 336);
+place(props, 'dishRack', sprite(40, 24, dishReturn), 0, 376);
+place(props, 'assemblyBar', sprite(56, 24, assemblyStation), 40, 376);
+place(props, 'register', sprite(32, 32, cashRegister), 96, 376);
+place(props, 'tablet', sprite(24, 16, posTablet), 128, 376);
+place(props, 'recipeBook', sprite(24, 16, openRecipeBook), 152, 376);
+place(props, 'trash', floorProp(24, 32, swingBin, 11), 0, 408);
+place(props, 'table', floorProp(40, 40, cafeTable, 15), 24, 408);
+const chairR = floorProp(24, 32, cafeChair, 11);
+place(props, 'chairR', chairR, 64, 408);
+place(props, 'chairL', mirrorSprite(chairR), 88, 408);
+place(props, 'booth', floorProp(40, 40, boothBench, 19), 112, 408);
+place(props, 'plant', floorProp(32, 40, pottedFern, 13), 152, 408);
+place(props, 'floorLamp', floorProp(24, 64, standingLamp, 11), 0, 448);
+place(props, 'shelf', floorProp(48, 72, bookcase, 23), 24, 448);
+place(props, 'sofa', floorProp(64, 56, velvetSofa, 31), 72, 448);
+place(props, 'counterFront', counterPanel(), 136, 448);
+place(props, 'rug', wovenRug(), 0, 520);
 
+for (const [name, x, y, w, h, draw, shadowRadius] of [
+  ['libraryRug', 0, 568, 192, 64, libraryRug],
+  ['armchair', 0, 632, 32, 40, leatherSeat, 14],
+  ['readingDesk', 32, 632, 84, 48, readingDesk, 39],
+  ['globe', 116, 632, 24, 40, globe, 10],
+  ['cardCatalog', 140, 632, 40, 48, cardCatalog, 18],
+  ['bookCart', 0, 680, 40, 36, bookCart, 18],
+  ['chesterfield', 40, 680, 88, 48, leatherSeat, 41],
+  ['archWindow', 128, 680, 64, 52, archWindow, 0],
+  ['wallBookcase', 0, 732, 84, 70, wallBookcase, 0],
+  ['gameShelf', 84, 732, 48, 72, gameShelf, 22],
+  ['gameTable', 132, 732, 52, 48, gameTable, 24],
+  ['gameWall', 0, 804, 32, 60, gameWall],
+  ['arcade', 32, 804, 32, 64, arcade, 14],
+  ['beanbag', 64, 804, 32, 28, beanbag, 14],
+  ['studyDesk', 96, 804, 48, 48, studyDesk, 22],
+  ['coffeeTable', 144, 804, 48, 28, coffeeTable, 22],
+  ['studyPod', 0, 868, 58, 56, studyPod, 26],
+  ['whiteboard', 58, 868, 52, 56, whiteboard, 24],
+  ['vending', 110, 868, 40, 72, vending, 18],
+  ['conveyor', 150, 868, 32, 40, conveyor],
+  ['crashMat', 0, 940, 116, 58, crashMat, 54],
+  ['boulder', 116, 940, 64, 72, boulder, 29],
+  ['holdBin', 0, 1012, 32, 32, holdBin, 14],
+  ['gymBench', 32, 1012, 76, 36, gymBench, 34],
+  ['shoeRack', 108, 1012, 48, 40, shoeRack, 22],
+  ['waterCooler', 156, 1012, 24, 48, waterCooler, 10],
+  ['rugRound', 0, 1060, 64, 40, rugRound],
+  ['rugRunner', 64, 1060, 96, 28, rugRunner],
+  ['stairsLong', 0, 1100, 44, 184, stairsUp, 20],
+  ['stairsShort', 44, 1100, 36, 144, stairsUp, 16],
+  ['stairRope', 80, 1100, 48, 28, stairRope, 22],
+  ['stairsDown', 128, 1100, 64, 32, stairsDown, 0],
+]) {
+  let cell;
+  if (shadowRadius > 0) {
+    cell = floorProp(w, h, draw, shadowRadius, name === 'crashMat');
+    if (name === 'studyPod') {
+      const glow = image(w, h);
+      ellipse(glow, (w - 1) / 2, h - 5, 22, 3, '#55e0d044');
+      blit(glow, cell);
+      cell = glow;
+    }
+  } else if (shadowRadius === 0) {
+    cell = sprite(w, h, draw);
+  } else {
+    cell = image(w, h);
+    draw(cell);
+  }
+  place(props, name, cell, x, y);
+}
+
+function panelAtlas(name, selected) {
+  const entry = atlas(name, 24, 24, { slice: 8 });
+  place(entry, name, panel(selected), 0, 0);
+  return entry;
+}
+
+const normalPanel = panelAtlas('panel', false);
+const selectedPanel = panelAtlas('panel-on', true);
+const ui = {
+  ...normalPanel.metadata,
+  sprites: { ...normalPanel.metadata.sprites, ...selectedPanel.metadata.sprites },
+  images: { panel: 'panel.png', 'panel-on': 'panel-on.png' },
+};
 const assets = [
-  ['icons.png', icons, 384, 32],
-  ['chars.png', chars, 256, 288],
-  ['tiles.png', tiles, 288, 32],
-  ['cars.png', cars, 480, 48],
-  // Separate files so CSS border-image can nine-slice them directly.
-  ['panel.png', panel(false), 24, 24],
-  ['panel-on.png', panel(true), 24, 24],
-  ['tree.png', tree(), 64, 96],
+  [chars, characterNames], [icons, iconNames], [tiles, tileNames], [props, propNames],
+  [normalPanel, ['panel']], [selectedPanel, ['panel-on']],
 ];
 const directory = new URL('../public/assets/', import.meta.url);
 mkdirSync(directory, { recursive: true });
-for (const [name, sprite] of assets) writeFileSync(new URL(name, directory), png(sprite));
 
-for (const [name, , width, height] of assets) {
-  const file = readFileSync(new URL(name, directory));
-  assert(file.subarray(0, 8).equals(signature), name);
-  assert.equal(file.toString('ascii', 12, 16), 'IHDR', name);
-  assert.equal(file.readUInt32BE(16), width, name);
-  assert.equal(file.readUInt32BE(20), height, name);
+function writeJson(name, metadata) {
+  writeFileSync(new URL(name, directory), JSON.stringify(metadata, null, 2) + '\n');
 }
-console.log(`Generated and verified ${assets.length} PNGs in public/assets/`);
-for (const [name, , width, height] of assets) console.log(`  ${name}  ${width}x${height}`);
+
+for (const { art, metadata } of assets.map(([asset]) => asset)) {
+  writeFileSync(new URL(metadata.image, directory), png(art));
+  writeJson(metadata.image.replace(/\.png$/, '.json'), metadata);
+}
+writeJson('ui.json', ui);
+
+function verifyPng(metadata, names) {
+  const { image: filename, size: [width, height], sprites } = metadata;
+  const file = readFileSync(new URL(filename, directory));
+  assert(file.subarray(0, 8).equals(signature), filename);
+  assert.equal(file.toString('ascii', 12, 16), 'IHDR', filename);
+  assert.equal(file.readUInt32BE(16), width, filename);
+  assert.equal(file.readUInt32BE(20), height, filename);
+  assert.equal(file.toString('ascii', 37, 41), 'IDAT', filename);
+  const rows = inflateSync(file.subarray(41, 41 + file.readUInt32BE(33)));
+  const stride = 1 + width * 4;
+  assert.equal(rows.length, height * stride, filename);
+  for (let y = 0; y < height; y++) assert.equal(rows[y * stride], 0, filename);
+  assert.deepEqual(Object.keys(sprites).sort(), [...names].sort(), filename);
+  for (const [name, [x, y, w, h]] of Object.entries(sprites)) {
+    const label = filename + ' ' + name;
+    assert([x, y, w, h].every(Number.isInteger), label);
+    assert(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, label);
+    if (filename === 'chars.png') assert.deepEqual([w, h], [640, 40], label);
+    const cellWidth = filename === 'chars.png' ? 32 : w;
+    for (let cell = x; cell < x + w; cell += cellWidth) {
+      let visible = false;
+      for (let row = y; row < y + h && !visible; row++) {
+        for (let col = cell; col < cell + cellWidth && !visible; col++) {
+          visible = rows[row * stride + col * 4 + 4] !== 0;
+        }
+      }
+      assert(visible, label + ' is transparent at x=' + cell);
+    if (['gameWall', 'conveyor', 'climbWall'].includes(name)) {
+      for (let row = y; row < y + h; row++) {
+        const start = row * stride + 1 + x * 4;
+        const end = start + (w - 1) * 4;
+        assert(rows.subarray(start, start + 4).equals(rows.subarray(end, end + 4)), label);
+      }
+    }
+    if (name === 'climbWall') {
+      const top = y * stride + 1 + x * 4;
+      const bottom = top + (h - 1) * stride;
+      assert(rows.subarray(top, top + w * 4).equals(rows.subarray(bottom, bottom + w * 4)), label);
+    }
+    }
+  }
+  if (metadata.slice === 8) {
+    const center = rows.subarray(8 * stride + 33, 8 * stride + 37);
+    for (let y = 8; y < 16; y++) {
+      for (let x = 8; x < 16; x++) {
+        const offset = y * stride + 1 + x * 4;
+        assert(rows.subarray(offset, offset + 4).equals(center), filename + ' center must be flat');
+      }
+    }
+  }
+  return file.length;
+}
+
+const summary = [];
+for (const [{ metadata }, names] of assets) {
+  const jsonName = metadata.image.replace(/\.png$/, '.json');
+  const saved = JSON.parse(readFileSync(new URL(jsonName, directory), 'utf8'));
+  assert.deepEqual(saved, metadata);
+  const bytes = verifyPng(saved, names);
+  summary.push('  ' + saved.image + ' ' + saved.size.join('x') + ' (' + bytes + ' bytes), ' + names.length + ' sprites');
+}
+assert.deepEqual(JSON.parse(readFileSync(new URL('ui.json', directory), 'utf8')), ui);
+// The current character atlas overwrites the legacy chars.png at the same path.
+for (const legacy of ['tree.png', 'cars.png']) rmSync(new URL(legacy, directory), { force: true });
+
+console.log('Generated and verified ' + assets.length + ' PNGs and ' + (assets.length + 1) + ' JSON files in public/assets/');
+console.log(summary.join('\n'));

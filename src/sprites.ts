@@ -1,19 +1,50 @@
-// Pixel-art sheets baked by scripts/generate-pixel-assets.mjs into public/assets/ (cell layout is defined there).
-// Every helper returns false / null until its sheet has loaded so callers can fall back to procedural drawing.
+// Pixel-art atlases baked by scripts/generate-pixel-assets.mjs into public/assets/ (<name>.png + <name>.json).
+// Every helper returns false until its atlas has loaded so callers can fall back to procedural drawing.
 import { drinkFor } from '../shared/cafe.ts';
-import type { Dir, Held } from '../shared/state.ts';
+import { HAIRS, PANTS, SHIRTS, SKINS, type Dir, type Held, type Look } from '../shared/state.ts';
 import type { Ctx } from './draw.ts';
 
-// Node tests import the client modules too; there the sheets simply never become ready.
-const sheet = (name: string) => (typeof Image === 'undefined' ? ({} as HTMLImageElement) : Object.assign(new Image(), { src: `/assets/${name}.png` }));
-const SHEETS = { icons: sheet('icons'), chars: sheet('chars'), tiles: sheet('tiles'), cars: sheet('cars'), tree: sheet('tree') };
-const ready = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;
-export const iconsReady = () => ready(SHEETS.icons);
+type Rect4 = [number, number, number, number];
+interface Atlas { img: HTMLImageElement; map: { sprites: Record<string, Rect4>; origin?: [number, number]; hand?: [number, number][][] } | null }
 
-const ICONS = ['beans', 'grounds', 'portafilter', 'milk', 'steamedMilk', 'emptyCup', 'espresso', 'latte', 'matcha', 'iced', 'dirtyMug', 'sponge'] as const;
-type Icon = (typeof ICONS)[number];
+// Node tests import the client modules too; there the atlases simply never become ready.
+function load(name: string): Atlas {
+  const a: Atlas = { img: {} as HTMLImageElement, map: null };
+  if (typeof Image === 'undefined') return a;
+  a.img = Object.assign(new Image(), { src: `/assets/${name}.png` });
+  fetch(`/assets/${name}.json`).then((r) => r.json()).then((m) => (a.map = m), () => {});
+  return a;
+}
+const A = { icons: load('icons'), chars: load('chars'), tiles: load('tiles'), props: load('props') };
+const ready = (a: Atlas) => !!a.map && a.img.complete && a.img.naturalWidth > 0;
+export const iconsReady = () => ready(A.icons);
 
-export function iconFor(h: Held): Icon {
+/** Draws atlas sprite `name` with its top-left at (x, y), optionally scaled to w×h. */
+function spr(c: Ctx, a: Atlas, name: string, x: number, y: number, w?: number, h?: number) {
+  const r = a.map?.sprites[name];
+  if (!r || !ready(a)) return false;
+  c.drawImage(a.img, r[0], r[1], r[2], r[3], Math.round(x), Math.round(y), w ?? r[2], h ?? r[3]);
+  return true;
+}
+
+/** Prop sprite standing with its bottom-centre at (x, y); `mid` centres it on (x, y) instead (flat floor pieces). */
+export const prop = (c: Ctx, name: string, x: number, y: number, mid = false) => {
+  const r = A.props.map?.sprites[name];
+  return !!r && spr(c, A.props, name, x - r[2] / 2, y - (mid ? r[3] / 2 : r[3]));
+};
+
+/** Repeats prop `name` left→right across w (e.g. a counter front), bottom on y, stretched to height h. */
+export function band(c: Ctx, name: string, x: number, y: number, w: number, h: number) {
+  const r = A.props.map?.sprites[name];
+  if (!r || !ready(A.props)) return false;
+  for (let px = 0; px < w; px += r[2]) {
+    const pw = Math.min(r[2], w - px), x0 = Math.round(x + px);
+    c.drawImage(A.props.img, r[0], r[1], pw, r[3], x0, Math.round(y - h), Math.round(x + px + pw) - x0, Math.round(h));
+  }
+  return true;
+}
+
+export function iconFor(h: Held) {
   if (h.k === 'mugs') return 'dirtyMug';
   if (h.k === 'grounds') return 'grounds';
   const p = h.parts, d = drinkFor(p);
@@ -25,54 +56,89 @@ export function iconFor(h: Held): Icon {
 }
 
 /** Draws an inventory icon with its top-left at (x, y). */
-export function icon(c: Ctx, name: Icon, x: number, y: number, size = 32) {
-  if (!ready(SHEETS.icons)) return false;
-  c.drawImage(SHEETS.icons, ICONS.indexOf(name) * 32, 0, 32, 32, x, y, size, size);
-  return true;
-}
+export const icon = (c: Ctx, name: string, x: number, y: number, size = 32) => spr(c, A.icons, name, x, y, size, size);
 
-const TILES = ['brick', 'roof', 'asphalt', 'laneLine', 'sidewalk', 'curb', 'grass', 'dirt', 'shrub'] as const;
 const patterns = new Map<string, CanvasPattern>();
 
 /** Fills a world-px rect with a repeating tile, anchored at the rect's corner so rows line up. */
-export function fillTile(c: Ctx, name: (typeof TILES)[number], x: number, y: number, w: number, h: number) {
-  if (!ready(SHEETS.tiles)) return false;
+export function fillTile(c: Ctx, name: string, x: number, y: number, w: number, h: number) {
+  const r = A.tiles.map?.sprites[name];
+  if (!r || !ready(A.tiles)) return false;
   let p = patterns.get(name);
   if (!p) {
     const cv = document.createElement('canvas');
-    cv.width = cv.height = 32;
-    cv.getContext('2d')!.drawImage(SHEETS.tiles, TILES.indexOf(name) * 32, 0, 32, 32, 0, 0, 32, 32);
+    cv.width = r[2];
+    cv.height = r[3];
+    cv.getContext('2d')!.drawImage(A.tiles.img, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
     patterns.set(name, (p = c.createPattern(cv, 'repeat')!));
   }
   c.save();
-  c.translate(x, y);
+  c.translate(Math.round(x), Math.round(y));
   c.fillStyle = p;
-  c.fillRect(0, 0, w, h);
+  c.fillRect(0, 0, Math.round(w), Math.round(h));
   c.restore();
   return true;
 }
 
-/** Car `i` (0–4) centred on x with its wheels on y; `left` mirrors it. */
+/** Side-on car `i` (0–4) centred on x with its wheels on y; `left` mirrors it. */
 export function car(c: Ctx, i: number, x: number, y: number, left: boolean) {
-  if (!ready(SHEETS.cars)) return false;
+  if (!ready(A.props)) return false;
   c.save();
   c.translate(Math.round(x), Math.round(y));
   if (left) c.scale(-1, 1);
-  c.drawImage(SHEETS.cars, (i % 5) * 96, 0, 96, 48, -48, -44, 96, 48);
+  spr(c, A.props, `carSide/${i % 5}`, -48, -44);
   c.restore();
   return true;
 }
 
-/** NPC variant (0–5) standing with feet at (x, y). */
-export function npc(c: Ctx, variant: number, dir: Dir, t: number, moving: boolean, x: number, y: number) {
-  if (!ready(SHEETS.chars)) return false;
-  const frame = moving ? Math.floor(t * 6) % 2 : 0;
-  c.drawImage(SHEETS.chars, (dir * 2 + frame) * 32, (variant % 6) * 48, 32, 48, Math.round(x) - 16, Math.round(y) - 46, 32, 48);
-  return true;
+// ───────── CharacterSpriteRenderer: players, staff and visitors share one layered rig ─────────
+
+export type Role = 'player' | 'barista' | 'cleaner' | 'visitor';
+const CELL_W = 32, CELL_H = 40, FRAMES = 5;
+const GARMENTS = ['hoodie', 'jacket', 'sweater'];
+// Off-palette colours (old saves, hand-edited looks) fall back to the first swatch.
+const idx = (a: readonly string[], v: string) => Math.max(0, a.indexOf(v));
+const rigs = new Map<string, HTMLCanvasElement>();
+
+/** Composites the layer strips for one look + role into a single 20-cell strip, cached. */
+function rig(look: Look, role: Role, seed: number) {
+  const s = idx(SHIRTS, look.shirt);
+  const bottom = [`legs/${idx(PANTS, look.pants)}`, `skirt/${idx(PANTS, look.pants)}`, `dress/${s}`][look.fit ?? 0];
+  const top = role === 'visitor' ? `${GARMENTS[seed % 3]}/${s}` : `shirt/${s}`;
+  const layers = [
+    'shadow',
+    ...(look.fit ? [top, bottom] : [bottom, top]), // skirts sit over the shirt's hem
+    { player: 'apron', barista: 'vestTeal', cleaner: 'vestNavy', visitor: '' }[role],
+    `head/${idx(SKINS, look.skin)}`,
+    `hair/${look.style}/${idx(HAIRS, look.hair)}`,
+  ];
+  const key = layers.join();
+  let cv = rigs.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.width = CELL_W * FRAMES * 4;
+    cv.height = CELL_H;
+    const g = cv.getContext('2d')!;
+    for (const l of layers) if (l) spr(g, A.chars, l, 0, 0);
+    rigs.set(key, cv);
+  }
+  return cv;
 }
 
-export function tree(c: Ctx, x: number, y: number) {
-  if (!ready(SHEETS.tree)) return false;
-  c.drawImage(SHEETS.tree, Math.round(x) - 32, Math.round(y) - 96);
-  return true;
-}
+export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean }
+
+export const CharacterSpriteRenderer = {
+  /** Character standing (or sitting) with feet at (x, y), plus its held item in hand. */
+  draw(c: Ctx, x: number, y: number, look: Look, dir: Dir, t: number, moving: boolean, o: CharOpts) {
+    if (!ready(A.chars)) return false;
+    const frame = o.sit ? 4 : moving ? Math.floor(t * 8) % 4 : 0;
+    const [ox, oy] = A.chars.map!.origin ?? [16, 37];
+    const left = Math.round(x) - ox, top = Math.round(y) - oy;
+    const [hx, hy] = A.chars.map!.hand?.[dir][frame] ?? [16, 28];
+    const item = () => o.held && icon(c, iconFor(o.held), left + hx - 8, top + hy - 14, 16);
+    if (dir === 3) item(); // facing away: the item is tucked behind the body
+    c.drawImage(rig(look, o.role, o.seed ?? 0), (dir * FRAMES + frame) * CELL_W, 0, CELL_W, CELL_H, left, top, CELL_W, CELL_H);
+    if (dir !== 3) item();
+    return true;
+  },
+};

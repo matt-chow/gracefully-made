@@ -1,0 +1,26 @@
+{
+  "image": "panel.png",
+  "size": [
+    24,
+    24
+  ],
+  "sprites": {
+    "panel": [
+      0,
+      0,
+      24,
+      24
+    ],
+    "panel-on": [
+      0,
+      0,
+      24,
+      24
+    ]
+  },
+  "slice": 8,
+  "images": {
+    "panel": "panel.png",
+    "panel-on": "panel-on.png"
+  }
+}

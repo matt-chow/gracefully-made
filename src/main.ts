@@ -1,11 +1,11 @@
 import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
-import { iconsReady } from './sprites.ts';
+import { CharacterSpriteRenderer, iconsReady } from './sprites.ts';
 import type { Dir, Held, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, ZONES } from '../shared/world.ts';
-import { cafeProps, drawFurniture, drawHeld, drawIcon, drawStains, furnitureProps } from './cafeView.ts';
-import { drawChar, label, T } from './draw.ts';
+import { cafeProps, drawFurniture, drawIcon, drawStains, furnitureProps } from './cafeView.ts';
+import { label, T } from './draw.ts';
 import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
 import { lobby } from './lobby.ts';
@@ -107,7 +107,9 @@ const SPEED = 4.2;
 let lastSent = '';
 let sendTimer = 0;
 let fade = 0; // black fade after walking through a door
-let build: string | null = null; // furniture kind being placed, or 'sell'
+let build: string | null = null; // furniture kind being bought, 'stored:<kind>' placed from storage, or 'sell' | 'store' | 'move'
+const PICK = ['sell', 'store', 'move'];
+const kindOf = (b: string) => b.replace('stored:', '');
 const mouse = { sx: -1, sy: -1, x: 0, y: 0 }; // screen px → world tiles (see toWorld)
 const view = { cx: 0, cy: 0, zoom: 1 };
 
@@ -116,15 +118,18 @@ canvas.addEventListener('pointerdown', (e) => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   toWorld();
   if (!S || !build || me.zone === 'street') return;
-  if (build === 'sell') {
+  if (PICK.includes(build)) {
     const f = S.furniture.find((f) => f.zone === me.zone && inRect(furnRect(f), mouse.x, mouse.y));
-    if (f) send({ t: 'sell', id: f.id });
+    if (!f) return;
+    send({ t: build === 'sell' ? 'sell' : 'store', id: f.id });
+    // Moving = store it, then carry it on the cursor; Esc leaves it in storage.
+    if (build === 'move') return void (build = `stored:${f.kind}`);
   } else {
-    const g = ghost(build);
-    if (!canPlace(S, build, g.x, g.y, me.zone)) return toast("Can't place that there");
-    send({ t: 'place', kind: build, ...g, zone: me.zone });
+    const kind = kindOf(build), g = ghost(kind);
+    if (!canPlace(S, kind, g.x, g.y, me.zone)) return toast("Can't place that there");
+    send({ t: 'place', kind, ...g, zone: me.zone, stored: build !== kind });
   }
-  if (!e.shiftKey) build = null;
+  if (!e.shiftKey || build.startsWith('stored:')) build = null;
 });
 
 function toWorld() {
@@ -132,10 +137,10 @@ function toWorld() {
   mouse.y = (mouse.sy / view.zoom + view.cy) / T;
 }
 
-/** Furniture snaps to quarter tiles, centred on the mouse. */
+/** Furniture snaps to the half-tile build grid, centred on the mouse. */
 function ghost(kind: string) {
   const d = FURNITURE[kind];
-  return { x: Math.round((mouse.x - d.w / 2) * 4) / 4, y: Math.round((mouse.y - d.h / 2) * 4) / 4 };
+  return { x: Math.round((mouse.x - d.w / 2) * 2) / 2, y: Math.round((mouse.y - d.h / 2) * 2) / 2 };
 }
 const TOP = 3; // tiles of wall/sky visible above y=0
 
@@ -195,7 +200,9 @@ function hud() {
   const held = S.players[myId]?.held;
   const text = t ? (t.label.startsWith('…') ? t.label.slice(1) : t.label.startsWith('[') ? t.label : `<kbd>E</kbd> ${t.label}`) : '';
   if (build) {
-    const what = build === 'sell' ? 'Click furniture to sell it' : `Click to place ${FURNITURE[build].name} ($${FURNITURE[build].price})`;
+    const what = PICK.includes(build) ? `Click furniture to ${build} it`
+      : build.startsWith('stored:') ? `Click to place ${FURNITURE[kindOf(build)].name} (from storage)`
+      : `Click to place ${FURNITURE[build].name} (${FURNITURE[build].price})`;
     html('prompt', me.zone !== 'street' ? `${what} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
     return;
   }
@@ -240,7 +247,8 @@ function render(t: number) {
     canvas.height = Math.round(ch * dpr);
   }
   const zone = ZONES[me.zone];
-  const zoom = Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T)));
+  // whole device pixels per world pixel keep the pixel art crisp
+  const zoom = Math.max(1, Math.round(Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T))) * dpr)) / dpr;
   const vw = cw / zoom, vh = ch / zoom;
   const cam = (p: number, view: number, size: number) => (size * T < view ? (size * T - view) / 2 : Math.min(Math.max(p * T - view / 2, 0), size * T - view));
   const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
@@ -262,7 +270,7 @@ function render(t: number) {
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = S.players[p.id];
-    if (pl) list.push({ y: p.y, draw: () => { drawChar(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, true); drawHeld(ctx, p.x * T, p.y * T, pl.held, p.dir); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
+    if (pl) list.push({ y: p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
@@ -271,12 +279,21 @@ function render(t: number) {
     spots.forEach(({ r, name }, i) => label(ctx, name, (r.x + r.w / 2) * T, r.y * T - (r.y < 2 ? 30 : 40) - (i % 2) * 11, '#ffd98a'));
   }
 
-  if (build && build !== 'sell' && me.zone !== 'street' && mouse.sx >= 0) {
-    const g = ghost(build), d = FURNITURE[build];
+  if (build && me.zone !== 'street') { // build grid over the walkable floor
+    const r = ZONES[me.zone].walk;
+    ctx.strokeStyle = 'rgba(255,240,200,.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = Math.ceil(r.x * 2) / 2; x <= r.x + r.w; x += 0.5) { ctx.moveTo(x * T + 0.5, r.y * T); ctx.lineTo(x * T + 0.5, (r.y + r.h) * T); }
+    for (let y = Math.ceil(r.y * 2) / 2; y <= r.y + r.h; y += 0.5) { ctx.moveTo(r.x * T, y * T + 0.5); ctx.lineTo((r.x + r.w) * T, y * T + 0.5); }
+    ctx.stroke();
+  }
+  if (build && !PICK.includes(build) && me.zone !== 'street' && mouse.sx >= 0) {
+    const kind = kindOf(build), g = ghost(kind), d = FURNITURE[kind];
     ctx.globalAlpha = 0.65;
-    drawFurniture(ctx, build, g.x * T, g.y * T, d.w * T, d.h * T, t);
+    drawFurniture(ctx, kind, g.x * T, g.y * T, d.w * T, d.h * T, t);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = canPlace(S, build, g.x, g.y, me.zone) ? 'rgba(79,122,90,.35)' : 'rgba(200,85,61,.4)';
+    ctx.fillStyle = canPlace(S, kind, g.x, g.y, me.zone) ? 'rgba(79,122,90,.35)' : 'rgba(200,85,61,.4)';
     ctx.fillRect(g.x * T, g.y * T, d.w * T, d.h * T);
   }
 

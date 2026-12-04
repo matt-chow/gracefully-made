@@ -26,7 +26,10 @@ function body(s: State) {
   if (tab === 'decor') {
     const rows = Object.entries(FURNITURE).map(([k, f]) =>
       `<div class="row"><span class="grow">${f.name}<small>+${f.attr} attraction${f.seats ? ` · ${f.seats.length} seats` : ''}</small></span>${buy('build', k, f.price)}</div>`).join('');
-    return `${rows}<div class="row"><span class="grow">Rearrange<small>Sell a piece back for half price</small></span><button class="btn" data-act="build" data-arg="sell">Sell…</button></div>`;
+    const kept = [...new Set(s.stored)].map((k) =>
+      `<div class="row"><span class="grow">${FURNITURE[k].name} ×${s.stored.filter((x) => x === k).length}<small>In storage</small></span><button class="btn" data-act="build" data-arg="stored:${k}">Place</button></div>`).join('');
+    const pick = (a: string, label: string) => `<button class="btn" data-act="build" data-arg="${a}">${label}</button>`;
+    return `${kept}<div class="row"><span class="grow">Rearrange<small>Move a piece, store it for later, or sell it for half price</small></span>${pick('move', 'Move…')}${pick('store', 'Store…')}${pick('sell', 'Sell…')}</div>${rows}`;
   }
   if (tab === 'staff') {
     const staff = Object.entries(STAFF).map(([k, st]) => {

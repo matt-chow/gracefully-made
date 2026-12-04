@@ -1,8 +1,9 @@
 // Procedural 2.5D scenery: chunky ink outlines, warm brick and wood. All units in world px (T per tile).
 import { randomLook, type Dir, type State, type ZoneId } from '../shared/state.ts';
+import { COUNTER } from '../shared/cafe.ts';
 import { STREET_DOOR, ZONES } from '../shared/world.ts';
-import { box, brick, drawChar, ink, INK, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
-import { car as carSprite, fillTile, npc, tree as treeSprite } from './sprites.ts';
+import { box, brick, ink, INK, planks, pattern, rr, shadow, T, type Ctx } from './draw.ts';
+import { car as carSprite, CharacterSpriteRenderer, fillTile, prop } from './sprites.ts';
 import { cafeDoors, stairsUp, zoneGround, zoneProps } from './zones.ts';
 
 /** Brick face from the tileset (keeps the procedural fill underneath until it loads). */
@@ -92,10 +93,16 @@ function street(c: Ctx, t: number) {
   // crosswalk in front of the café
   c.fillStyle = '#e9e2d4';
   for (let y = 9.5; y < 13; y += 0.55) c.fillRect((STREET_DOOR.x - 1.2) * T, y * T, 2.4 * T, 0.3 * T);
-  // far hedge
-  c.lineWidth = 2;
-  box(c, 0, 15.2 * T, W, 0.8 * T, 0.7 * T, '#5e8a4f', '#46703c');
-  if (fillTile(c, 'grass', 0, 14.5 * T, W, 1.5 * T)) fillTile(c, 'shrub', 0, 14.3 * T, W, T);
+  // far-side parking lot: nose-in cars in 2-tile bays, a bush in every fourth bay
+  c.fillStyle = '#4b4a52';
+  c.fillRect(0, 14.5 * T, W, 1.5 * T);
+  fillTile(c, 'asphalt', 0, 14.5 * T, W, 1.5 * T);
+  for (let i = 0; i * 2 * T < W; i++) {
+    fillTile(c, 'parkingBay', i * 2 * T, 14.5 * T, 6, 1.5 * T); // left 6px of the tile is the bay stripe
+    const bx = (i * 2 + 1) * T;
+    if (i % 4 === 3) prop(c, 'bush', bx, 16 * T);
+    else prop(c, `${i % 2 ? 'carFront' : 'carRear'}/${(i * 3) % 5}`, bx, 16 * T);
+  }
 }
 
 function building(c: Ctx, b: Building, t: number) {
@@ -104,23 +111,29 @@ function building(c: Ctx, b: Building, t: number) {
   // roof strip + facade
   box(c, x, top, w, 0.4 * T, 0, '#3b2a22', '#3b2a22');
   rr(c, x, top, w, gy - top, 0, b.brick ? brick(c, b.wall, 'rgba(60,25,20,.45)') : b.wall);
-  if (b.name === 'Gracefully Made') brickFace(c, x, top, w, gy - top);
+  if (!b.brick) fillTile(c, 'siding', x, top, w, gy - top);
+  else if (fillTile(c, b.name === 'Gracefully Made' ? 'brick' : 'brickDark', x, top, w, gy - top)) c.strokeRect(x, top, w, gy - top);
   fillTile(c, 'roof', x - 4, top - 0.6 * T, w + 8, 0.6 * T); // pitched roof edge above the cornice
   rr(c, x - 3, top - 4, w + 6, 8, 2, b.trim); // cornice
   // upper windows
   const nw = Math.round(w / T / 3.2), wx = (w / T - (nw - 1) * 3 - 1.2) / 2;
   for (let wy = top + 0.6 * T; wy < gy - 3.7 * T; wy += 1.5 * T)
-    for (let i = 0; i < nw; i++) win(c, x + (wx + i * 3) * T, wy, 1.2 * T, 0.95 * T, b.trim, (i + b.x) % 3 === 0);
+    for (let i = 0; i < nw; i++) {
+      const lit = (i + b.x) % 3 === 0, wl = x + (wx + i * 3) * T;
+      if (!prop(c, lit ? 'window' : 'windowDark', wl + 0.6 * T, wy + 0.95 * T + 1)) win(c, wl, wy, 1.2 * T, 0.95 * T, b.trim, lit);
+    }
   // shop front
   const cx = x + w / 2;
   const sww = w / 2 - 1.85 * T;
   win(c, x + 0.8 * T, gy - 2.3 * T, sww, 1.7 * T, b.trim, true);
   win(c, cx + 1 * T, gy - 2.3 * T, sww, 1.7 * T, b.trim, true);
-  rr(c, cx - 0.7 * T, gy - 2.1 * T, 1.4 * T, 2.1 * T, 2, '#4a2f22'); // door
-  c.fillStyle = '#f7d27a';
-  c.fillRect(cx - 0.45 * T, gy - 1.85 * T, 0.9 * T, 0.7 * T);
-  c.strokeRect(cx - 0.45 * T, gy - 1.85 * T, 0.9 * T, 0.7 * T);
-  c.beginPath(); c.arc(cx + 0.45 * T, gy - 0.95 * T, 2, 0, 7); c.fillStyle = '#e0a43a'; c.fill();
+  if (!prop(c, 'door', cx, gy)) {
+    rr(c, cx - 0.7 * T, gy - 2.1 * T, 1.4 * T, 2.1 * T, 2, '#4a2f22');
+    c.fillStyle = '#f7d27a';
+    c.fillRect(cx - 0.45 * T, gy - 1.85 * T, 0.9 * T, 0.7 * T);
+    c.strokeRect(cx - 0.45 * T, gy - 1.85 * T, 0.9 * T, 0.7 * T);
+    c.beginPath(); c.arc(cx + 0.45 * T, gy - 0.95 * T, 2, 0, 7); c.fillStyle = '#e0a43a'; c.fill();
+  }
   // awning: striped, scalloped, gently flapping
   const ay = gy - 2.75 * T;
   const ns = Math.round(w / (0.8 * T));
@@ -177,7 +190,7 @@ const CARS = [
 
 const PEDS = Array.from({ length: 9 }, (_, i) => {
   const r = rng(100 + i);
-  return { look: randomLook(r), y: i < 4 ? 8.6 + r() * 0.3 : 13.9 + r() * 1, speed: (0.9 + r() * 0.7) * (r() < 0.5 ? -1 : 1), off: r() * 70 };
+  return { look: randomLook(r), y: i < 4 ? 8.6 + r() * 0.3 : 13.5 + r() * 0.6, speed: (0.9 + r() * 0.7) * (r() < 0.5 ? -1 : 1), off: r() * 70 };
 });
 
 const wrap = (v: number, span: number) => ((v % span) + span) % span;
@@ -194,12 +207,13 @@ function streetProps(c: Ctx, t: number): Drawable[] {
   });
   PEDS.forEach((p, i) => {
     const x = wrap(p.off + t * p.speed, W + 6) - 3, dir = (p.speed < 0 ? 1 : 2) as Dir;
-    out.push({ y: p.y, draw: () => npc(c, i, dir, t + p.off, true, x * T, p.y * T) || drawChar(c, x * T, p.y * T, p.look, dir, t + p.off, true) });
+    out.push({ y: p.y, draw: () => CharacterSpriteRenderer.draw(c, x * T, p.y * T, p.look, dir, t + p.off, true, { role: 'visitor', seed: i }) });
   });
   return out;
 }
 
 function lamp(c: Ctx, x: number, y: number) {
+  if (prop(c, 'lamp', x, y)) return;
   ink(c);
   shadow(c, x, y, 8, 3);
   rr(c, x - 3, y - 2.6 * T, 6, 2.6 * T, 2, '#2f3a3f');
@@ -208,7 +222,7 @@ function lamp(c: Ctx, x: number, y: number) {
 }
 
 function tree(c: Ctx, x: number, y: number, t: number) {
-  if (treeSprite(c, x, y)) return;
+  if (prop(c, 'tree', x, y + 4)) return;
   ink(c);
   shadow(c, x, y, 18, 6);
   box(c, x - 14, y - 10, 28, 10, 8, '#6b4a33', '#8a5a3c'); // planter
@@ -266,6 +280,8 @@ function cafe(c: Ctx, _s: State, t: number) {
   const z = ZONES.cafe, W = z.w * T, H = z.h * T;
   c.fillStyle = planks(c, '#b07a4c', '#a46f44');
   c.fillRect(T, T, W - 2 * T, H - 2 * T);
+  fillTile(c, 'planks', T, T, W - 2 * T, H - 2 * T);
+  fillTile(c, 'checker', T, T, (COUNTER.x + COUNTER.w - 1) * T, (COUNTER.y + COUNTER.h - 1) * T); // tiled floor behind the bar
   // soft vignette near walls for depth
   const g = c.createLinearGradient(0, T, 0, 2.5 * T);
   g.addColorStop(0, 'rgba(40,20,10,.35)');

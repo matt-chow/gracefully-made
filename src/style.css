@@ -38,7 +38,7 @@ button { font: inherit; cursor: pointer; }
 h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var(--ink); letter-spacing: .5px; }
 .sub { margin: 0 0 14px; opacity: .85; }
 .lobby-grid { display: grid; grid-template-columns: 160px 1fr; gap: 16px; align-items: start; }
-#preview { background: #d9c49c; border: 3px solid var(--ink); border-radius: 10px; width: 160px; height: 160px; }
+#preview { cursor: pointer; background: #d9c49c; border: 3px solid var(--ink); border-radius: 10px; width: 160px; height: 160px; }
 .custom label { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-bottom: 8px; }
 .custom input, #code { font: inherit; border: 3px solid var(--ink); border-radius: 8px; padding: 6px 8px; background: #fffaf0; min-width: 0; flex: 1; }
 .row { display: flex; align-items: center; gap: 8px; margin: 5px 0; }

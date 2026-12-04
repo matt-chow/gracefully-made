@@ -61,6 +61,34 @@ export const FURNITURE: Record<string, FurnitureDef> = {
   rug: { name: 'Woven rug', price: 30, attr: 3, w: 2.2, h: 1.4, floor: true },
   shelf: { name: 'Bookshelf', price: 70, attr: 4, w: 1.4, h: 0.6 },
   sofa: { name: 'Velvet sofa', price: 90, attr: 5, w: 2, h: 0.9 },
+  rugRound: { name: 'Braided round rug', price: 30, attr: 3, w: 2, h: 1.2, floor: true },
+  rugRunner: { name: 'Runner rug', price: 25, attr: 2, w: 3, h: 0.8, floor: true },
+  coffeeTable: { name: 'Coffee table', price: 30, attr: 2, w: 1.4, h: 0.7 },
+  // library
+  armchair: { name: 'Wingback armchair', price: 45, attr: 3, w: 0.9, h: 0.8 },
+  readingDesk: { name: 'Reading desk', price: 80, attr: 4, w: 2.6, h: 1, seats: [[-0.65, 0.5], [3.25, 0.5]] },
+  chesterfield: { name: 'Chesterfield sofa', price: 110, attr: 5, w: 2.8, h: 0.9 },
+  globe: { name: 'Antique globe', price: 35, attr: 2, w: 0.7, h: 0.6 },
+  cardCatalog: { name: 'Card catalog', price: 55, attr: 3, w: 1.2, h: 0.6 },
+  bookCart: { name: 'Book cart', price: 30, attr: 2, w: 1.2, h: 0.6 },
+  libraryRug: { name: 'Persian rug', price: 60, attr: 4, w: 6, h: 2, floor: true },
+  // boardgame café
+  gameTable: { name: 'Game table', price: 55, attr: 3, w: 1.6, h: 1.2, seats: [[-0.65, 0.6], [2.25, 0.6]] },
+  gameShelf: { name: 'Board game shelf', price: 70, attr: 4, w: 1.5, h: 0.6 },
+  beanbag: { name: 'Beanbag', price: 20, attr: 2, w: 0.9, h: 0.8 },
+  arcade: { name: 'Arcade cabinet', price: 120, attr: 6, w: 0.9, h: 0.7 },
+  // study lounge
+  studyDesk: { name: 'Study desk', price: 65, attr: 3, w: 1.4, h: 0.8, seats: [[-0.65, 0.4], [2.05, 0.4]] },
+  studyPod: { name: 'Study pod', price: 110, attr: 5, w: 1.8, h: 1.1 },
+  whiteboard: { name: 'Whiteboard', price: 40, attr: 2, w: 1.6, h: 0.4 },
+  vending: { name: 'Vending machine', price: 100, attr: 4, w: 1.2, h: 0.7 },
+  // climbing gym
+  crashMat: { name: 'Crash mat', price: 35, attr: 2, w: 3.6, h: 1.8, floor: true },
+  boulder: { name: 'Bouldering block', price: 150, attr: 6, w: 2, h: 1.2 },
+  holdBin: { name: 'Bin of climbing holds', price: 25, attr: 2, w: 0.9, h: 0.7 },
+  gymBench: { name: 'Gym bench', price: 30, attr: 2, w: 2.4, h: 0.7 },
+  shoeRack: { name: 'Climbing shoe rack', price: 25, attr: 2, w: 1.4, h: 0.5 },
+  waterCooler: { name: 'Water cooler', price: 30, attr: 2, w: 0.7, h: 0.6 },
 };
 
 export const hasStation = (s: State, k: StationKind) => k !== 'dishReturn' || s.upgrades.includes('dishReturn');
