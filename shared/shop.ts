@@ -1,5 +1,5 @@
 // Everything bought from the tablet: supply deliveries, furniture, staff and upgrades.
-import { DOOR, FURNITURE, furnRect, seatSpots, solids, unlocked } from './cafe.ts';
+import { DOOR, FURNITURE, furnRect, seatSpots, solids, surface, unlocked, WALL_BAND } from './cafe.ts';
 import type { State, Supply, ZoneId } from './state.ts';
 import { inRect, NOOK, ZONES, type Rect } from './world.ts';
 
@@ -43,6 +43,15 @@ export function canPlace(s: State, kind: string, x: number, y: number, zone: Zon
   if (!d || zone === 'street' || !unlocked(s, zone)) return false;
   const r = furnRect({ kind, x, y, rot });
   const walk = ZONES[zone].walk;
+  if (d.anchor) {
+    const within = (o: Rect) => r.x >= o.x - 1e-6 && r.y >= o.y - 1e-6 && r.x + r.w <= o.x + o.w + 1e-6 && r.y + r.h <= o.y + o.h + 1e-6;
+    const mine = s.furniture.filter((f) => f.zone === zone && FURNITURE[f.kind].anchor === d.anchor).map(furnRect);
+    if (mine.some((a) => a.x < r.x + r.w && r.x < a.x + a.w && a.y < r.y + r.h && r.y < a.y + a.h)) return false;
+    if (d.anchor === 'table') return s.furniture.some((f) => f.zone === zone && surface(f.kind) && within(furnRect(f)));
+    // shortcut: wall pieces may overlap the room's painted-on wall dressing; add those rects here if it looks wrong.
+    return within({ x: walk.x, y: WALL_BAND.top, w: walk.w, h: WALL_BAND.bottom - WALL_BAND.top })
+      && !ZONES[zone].exits.some((e) => e.r.y < 2.5 && e.r.x < r.x + r.w && r.x < e.r.x + e.r.w);
+  }
   const inside = (px: number, py: number) => inRect(walk, px, py);
   if (!inside(r.x, r.y) || !inside(r.x + r.w, r.y + r.h)) return false;
   if (zone === 'cafe' && r.y < 5.4 && r.x < 17.4) return false; // behind the bar

@@ -1,5 +1,5 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
 import { cleanerRole } from '../shared/workers.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
@@ -84,15 +84,21 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
 }
 
 export function furnitureProps(c: Ctx, s: State, zone: ZoneId, t: number): Drawable[] {
+  const tops = s.furniture.filter((f) => f.zone === zone && surface(f.kind)).map(furnRect);
   return s.furniture.filter((f) => f.zone === zone).map((f) => {
-    const r = furnRect(f);
-    return { y: FURNITURE[f.kind].floor ? -99 : r.y + r.h, draw: () => drawPlaced(c, f, t) };
+    const r = furnRect(f), d = FURNITURE[f.kind];
+    // Table pieces sort just in front of the table they stand on; wall pieces behind everything on the floor.
+    const host = d.anchor === 'table' ? tops.find((o) => r.x >= o.x && r.x < o.x + o.w && r.y >= o.y && r.y < o.y + o.h) : undefined;
+    return { y: d.floor ? -99 : d.anchor === 'wall' ? -50 : host ? host.y + host.h + 0.01 : r.y + r.h, draw: () => drawPlaced(c, f, t) };
   });
 }
 
 /** A piece in its footprint, turned: a quarter turn rotates the sprite, a half turn mirrors it (never upside down). */
+const TABLE_TOP = 14;
 export function drawPlaced(c: Ctx, f: { kind: string; x: number; y: number; rot?: number }, t: number) {
   const d = FURNITURE[f.kind], r = furnRect(f), rot = (f.rot ?? 0) % 4;
+  // A table piece stands on the table top, which is drawn TABLE_TOP px above the footprint.
+  if (d.sprite) return void env(c, d.sprite, (r.x + r.w / 2) * T, (r.y + r.h) * T - (d.anchor === 'table' ? TABLE_TOP : 0));
   if (!rot) return drawFurniture(c, f.kind, r.x * T, r.y * T, d.w * T, d.h * T, t);
   c.save();
   c.translate((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);

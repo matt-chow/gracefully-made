@@ -1,5 +1,5 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, target } from './cafe.ts';
+import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
@@ -167,7 +167,7 @@ function shop(s: State, m: ClientMsg): string | undefined {
     const fromStore = m.stored === true;
     if (fromStore && !s.stored.includes(m.kind)) return;
     if (!fromStore && broke(d.price)) return broke(d.price)!;
-    const rot = Number.isInteger(m.rot) && m.rot! >= 0 && m.rot! < 4 ? m.rot! : 0;
+    const rot = !d.anchor && Number.isInteger(m.rot) && m.rot! >= 0 && m.rot! < 4 ? m.rot! : 0;
     if (!canPlace(s, m.kind, m.x, m.y, m.zone, rot)) return "That spot's taken";
     if (fromStore) s.stored.splice(s.stored.indexOf(m.kind), 1);
     else s.money -= d.price;
@@ -178,7 +178,10 @@ function shop(s: State, m: ClientMsg): string | undefined {
     const f = s.furniture.find((f) => f.id === m.id);
     if (!f) return;
     if (s.guests.some((g) => g.seat?.startsWith(`${f.id}:`))) return 'Someone is using that';
-    s.furniture = s.furniture.filter((x) => x !== f);
+    // Whatever stood on a table goes into storage with it rather than floating in the air.
+    const top = surface(f.kind) ? s.furniture.filter((x) => x.zone === f.zone && FURNITURE[x.kind].anchor === 'table' && inRect(furnRect(f), x.x + 0.01, x.y + 0.01)) : [];
+    s.stored.push(...top.map((x) => x.kind));
+    s.furniture = s.furniture.filter((x) => x !== f && !top.includes(x));
     if (m.t === 'store') {
       s.stored.push(f.kind);
       return `${FURNITURE[f.kind].name} put in storage`;

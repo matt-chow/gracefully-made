@@ -56,7 +56,8 @@ export const PICKUP_SPOT = (i: number) => ({ x: 5.2 + (i % 5) * 0.75, y: 5.6 + M
 const SHELF = { x0: 3.6, x1: 8.4, max: 8 };
 export const DISH_RETURN_SPOT = { x: 16.3, y: 2.4 };
 
-export interface FurnitureDef { name: string; price: number; attr: number; w: number; h: number; seats?: [number, number][]; floor?: boolean }
+/** `anchor` pieces hang on the back wall or stand on a table top (drawn from the env atlas `sprite`); they never block walking. */
+export interface FurnitureDef { name: string; price: number; attr: number; w: number; h: number; seats?: [number, number][]; floor?: boolean; anchor?: 'wall' | 'table'; sprite?: string }
 export const FURNITURE: Record<string, FurnitureDef> = {
   table: { name: 'Café table', price: 40, attr: 2, w: 1, h: 1, seats: [[-0.65, 0.5], [1.65, 0.5]] },
   plant: { name: 'Potted fern', price: 15, attr: 2, w: 0.8, h: 0.8 },
@@ -109,7 +110,20 @@ export const FURNITURE: Record<string, FurnitureDef> = {
   piano: { name: 'Upright piano', price: 160, attr: 6, w: 1.8, h: 0.8 },
   floorCushion: { name: 'Floor cushion', price: 15, attr: 1, w: 0.8, h: 0.8 },
   catBed: { name: 'Café cat (with bed)', price: 80, attr: 5, w: 0.9, h: 0.7 },
+  // on the wall
+  framePrint: { name: 'Framed print', price: 20, attr: 2, w: 1, h: 0.3, anchor: 'wall', sprite: 'frame/0' },
+  frameLandscape: { name: 'Landscape painting', price: 25, attr: 2, w: 1, h: 0.3, anchor: 'wall', sprite: 'frame/1' },
+  wallClock: { name: 'Wall clock', price: 20, attr: 1, w: 0.6, h: 0.3, anchor: 'wall', sprite: 'clock' },
+  sconce: { name: 'Wall sconce', price: 18, attr: 1, w: 0.4, h: 0.3, anchor: 'wall', sprite: 'sconce' },
+  jarShelf: { name: 'Shelf of jars', price: 40, attr: 3, w: 3.2, h: 0.3, anchor: 'wall', sprite: 'shelfJars' },
+  // on a table
+  tablePlant: { name: 'Little table plant', price: 8, attr: 1, w: 0.5, h: 0.4, anchor: 'table', sprite: 'plantSmall' },
+  deskLamp: { name: "Banker's lamp", price: 15, attr: 1, w: 0.5, h: 0.4, anchor: 'table', sprite: 'greenLamp' },
 };
+/** Pieces with a top you can stand a table-anchored piece on. */
+export const surface = (kind: string) => !!FURNITURE[kind]?.seats || kind === 'coffeeTable';
+/** Wall pieces sit with their bottom edge between these rows (the back wall's face runs from -2.5 to 1). */
+export const WALL_BAND = { top: -1, bottom: 0.9 };
 
 /** Who a guest is: drawn from their seed so server and clients agree with nothing extra on the wire. */
 export const PERSONAS = ['student', 'office', 'builder', 'nurse', 'local', 'runner'] as const;
@@ -122,7 +136,7 @@ export const togo = (seed: number) => Math.floor(seed / 131) % 100 < TOGO[person
 export const hasStation = (s: State, k: StationKind) => k !== 'dishReturn' || s.upgrades.includes('dishReturn');
 type Placed = { kind: string; x: number; y: number; rot?: number };
 export const furnRect = (f: Placed): Rect => {
-  const d = FURNITURE[f.kind], odd = (f.rot ?? 0) % 2 === 1;
+  const d = FURNITURE[f.kind], odd = !d.anchor && (f.rot ?? 0) % 2 === 1;
   return { x: f.x, y: f.y, w: odd ? d.h : d.w, h: odd ? d.w : d.h };
 };
 /** A piece's chairs, turned with it: each seat's spot, and the way someone sitting there faces (towards the table). */
@@ -137,7 +151,7 @@ export function seatSpots(f: Placed): { x: number; y: number; dir: Dir }[] {
 }
 
 export function solids(s: State, zone: ZoneId): Rect[] {
-  const out = s.furniture.filter((f) => f.zone === zone && !FURNITURE[f.kind].floor).map(furnRect);
+  const out = s.furniture.filter((f) => f.zone === zone && !FURNITURE[f.kind].floor && !FURNITURE[f.kind].anchor).map(furnRect);
   if (zone === 'cafe') {
     out.push(COUNTER);
     for (const st of STATIONS) if (hasStation(s, st.kind)) out.push(st.r);

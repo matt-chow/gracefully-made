@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
+import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
@@ -121,7 +121,8 @@ addEventListener('keydown', (e) => {
   if (emote && S && !keys.has(k)) { send({ t: 'emote', k: emote }); emotes.set(myId, { k: emote, at: performance.now() }); }
   if (k === 'v' && me.zone === 'street') viewpoint = (viewpoint + 2) % (DOORS.length + 1) - 1;
   if (k === 'o') toggleSettings();
-  if (k === 'r' && build && !PICK.includes(build)) rot = (rot + 1) % 4;
+  if (k === 'r' && build && !PICK.includes(build) && !FURNITURE[kindOf(build)].anchor) rot = (rot + 1) % 4;
+  if (k === 'alt') e.preventDefault(); // held for fine placement; don't let it focus the browser menu
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
   if (!keys.has(k) && S && (k === 'e' || k === ' ')) {
     e.preventDefault();
@@ -163,7 +164,9 @@ canvas.addEventListener('pointerdown', (e) => {
   toWorld();
   if (!S || !build || me.zone === 'street') return;
   if (PICK.includes(build)) {
-    const f = S.furniture.find((f) => f.zone === me.zone && inRect(furnRect(f), mouse.x, mouse.y));
+    // Small anchored pieces win over the table or wall under them; wall pieces are hit by their picture, not their footprint.
+    const hit = (f: State['furniture'][number]) => { const r = furnRect(f); return inRect(FURNITURE[f.kind].anchor === 'wall' ? { ...r, y: r.y - 1.2, h: r.h + 1.2 } : r, mouse.x, mouse.y); };
+    const f = S.furniture.filter((f) => f.zone === me.zone && hit(f)).sort((a, b) => +!FURNITURE[a.kind].anchor - +!FURNITURE[b.kind].anchor)[0];
     if (!f) return;
     send({ t: build === 'sell' ? 'sell' : 'store', id: f.id });
     // Moving = store it, then carry it on the cursor; Esc leaves it in storage.
@@ -181,10 +184,10 @@ function toWorld() {
   mouse.y = (mouse.sy / view.zoom + view.cy) / T;
 }
 
-/** Furniture snaps to the half-tile build grid, centred on the mouse. */
+/** Furniture snaps to the half-tile build grid (quarter tiles while Alt is held), centred on the mouse. */
 function ghost(kind: string) {
-  const d = furnRect({ kind, x: 0, y: 0, rot });
-  return { x: Math.round((mouse.x - d.w / 2) * 2) / 2, y: Math.round((mouse.y - d.h / 2) * 2) / 2 };
+  const d = furnRect({ kind, x: 0, y: 0, rot }), n = keys.has('alt') ? 4 : 2;
+  return { x: Math.round((mouse.x - d.w / 2) * n) / n, y: Math.round((mouse.y - d.h / 2) * n) / n };
 }
 const TOP = 4; // tiles of wall/sky visible above y=0
 
@@ -273,7 +276,7 @@ function hud() {
     const what = PICK.includes(build) ? `Click furniture to ${build} it`
       : build.startsWith('stored:') ? `Click to place ${FURNITURE[kindOf(build)].name} (from storage)`
       : `Click to place ${FURNITURE[build].name} (${FURNITURE[build].price})`;
-    html('prompt', me.zone !== 'street' ? `${what}${PICK.includes(build) ? '' : ' · <kbd>R</kbd> rotate'} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
+    html('prompt', me.zone !== 'street' ? `${what}${PICK.includes(build) ? '' : FURNITURE[kindOf(build)].anchor ? ` · goes on ${FURNITURE[kindOf(build)].anchor === 'wall' ? 'the back wall' : 'a table'} · <kbd>Alt</kbd> fine` : ' · <kbd>R</kbd> rotate · <kbd>Alt</kbd> fine'} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
     return;
   }
   const pr = html('prompt', (held ? `<span class="held">Holding: ${heldName(held)}</span>` : '') + text.replace(/\[(\d)\]/g, '<kbd>⇧$1</kbd>'));
@@ -412,7 +415,8 @@ function render(t: number) {
   }
 
   if (build) { // build grid over the walkable floor, each cell tinted by whether the piece fits there
-    const r = ZONES[me.zone].walk;
+    const walk = ZONES[me.zone].walk, onWall = !PICK.includes(build) && FURNITURE[kindOf(build)].anchor === 'wall';
+    const r = onWall ? { x: walk.x, y: WALL_BAND.top, w: walk.w, h: WALL_BAND.bottom - WALL_BAND.top } : walk;
     if (!PICK.includes(build)) {
       const kind = kindOf(build), key = `${kind}/${me.zone}/${rot}`;
       if (fit.s !== S || fit.key !== key) {

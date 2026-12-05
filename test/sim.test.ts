@@ -315,3 +315,25 @@ console.log('sim ok');
   assert.equal(s.players.p2.seat, seat.key);
 }
 console.log('seating ok');
+
+// anchored decor: wall pieces only on the back wall, table pieces only on a table, and they go to storage with it
+{
+  const s = newState();
+  s.money = 1000;
+  join(s, 'p', 'A', {});
+  assert(!canPlace(s, 'framePrint', 8, 6, 'cafe'));
+  assert(canPlace(s, 'framePrint', 8, 0));
+  act(s, 'p', { t: 'place', kind: 'framePrint', x: 8, y: 0, zone: 'cafe', rot: 1 }, fx());
+  assert.equal(s.furniture.at(-1)!.rot, undefined);
+  assert(!canPlace(s, 'wallClock', 8.5, 0));
+  const tbl = s.furniture.find((f) => f.kind === 'table')!;
+  assert(!canPlace(s, 'tablePlant', tbl.x + 3, tbl.y + 3));
+  assert(canPlace(s, 'tablePlant', tbl.x + 0.25, tbl.y + 0.25));
+  act(s, 'p', { t: 'place', kind: 'tablePlant', x: tbl.x + 0.25, y: tbl.y + 0.25, zone: tbl.zone }, fx());
+  assert(s.furniture.some((f) => f.kind === 'tablePlant'));
+  s.guests = [];
+  act(s, 'p', { t: 'store', id: tbl.id }, fx());
+  assert(!s.furniture.some((f) => f.kind === 'tablePlant'));
+  assert(s.stored.includes('tablePlant') && s.stored.includes('table'));
+}
+console.log('decor ok');
