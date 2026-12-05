@@ -7,7 +7,7 @@ import { EMOTES, type Dir, type Held, type ServerMsg, type State, type ZoneId } 
 import { inRect, move, THEMED, type Themed, ZONES } from '../shared/world.ts';
 import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
-import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
+import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
@@ -478,6 +478,7 @@ function frame(now: number) {
   if (S) { renderTablet(S); renderBook(S); }
   // Don't fade the HUD out from under someone who's reading.
   const amb = ambientOn || (settings.hudFade && now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen() && !settingsOpen());
+  setPlace(me.zone, me.x, weatherNow(), hourNow());
   if (amb !== ambientNow || me.zone !== moodZone) {
     ambientNow = amb;
     moodZone = me.zone;
