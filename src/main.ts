@@ -350,7 +350,7 @@ function street(t: number, dpr: number) {
   stepCars(dt, actors.slice());
   actors.push(...carActors());
   const cam = { x: Math.round(lens.x), y: Math.round(lens.y) };
-  drawScene(sb, { scene: 'street', cam, w: vw, h: vh, t, actors, open: (zz) => unlocked(s, zz) });
+  drawScene(sb, { scene: 'street', cam, w: vw, h: vh, t, actors, open: (zz) => unlocked(s, zz), look: s.facade });
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;

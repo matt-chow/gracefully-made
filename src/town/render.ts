@@ -1,7 +1,8 @@
 // v2 renderer: draws a scene at native art resolution into an offscreen buffer (lighting, weather, particles all at
 // 1 art px), then the caller scales the buffer up by a whole number for crisp pixels.
 import type { ZoneId } from '../../shared/state.ts';
-import { env, envReady, envSize, envTL } from '../sprites.ts';
+import { env, envReady, envSize, envTint, envTL } from '../sprites.ts';
+import { CAFE_DOOR_X } from '../../shared/townMap.ts';
 import { CAFE_DECALS, CAFE_GRID, CAFE_LIGHTS, CAFE_PROPS, COUNTER, STREET_DECALS, STREET_GRID, STREET_LIGHTS, STREET_PROPS, T, type Decal, type Light, type Prop, type SceneId } from './map.ts';
 
 type C2 = CanvasRenderingContext2D;
@@ -139,7 +140,19 @@ const glowName = (k: string) => (envSize(k + '@glow').w ? k + '@glow' : k.replac
 const hasGlow = (k: string) => envSize(glowName(k)).w > 0;
 
 /** `open`: which rooms are unlocked (locked fronts get their shutters and stay dark); all open when omitted. */
-export interface Frame { scene: SceneId; cam: { x: number; y: number }; w: number; h: number; t: number; actors: Actor[]; open?: (z: ZoneId) => boolean }
+export interface Frame { scene: SceneId; cam: { x: number; y: number }; w: number; h: number; t: number; actors: Actor[]; open?: (z: ZoneId) => boolean; look?: Look }
+/** The café storefront options (indexes into FACADE): paint and awning are hue targets, patio swaps the patio pieces. */
+export interface Look { paint: number; awning: number; patio: number }
+const PAINT = [150, 212, 355, 44, -1], AWNING = [4, 140, 212, 44], UMBRELLA = [150, 140, 212, 44];
+const GARDEN: Record<string, string> = { bistroSet: 'benchPlanter', planterBox: 'flowerBuckets' };
+/** Café-frontage props drawn to the chosen look; everything else as is. */
+function styled(b: C2, p: Prop, look?: Look) {
+  if (!look || Math.abs(p.x - CAFE_DOOR_X * T) > 7 * T) return env(b, p.k, p.x, p.y, p.flip);
+  if (p.k === 'cafeFront') return envTint(b, p.k, p.x, p.y, 150, PAINT[look.paint] ?? 150);
+  if (p.k === 'awning/red') return envTint(b, p.k, p.x, p.y, 4, AWNING[look.awning] ?? 4);
+  if (p.k === 'umbrellaTable') return envTint(b, p.k, p.x, p.y, 150, UMBRELLA[look.awning] ?? 150);
+  return env(b, (look.patio === 1 && GARDEN[p.k]) || p.k, p.x, p.y, p.flip);
+}
 const shut = (f: Frame, z?: ZoneId) => !!z && f.open?.(z) === false;
 // the street is wide: skip what's well off screen (fronts are up to 384 px wide)
 const near = (f: Frame, x: number) => x > f.cam.x - 260 && x < f.cam.x + f.w + 260;
@@ -163,7 +176,7 @@ export function drawScene(b: C2, f: Frame) {
 
   type D = { y: number; draw: () => void };
   const list: D[] = [];
-  for (const p of props) if (!p.over) list.push({ y: p.sortY ?? p.y, draw: () => { env(b, p.k, p.x, p.y, p.flip); if (shut(f, p.zone)) env(b, p.k + '/closed', p.x, p.y, p.flip); } });
+  for (const p of props) if (!p.over) list.push({ y: p.sortY ?? p.y, draw: () => { styled(b, p, f.look); if (shut(f, p.zone)) env(b, p.k + '/closed', p.x, p.y, p.flip); } });
   if (!outdoor) list.push({ y: COUNTER.y + COUNTER.top + COUNTER.front - 1, draw: () => counter(b) });
   if (!outdoor) for (let x = 0; x < CAFE_GRID[0].length; x++) if (CAFE_GRID.at(-1)![x] === 'F') {
     const px = x * T, py = CAFE_GRID.length * T;

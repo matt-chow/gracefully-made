@@ -337,3 +337,18 @@ console.log('seating ok');
   assert(s.stored.includes('tablePlant') && s.stored.includes('table'));
 }
 console.log('decor ok');
+
+// storefront look: valid picks stick, junk is ignored, old saves get the default look
+{
+  const s = newState();
+  join(s, 'p', 'A', {});
+  act(s, 'p', { t: 'facade', k: 'paint', v: 2 }, fx());
+  act(s, 'p', { t: 'facade', k: 'paint', v: 99 }, fx());
+  act(s, 'p', { t: 'facade', k: '__proto__' as any, v: 0 }, fx());
+  act(s, 'p', { t: 'facade', k: 'awning', v: 1.5 }, fx());
+  assert.deepEqual(s.facade, { paint: 2, awning: 0, patio: 0 });
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.facade;
+  assert.deepEqual(loadState(old).facade, { paint: 0, awning: 0, patio: 0 });
+}
+console.log('facade ok');

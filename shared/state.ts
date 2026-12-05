@@ -79,6 +79,8 @@ export interface State {
   deliveries: { id: number; item: Supply; qty: number; eta: number; auto: boolean }[];
   boxes: { id: number; item: Supply; qty: number; x: number; y: number }[];
   autoRestock: boolean;
+  /** Storefront look, shared by everyone: indexes into FACADE's option lists. */
+  facade: { paint: number; awning: number; patio: number };
   workers: Worker[];
   spawnT: number;
   nextId: number;
@@ -103,13 +105,19 @@ export const newState = (): State => ({
     { id: 4, kind: 'table', x: 15.5, y: 8.4, zone: 'cafe' },
     { id: 5, kind: 'plant', x: 18, y: 1.3, zone: 'cafe' },
   ],
-  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [],
+  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [], facade: { paint: 0, awning: 0, patio: 0 },
   spawnT: 5, nextId: 10,
 });
 
 /** Saved rooms predate newer fields; top-level defaults fill them in. */
 export const loadState = (raw: Partial<State> | null): State => ({ ...newState(), ...raw });
 
+/** Storefront options (the street renderer recolours the café front, awnings and patio to match). */
+export const FACADE = {
+  paint: ['Forest green', 'Navy', 'Oxblood', 'Mustard', 'Charcoal'],
+  awning: ['Red stripe', 'Green stripe', 'Navy stripe', 'Mustard stripe'],
+  patio: ['Bistro sets', 'Benches & flowers'],
+};
 /** Emotes anyone can pop over their head (Z X C F); relayed, never saved. */
 export const EMOTES = ['👋', '❤️', '😄', '☕'];
 export const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];
@@ -162,6 +170,7 @@ export type ClientMsg =
   | { t: 'reset' }
   | { t: 'slot'; i: number }
   | { t: 'sit'; key: string | null }
+  | { t: 'facade'; k: keyof typeof FACADE; v: number }
   | { t: 'emote'; k: string };
 
 export type ServerMsg =

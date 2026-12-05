@@ -33,6 +33,45 @@ export function env(c: Ctx, name: string, x: number, y: number, flip = false) {
   c.restore();
   return true;
 }
+const tints = new Map<string, HTMLCanvasElement>();
+/** env sprite `name` (anchored like env()) with its pixels within ±28° of hue `from` moved to hue `to`, or greyed when
+ *  `to` < 0. Saturation and lightness are kept, so the shading ramp survives. Built once per combination. */
+export function envTint(c: Ctx, name: string, x: number, y: number, from: number, to: number) {
+  const r = A.env.map?.sprites[name];
+  if (to === from || !r || !ready(A.env)) return env(c, name, x, y);
+  const key = `${name}/${from}/${to}`;
+  let cv = tints.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    Object.assign(cv, { width: r[2], height: r[3] });
+    const g = cv.getContext('2d')!;
+    g.drawImage(A.env.img, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
+    const img = g.getImageData(0, 0, r[2], r[3]), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const [h, s, l] = hsl(d[i], d[i + 1], d[i + 2]), off = ((h - from + 540) % 360) - 180;
+      if (!d[i + 3] || s < 0.12 || Math.abs(off) > 28) continue;
+      [d[i], d[i + 1], d[i + 2]] = rgb(to < 0 ? h : (to + off + 360) % 360, to < 0 ? s * 0.1 : s, l);
+    }
+    g.putImageData(img, 0, 0);
+    tints.set(key, cv);
+  }
+  const [ax, ay] = A.env.map!.anchors?.[name] ?? [r[2] >> 1, r[3]];
+  c.drawImage(cv, Math.round(x - ax), Math.round(y - ay));
+  return true;
+}
+function hsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function rgb(h: number, s: number, l: number): [number, number, number] {
+  const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return [f(0), f(8), f(4)];
+}
 /** Size of env sprite `name` (0×0 until loaded or if missing). */
 export const envSize = (name: string) => { const r = A.env.map?.sprites[name]; return r ? { w: r[2], h: r[3] } : { w: 0, h: 0 }; };
 /** env sprite `name` with its top-left at (x, y) (ground tiles and decals). */
