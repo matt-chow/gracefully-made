@@ -267,7 +267,7 @@ function hud() {
   const inv = S.inv;
   html('extra-stats', `${S.test ? '<span class="stat" title="Test room: endless money and stock">🧪 Test</span>' : ''}<span class="stat" title="Attraction">✨ ${attraction(S)}</span><span class="stat" title="Cleanliness">🧽 ${Math.round(cleanliness(S) * 100)}%</span>`);
   const h = hourNow(), clock = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-  html('hud-right', `<span class="stat" title="Local time (O for settings)">${settings.paused ? '⏸' : '🕒'} ${clock}</span><span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.syrup} 🍵 ${inv.matcha} 🍃 ${inv.tea} 🍂 ${inv.chai} 🥤 ${inv.cups}</span>`
+  html('hud-right', `<span class="stat" title="Local time (O for settings)">${settings.paused ? '⏸' : '🕒'} ${clock}</span><span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.choc} 🍦 ${inv.vanilla} 🍮 ${inv.caramel} 🍵 ${inv.matcha} 🍃 ${inv.tea} 🍂 ${inv.chai} 🥤 ${inv.cups}</span>`
     + `<span class="stat menu" title="Unlocked recipes">${S.drinks.map((d) => `${DRINKS[d].name} $${DRINKS[d].price}`).join(' · ')}</span>`);
   const s = local();
   const t = target(s, myId);

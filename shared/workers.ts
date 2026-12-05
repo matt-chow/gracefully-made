@@ -1,6 +1,6 @@
 // Hired help. Each worker walks a todo list of jobs; when it's empty they look for something to do.
 // They never compete with players for station timers: a barista's drink is "made" by visiting the stations.
-import { ADDONS, DRINKS, FURNITURE, furnRect, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
+import { ADDONS, addonAt, DRINKS, FURNITURE, furnRect, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
 import type { Guest, Job, State, Supply, Worker } from './state.ts';
 
 const SPEED = 1.6;
@@ -106,7 +106,10 @@ function recipe(s: State, drink: string): Job[] | null {
   if (parts.includes('milk')) jobs.push({ k: 'carry', ...at('steamer'), secs: 3, part: 'milk' });
   if (parts.includes('foam')) jobs.push({ k: 'carry', ...at('steamer'), secs: 2.5, part: 'foam' });
   const extras = parts.filter((p) => !['espresso', 'milk', 'foam', 'tea'].includes(p));
-  if (extras.length) jobs.push({ k: 'carry', ...at('assembly'), secs: 2 + extras.length, part: extras.join(',') });
+  for (const where of ['syrup', 'assembly'] as const) {
+    const here = extras.filter((p) => addonAt(p) === where);
+    if (here.length) jobs.push({ k: 'carry', ...at(where), secs: 2 + here.length, part: here.join(',') });
+  }
   jobs.push({ k: 'serve', ...BEHIND_PICKUP, secs: 0.5, drink });
   return jobs;
 }

@@ -1,7 +1,7 @@
 import { image, px, rect, ellipse, polygon, line, seeded, selSprite } from '../pixel.mjs';
 import {
   BRASS, BRICK, CERAMIC, CHROME, COFFEE, CREAM, FOLIAGE, GLASS, GLINT, IRON,
-  LEATHER, LIMESTONE, MARBLE, OAK, SHOPFRONT_GREEN as GREEN, SLATE, VERDIGRIS, WALNUT, WARM_LIGHT,
+  LEATHER, LIMESTONE, MARBLE, OAK, POST_RED, SHOPFRONT_GREEN as GREEN, SLATE, VERDIGRIS, WALNUT, WARM_LIGHT,
 } from './palette.mjs';
 
 export const art = [];
@@ -737,6 +737,49 @@ prop('teaKettle', 22, 26, img => {
   rect(img, 16, 13, 5, 1, VERDIGRIS[4]);
   rect(img, 17, 15, 3, 2, BRASS[3]);
 }, [11, 23, 9, 2]);
+
+// three pump bottles on a little oak tray: chocolate, vanilla, caramel (left to right, as the hotkeys run)
+prop('syrupRack', 30, 30, img => {
+  rect(img, 1, 24, 28, 4, OAK[2]);
+  rect(img, 1, 24, 28, 1, OAK[4]);
+  rect(img, 1, 27, 28, 1, OAK[1]);
+  [[COFFEE[1], COFFEE[3]], [CREAM[2], CREAM[3]], [BRASS[1], BRASS[3]]].forEach(([body, hi], i) => {
+    const x = 3 + i * 9;
+    rect(img, x, 11, 7, 13, body);
+    rect(img, x + 1, 12, 1, 10, hi);
+    rect(img, x, 16, 7, 4, CERAMIC[3]); // label
+    rect(img, x + 2, 17, 3, 2, body);
+    rect(img, x + 2, 8, 3, 3, body);
+    rect(img, x + 3, 3, 1, 5, CHROME[2]); // pump stem
+    rect(img, x + 1, 2, 5, 2, IRON[3]); // pump head
+    rect(img, x + 5, 3, 2, 1, IRON[2]); // nozzle
+    px(img, x + 1, 12, GLINT);
+  });
+}, [15, 27, 14, 2]);
+
+// December only, standing in for the fiddle-leaf fig in the back corner
+prop('christmasTree', 40, 68, img => {
+  rect(img, 13, 56, 14, 9, POST_RED[1]); // wrapped tub
+  rect(img, 13, 56, 14, 2, POST_RED[2]);
+  rect(img, 19, 56, 2, 9, BRASS[3]);
+  rect(img, 18, 50, 4, 6, OAK[1]);
+  const tiers = [[52, 18, 10], [42, 15, 9], [32, 12, 9], [22, 8, 8], [13, 5, 7]];
+  for (const [y, half, h] of tiers) {
+    polygon(img, [[20, y - h], [20 + half, y], [20 - half, y]], FOLIAGE[2]);
+    polygon(img, [[20, y - h], [20 - half, y], [20 - half + 3, y], [20, y - h + 3]], FOLIAGE[3]);
+    line(img, 20 - half, y, 20 + half, y, FOLIAGE[1]);
+  }
+  const random = seeded(1224);
+  const baubles = [POST_RED[2], BRASS[3], GLASS[3], CREAM[3], POST_RED[3]];
+  for (const [y, half] of tiers) for (let k = 0; k < Math.max(2, half / 4); k++) {
+    const x = Math.round(20 + (random() * 2 - 1) * (half - 3));
+    px(img, x, y - 2, baubles[Math.floor(random() * baubles.length)]);
+    px(img, x, y - 3, GLINT);
+  }
+  for (const [y, half] of tiers.slice(0, 4)) line(img, 20 - half + 3, y - 5, 20 + half - 4, y - 3, BRASS[4]); // tinsel
+  polygon(img, [[20, 1], [22, 5], [26, 5], [23, 8], [24, 12], [20, 10], [16, 12], [17, 8], [14, 5], [18, 5]], BRASS[3]);
+  rect(img, 19, 5, 3, 3, WARM_LIGHT[4]);
+}, [20, 64, 13, 3]);
 
 prop('tipJar', 12, 16, img => {
   jar(img, 1, 2, 10, 12, GLASS);

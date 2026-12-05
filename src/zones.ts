@@ -4,6 +4,7 @@ import { randomLook, type Dir, type Look, type State, type ZoneId } from '../sha
 import { below, FIXTURES, H as HH, pathLen, STAIRS, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, stringLights, WALL_H, type Drawable } from './scene.ts';
+import { christmas } from './settings.ts';
 import { band, CharacterSpriteRenderer, env, envFill, fillTile, prop, propIn } from './sprites.ts';
 
 const W = WW * T, H = HH * T;
@@ -73,6 +74,7 @@ function drawFixture(c: Ctx, f: Fixture, t: number) {
   const x = f.x * T, y = f.y * T, w = f.w * T, d = f.h * T, cx = x + w / 2;
   ink(c);
   if (f.k === 'floorLamp' || f.k === 'fireplace') glow(c, cx, y + d, f.k === 'fireplace' ? 70 : 40, t);
+  if (f.k === 'fiddleFig' && christmas()) { glow(c, cx, y + d, 46, t); if (env(c, 'christmasTree', cx, y + d)) return; } // same footprint, so nothing new to walk around
   if (prop(c, f.k, cx, f.flat ? y + d / 2 : y + d, f.flat)) {
     if (f.k === 'fireplace') flames(c, cx, y + d - 10, t);
     return;

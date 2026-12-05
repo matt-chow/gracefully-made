@@ -174,8 +174,14 @@ assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
   go('steamer'); press('Steam milk into cup'); run(s, 3.2); press('Take cup');
   go('assembly');
   act(s, 'q', { t: 'addon', k: 'vanilla' }, fx());
+  assert.equal(drinkFor((q.held as any).parts), null, 'syrups only go in at the syrup rack');
+  go('syrup');
+  act(s, 'q', { t: 'addon', k: 'vanilla' }, fx());
   assert.equal(drinkFor((q.held as any).parts), 'londonFog');
-  assert.deepEqual([s.inv.tea, s.inv.syrup], [7, 5]);
+  assert.deepEqual([s.inv.tea, s.inv.vanilla, s.inv.choc], [7, 3, 4]);
+  // saves from before per-flavour syrups: each bottle starts with the old shared stock, deliveries included
+  const legacy = loadState({ inv: { syrup: 2 }, deliveries: [{ id: 1, item: 'syrup', qty: 6, eta: 9, auto: false }] } as any);
+  assert.deepEqual([legacy.inv.choc, legacy.inv.vanilla, legacy.inv.caramel, 'syrup' in legacy.inv, legacy.deliveries.length], [8, 8, 8, false, 0]);
   // a barista can make every recipe, new machines included
   for (const k of Object.keys(DRINKS)) {
     const b = newState();

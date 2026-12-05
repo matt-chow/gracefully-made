@@ -38,9 +38,13 @@ export const phaseAt = (h: number): TimeId => (h >= 20.5 || h < 5.5 ? 'night' : 
 const SEASONS: Season[] = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 export const seasonNow = (): Season => (settings.season === 'auto' ? SEASONS[new Date().getMonth()] : settings.season);
 
+/** December is Christmas: snow all month (auto weather) and a tree in the café. Follows the device's calendar. */
+export const christmas = () => new Date().getMonth() === 11;
+
 /** Auto weather changes every in-game quarter day, picked by a hash so every device agrees on a given hour. */
 export function weatherNow(now = Date.now()): WeatherId {
   if (settings.weather !== 'auto') return settings.weather;
+  if (christmas()) return 'snow';
   const q = Math.floor(now / (DAY_MS / 4)), r = ((q * 2654435761) >>> 0) % 10, winter = seasonNow() === 'winter';
   return r < 5 ? 'clear' : r < 7 ? 'overcast' : winter ? 'snow' : 'rain';
 }

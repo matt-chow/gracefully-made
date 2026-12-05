@@ -21,16 +21,16 @@ export const DRINKS: Record<string, Drink> = {
   icedCaramel: { name: 'Iced Caramel Latte', parts: ['espresso', 'milk', 'caramel', 'ice'], price: 8, unlock: 800, color: '#c48a4a' },
 };
 
-/** Finishing touches added at the assembly bar; `use` is the supply it costs. */
-export const ADDONS: Record<string, { name: string; use?: Supply }> = {
+/** Finishing touches; `use` is the supply it costs, `at` the station it's added at (default: the assembly bar). */
+export const ADDONS: Record<string, { name: string; use?: Supply; at?: StationKind }> = {
   water: { name: 'Hot water' },
-  choc: { name: 'Chocolate', use: 'syrup' },
+  choc: { name: 'Chocolate', use: 'choc', at: 'syrup' },
   matcha: { name: 'Matcha', use: 'matcha' },
   coldbrew: { name: 'Cold brew', use: 'beans' },
   ice: { name: 'Ice' },
   chai: { name: 'Chai', use: 'chai' },
-  vanilla: { name: 'Vanilla', use: 'syrup' },
-  caramel: { name: 'Caramel', use: 'syrup' },
+  vanilla: { name: 'Vanilla', use: 'vanilla', at: 'syrup' },
+  caramel: { name: 'Caramel', use: 'caramel', at: 'syrup' },
 };
 
 export const PART_NAMES: Record<string, string> = { espresso: 'Espresso', milk: 'Steamed milk', foam: 'Foam', tea: 'Earl Grey', ...Object.fromEntries(Object.entries(ADDONS).map(([k, a]) => [k, a.name])) };
@@ -42,7 +42,8 @@ export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
   { kind: 'espresso', r: S(4, 1.6), name: 'Espresso machine' },
   { kind: 'steamer', r: S(6, 1), name: 'Milk steamer' },
   { kind: 'assembly', r: S(7.4, 1.8), name: 'Assembly bar' },
-  { kind: 'kettle', r: S(9.4, 0.8), name: 'Tea kettle' }, // with the drink-making run, not over by the dishes
+  { kind: 'kettle', r: S(9.4, 0.8), name: 'Tea kettle' },
+  { kind: 'syrup', r: S(10.4, 1), name: 'Syrup rack' }, // with the drink-making run, not over by the dishes
   { kind: 'trash', r: { x: 13.8, y: 13.6, w: 0.7, h: 0.7 }, name: 'Bin' }, // out front by the door, so anyone can reach it
   { kind: 'trash', r: { x: 11.7, y: 1.1, w: 0.7, h: 0.7 }, name: 'Bin' }, // and one at the end of the back counter for the baristas
   { kind: 'sink', r: S(13.6, 1.6), name: 'Sink' },
@@ -212,6 +213,7 @@ export const drinkFor = (parts: string[]) =>
   Object.keys(DRINKS).find((k) => DRINKS[k].parts.length === parts.length && DRINKS[k].parts.every((p) => parts.includes(p))) ?? null;
 
 /** Add-ons that some unlocked drink actually uses, in hotkey order. */
+export const addonAt = (a: string): StationKind => ADDONS[a].at ?? 'assembly';
 export const addonsFor = (s: State) => Object.keys(ADDONS).filter((a) => s.drinks.some((d) => DRINKS[d].parts.includes(a)));
 
 export const heldName = (h: Held | null) =>
@@ -279,8 +281,14 @@ export function targets(s: State, pid: string): Target[] {
         break;
       }
       case 'assembly':
-        if (cup) add(r, addonsFor(s).filter((a) => !cup.includes(a)).map((a) => `[${addonsFor(s).indexOf(a) + 1}] ${ADDONS[a].name}`).join('  ') || null);
+      case 'syrup': {
+        // hotkeys count across both stations, so Shift+N always means the same add-on
+        const all = addonsFor(s), here = all.filter((a) => addonAt(a) === kind && !cup?.includes(a));
+        const out = (a: string) => { const u = ADDONS[a].use; return u && s.inv[u] <= 0 ? ' (out)' : ''; };
+        if (cup) add(r, here.map((a) => `[${all.indexOf(a) + 1}] ${ADDONS[a].name}${out(a)}`).join('  ') || null);
+        else if (kind === 'syrup' && here.length) add(r, '…' + here.map((a) => `${ADDONS[a].name} ${s.inv[ADDONS[a].use!]}`).join(' · '));
         break;
+      }
       case 'trash':
         if (h) add(r, `Toss ${heldName(h).toLowerCase()}`, () => { p.held = null; });
         break;

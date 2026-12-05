@@ -1,5 +1,5 @@
 // The recipe book on the counter: a two-page spread per turn, one drink per page, steps derived from DRINKS.
-import { addonsFor, ADDONS, DRINKS } from '../shared/cafe.ts';
+import { addonAt, addonsFor, ADDONS, DRINKS } from '../shared/cafe.ts';
 import { SUPPLIES } from '../shared/shop.ts';
 import type { State } from '../shared/state.ts';
 import { drawCup } from './cafeView.ts';
@@ -30,7 +30,7 @@ export function steps(s: State, k: string) {
   for (const a of parts.filter((p) => p in ADDONS)) {
     const key = keys.includes(a) ? `press <kbd>⇧${keys.indexOf(a) + 1}</kbd> to add` : 'add';
     const use = ADDONS[a].use;
-    out.push(`At the <b>Assembly bar</b>, ${key} ${ADDONS[a].name.toLowerCase()}${use ? ` <small>(uses ${SUPPLIES[use].name.toLowerCase()})</small>` : ''}.`);
+    out.push(`At the <b>${addonAt(a) === 'syrup' ? 'Syrup rack' : 'Assembly bar'}</b>, ${key} ${ADDONS[a].name.toLowerCase()}${use ? ` <small>(uses ${SUPPLIES[use].name.toLowerCase()})</small>` : ''}.`);
   }
   if (parts.includes('milk')) out.push('Steam milk into the cup at the <b>Milk steamer</b>.');
   if (parts.includes('foam')) out.push('Pop it back on the steamer to froth foam on top.');

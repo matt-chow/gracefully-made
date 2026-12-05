@@ -1,5 +1,5 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target } from './cafe.ts';
+import { ADDONS, addonAt, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
@@ -139,9 +139,9 @@ export function act(s: State, id: string, m: ClientMsg, fx: Fx) {
     bag[m.i] = null;
     p.slot = m.i;
   } else if (m.t === 'addon') {
-    const bar = STATIONS.find((x) => x.kind === 'assembly')!.r;
+    const bar = ADDONS[m.k] && STATIONS.find((x) => x.kind === addonAt(m.k))!.r;
     const cost = ADDONS[m.k]?.use;
-    if (p.held?.k !== 'cup' || p.zone !== 'cafe' || distToRect(bar, p.x, p.y) > 0.85) return;
+    if (!bar || p.held?.k !== 'cup' || p.zone !== 'cafe' || distToRect(bar, p.x, p.y) > 0.85) return;
     if (!addonsFor(s).includes(m.k) || p.held.parts.includes(m.k) || (cost && s.inv[cost] <= 0)) return;
     if (cost) s.inv[cost]--;
     p.held.parts.push(m.k);

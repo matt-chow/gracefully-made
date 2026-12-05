@@ -115,7 +115,7 @@ const seatFacing = (s: State, key: string) => {
 };
 
 /** v2 sprites for the machines that have one so far. */
-const V2_MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espressoMachine', kettle: 'teaKettle' };
+const V2_MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espressoMachine', kettle: 'teaKettle', syrup: 'syrupRack' };
 const MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espresso', steamer: 'steamer', assembly: 'assemblyBar', sink: 'sink', dishReturn: 'dishRack' };
 
 function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: number, d: number, t: number) {
@@ -143,7 +143,7 @@ function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: num
 /** What each machine is working on, shown inside its timer. */
 const STATION_ICON: Record<string, (st: Station) => string> = {
   cups: () => 'emptyCup', grinder: () => 'grounds', espresso: (st) => (st.cup ? 'espresso' : 'portafilter'), steamer: () => 'steamedMilk',
-  assembly: () => 'latte', trash: () => 'dirtyDishes', sink: () => 'mug', dishReturn: () => 'dirtyMug', kettle: () => 'earlGrey',
+  assembly: () => 'latte', trash: () => 'dirtyDishes', sink: () => 'mug', dishReturn: () => 'dirtyMug', kettle: () => 'earlGrey', syrup: () => 'latte',
 };
 const JOB_ICON: Record<string, string> = { order: 'cups', wash: 'sponge', sink: 'dirtyMug', mug: 'dirtyMug', stain: 'mop', wipe: 'sponge', serve: 'latte', espresso: 'espresso', milk: 'steamedMilk', carry: 'emptyCup' };
 

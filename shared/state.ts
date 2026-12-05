@@ -25,8 +25,8 @@ export interface Player {
 /** A cup's `parts` are the ingredients added so far, in any order (see DRINKS). */
 export type Held = { k: 'cup'; parts: string[] } | { k: 'grounds' } | { k: 'mugs'; n: number };
 
-export type Supply = 'beans' | 'milk' | 'syrup' | 'matcha' | 'cups' | 'tea' | 'chai';
-export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn' | 'kettle';
+export type Supply = 'beans' | 'milk' | 'choc' | 'vanilla' | 'caramel' | 'matcha' | 'cups' | 'tea' | 'chai';
+export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn' | 'kettle' | 'syrup';
 
 /** One shape for every station: a timer, an optional cup sitting in it, and a counter. */
 export interface Station { t: number; dur: number; cup: string[] | null; n: number; ready: boolean }
@@ -92,11 +92,11 @@ export interface State {
 }
 
 const station = (): Station => ({ t: 0, dur: 0, cup: null, n: 0, ready: false });
-const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn', 'kettle'];
+const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn', 'kettle', 'syrup'];
 
 export const newState = (): State => ({
   v: 1, time: 0, money: 30, revenue: 0, players: {},
-  inv: { beans: 20, milk: 15, syrup: 6, matcha: 6, cups: 20, tea: 8, chai: 6 },
+  inv: { beans: 20, milk: 15, choc: 4, vanilla: 4, caramel: 4, matcha: 6, cups: 20, tea: 8, chai: 6 },
   drinks: ['espresso', 'latte'],
   upgrades: [],
   st: Object.fromEntries(KINDS.map((k) => [k, station()])) as Record<StationKind, Station>,
@@ -117,7 +117,14 @@ export const loadState = (raw: Partial<State> | null): State => {
   const d = newState();
   // supplies and stations added since the save was made start fresh; everything else keeps its saved value
   // and recipes since taken off the menu are dropped
-  return { ...d, ...raw, inv: { ...d.inv, ...raw?.inv }, st: { ...d.st, ...raw?.st }, drinks: (raw?.drinks ?? d.drinks).filter((k) => Object.hasOwn(DRINKS, k)) };
+  // one shared "syrup" stock became a bottle per flavour: each starts with what the shared stock had, in transit included
+  const old = raw as (Partial<State> & { inv?: { syrup?: number } }) | null;
+  const legacy = (xs?: { item: string; qty: number }[]) => (xs ?? []).filter((x) => x.item === 'syrup').reduce((a, x) => a + x.qty, 0);
+  const syrup = old?.inv?.syrup === undefined ? null : old.inv.syrup + legacy(old.deliveries) + legacy(old.boxes);
+  const inv = { ...d.inv, ...raw?.inv, ...(syrup === null ? {} : { choc: syrup, vanilla: syrup, caramel: syrup }) };
+  delete (inv as Record<string, number>).syrup;
+  const isSupply = (x: { item: string }) => Object.hasOwn(d.inv, x.item);
+  return { ...d, ...raw, inv, deliveries: (raw?.deliveries ?? d.deliveries).filter(isSupply), boxes: (raw?.boxes ?? d.boxes).filter(isSupply), st: { ...d.st, ...raw?.st }, drinks: (raw?.drinks ?? d.drinks).filter((k) => Object.hasOwn(DRINKS, k)) };
 };
 
 /** Storefront options (the street renderer recolours the café front, awnings and patio to match). */

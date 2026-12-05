@@ -6,7 +6,9 @@ import { inRect, NOOK, ZONES, type Rect } from './world.ts';
 export const SUPPLIES: Record<Supply, { name: string; qty: number; price: number; low: number }> = {
   beans: { name: 'Coffee beans', qty: 10, price: 8, low: 5 },
   milk: { name: 'Milk', qty: 10, price: 6, low: 5 },
-  syrup: { name: 'Syrups (choc, vanilla, caramel)', qty: 6, price: 5, low: 2 },
+  choc: { name: 'Chocolate syrup', qty: 6, price: 4, low: 2 },
+  vanilla: { name: 'Vanilla syrup', qty: 6, price: 4, low: 2 },
+  caramel: { name: 'Caramel syrup', qty: 6, price: 4, low: 2 },
   matcha: { name: 'Matcha powder', qty: 6, price: 8, low: 2 },
   cups: { name: 'Cups', qty: 20, price: 5, low: 6 },
   tea: { name: 'Earl Grey tea', qty: 10, price: 6, low: 3 },
