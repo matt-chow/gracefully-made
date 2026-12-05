@@ -173,3 +173,34 @@ export const CharacterSpriteRenderer = {
     return true;
   },
 };
+
+/** Fills a world-px rect with env sprite `name` repeated (rows sy..sy+sh of it only, if given), anchored at the rect's
+ *  top-left so walls and floors line up. False until the env atlas has loaded. */
+export function envFill(c: Ctx, name: string, x: number, y: number, w: number, h: number, sy = 0, sh?: number) {
+  const r = A.env.map?.sprites[name];
+  if (!r || !ready(A.env)) return false;
+  const rows = sh ?? r[3] - sy, key = `env:${name}:${sy}:${rows}`;
+  let p = patterns.get(key);
+  if (!p) {
+    const cv = document.createElement('canvas');
+    cv.width = r[2];
+    cv.height = rows;
+    cv.getContext('2d')!.drawImage(A.env.img, r[0], r[1] + sy, r[2], rows, 0, 0, r[2], rows);
+    patterns.set(key, (p = c.createPattern(cv, 'repeat')!));
+  }
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  c.fillStyle = p;
+  c.fillRect(0, 0, Math.round(w), Math.round(h));
+  c.restore();
+  return true;
+}
+
+/** A counter slab: v2 counter top (depth d) over a counter front squashed to height h (its lip and foot rail kept). */
+export function slab(c: Ctx, x: number, y: number, w: number, d: number, h: number) {
+  if (!envFill(c, 'counterTop', x, y - h, w, d)) return false;
+  const rail = 6, front = envSize('counterFront').h;
+  envFill(c, 'counterFront', x, y + d - h, w, h - rail, 0, h - rail);
+  envFill(c, 'counterFront', x, y + d - rail, w, rail, front - rail, rail);
+  return true;
+}

@@ -15,7 +15,7 @@ export interface Fx { toasts: string[] }
 
 export function join(s: State, id: string, name: unknown, look: unknown) {
   const p = s.players[id];
-  const spawn = { x: CAFE_DOOR_X - 2 + Math.random() * 4, y: FRONT_Y + 1.5, zone: 'street' as const };
+  const spawn = { x: CAFE_DOOR_X - 0.6 + Math.random() * 1.2, y: FRONT_Y + 1.5, zone: 'street' as const };
   if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true });
   else s.players[id] = { name: cleanName(name), look: cleanLook(look), ...spawn, dir: 0, online: true, held: null };
   // Saves from older street layouts (the campus); anyone now inside a wall or off the map comes back out by the café door.
