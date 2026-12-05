@@ -2,7 +2,6 @@
 import type { State, ZoneId } from '../shared/state.ts';
 import { COUNTER } from '../shared/cafe.ts';
 import { NOOK, ZONES } from '../shared/world.ts';
-import { campusProps, drawCampusGround } from './campusView.ts';
 import { box, brick, ink, INK, planks, rr, T, type Ctx } from './draw.ts';
 import { fillTile } from './sprites.ts';
 import { cafeWalkers, doorways, fixtureProps, zoneGround, zoneProps } from './zones.ts';
@@ -25,14 +24,14 @@ export function rng(seed: number) {
 /** `hideDoorTo` leaves out that doorway: a wing drawn beside the café shares the café's door instead of doubling it. */
 export function drawGround(c: Ctx, s: State, zone: ZoneId, t: number, hideDoorTo?: ZoneId) {
   ink(c);
-  if (zone === 'street') drawCampusGround(c, t);
-  else if (zone === 'cafe') { cafe(c, s, t); doorways(c, s, 'cafe', t, WALL_H); }
+  if (zone === 'street') return; // main street draws itself (town/render.ts)
+  if (zone === 'cafe') { cafe(c, s, t); doorways(c, s, 'cafe', t, WALL_H); }
   else zoneGround(c, s, zone, t, hideDoorTo);
 }
 
 /** Y-sorted scenery for the zone (main.ts merges players/guests in). */
 export function props(c: Ctx, _s: State, zone: ZoneId, t: number): Drawable[] {
-  if (zone === 'street') return campusProps(c, _s, t);
+  if (zone === 'street') return [];
   if (zone !== 'cafe') return zoneProps(c, _s, zone, t);
   return [{ y: ZONES.cafe.h - 0.8, draw: () => cafeFrontWall(c) }, ...fixtureProps(c, 'cafe', t), ...cafeWalkers(c, _s, t)];
 }

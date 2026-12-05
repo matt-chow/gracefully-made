@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { run } from '../campus/cli.ts';
-import { ANCHORS, COLLIDERS, EDGE_PATHS, HANGBOARD, hits, HUB_DOOR, PATHS, PROP_COLLIDERS, STRAY_SPOTS, strayRect, type Pt } from '../shared/campusMap.ts';
+import { CAFE_DOOR_X, doorRect, DOORS, EDGE_PATHS, FRONT_Y, HANGBOARD, STRAY_SPOTS, strayRect, type Pt } from '../shared/townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from '../shared/world.ts';
 import { canLease } from '../campus/contractor.ts';
 import { shortestPath } from '../campus/graph.ts';
@@ -103,34 +103,27 @@ import { MUG_TOTAL, absMinute, advanceMinutes, collectMugs, goalWeights, invaria
   assert.match(run('dance'), /unknown command/);
 }
 
-// Campus map: walks never cut through walls, and every outdoor spot is reachable from the hub doors on foot.
+// Main street: walker routes stay off buildings and props, and every outdoor spot is reachable from the café door on foot.
 {
   const z = ZONES.street;
-  const cross = (a: Pt, b: Pt, c: Pt, d: Pt) => {
-    const o = (p: Pt, q: Pt, r: Pt) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
-    return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
-  };
-  for (const [k, pts] of Object.entries(EDGE_PATHS)) for (let i = 1; i < pts!.length; i++)
-    for (const col of COLLIDERS) for (let j = 0; j < col.pts.length - (col.closed ? 0 : 1); j++)
-      assert.ok(!cross(pts![i - 1], pts![i], col.pts[j], col.pts[(j + 1) % col.pts.length]), `${k} leg ${i} crosses a wall`);
-  const G = 0.5, key = (x: number, y: number) => `${x},${y}`;
-  const start = { x: HUB_DOOR.x, y: HUB_DOOR.y + 1 }, seen = new Set([key(start.x, start.y)]), queue = [start];
-  assert.ok(!blocked(z, [], start.x, start.y), 'café exit spawn is clear');
+  for (const [k, pts] of Object.entries(EDGE_PATHS)) for (let i = 1; i < pts!.length; i++) for (let f = 0; f <= 1; f += 0.05) {
+    const a = pts![i - 1], b = pts![i], x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+    if (x > 0.5 && x < z.w - 0.5) assert.ok(!z.solids.some((r) => inRect(r, x, y, 0.1)), `${k} leg ${i} hits something at ${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  const G = 0.25, key = (x: number, y: number) => `${x},${y}`;
+  const start = ZONES.cafe.exits.find((e) => e.to === 'street')!.spawn, seen = new Set([key(start.x, start.y)]), queue: Pt[] = [start];
+  assert.ok(!blocked(z, z.solids, start.x, start.y), 'café exit spawn is clear');
   for (let q = 0; q < queue.length; q++) for (const [dx, dy] of [[G, 0], [-G, 0], [0, G], [0, -G]]) {
     const n = { x: queue[q].x + dx, y: queue[q].y + dy };
-    if (!seen.has(key(n.x, n.y)) && !blocked(z, [], n.x, n.y)) { seen.add(key(n.x, n.y)); queue.push(n); }
+    if (!seen.has(key(n.x, n.y)) && !blocked(z, z.solids, n.x, n.y)) { seen.add(key(n.x, n.y)); queue.push(n); }
   }
-  const reach = (p: Pt) => queue.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1.2);
-  for (const id of ['outdoor_patio', 'sunken_plaza', 'quad_kiosk', 'brutalist_hall_shell', 'glass_pavilion_shell'] as const) assert.ok(reach(ANCHORS[id]), `${id} reachable`);
-  const door = z.exits[0].r;
-  assert.ok(queue.some((q) => inRect(door, q.x, q.y, 0.3)), 'hub doors reachable');
-  assert.ok(blocked(z, [], 17, 15) && blocked(z, [], 80, 15) && blocked(z, [], 50, 54), 'buildings are solid');
-  for (const p of PATHS) for (let i = 1; i < p.pts.length; i++) for (let f = 0; f < 1; f += 0.1) { // props leave the walks clear
-    const a = p.pts[i - 1], b = p.pts[i], x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
-    assert.ok(!PROP_COLLIDERS.some((c) => hits(c, x, y, 0.45)), `prop on the walk at ${x.toFixed(1)},${y.toFixed(1)}`);
-  }
+  const reach = (p: Pt, d = 0.9) => queue.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < d);
+  for (const [k, pts] of Object.entries(EDGE_PATHS)) for (const p of pts!) if (p.x > 0.5 && p.x < z.w - 0.5) assert.ok(reach(p), `${k} point ${p.x},${p.y} reachable`);
+  assert.ok(queue.some((q) => inRect(doorRect(CAFE_DOOR_X), q.x, q.y, 0.3)), 'café door reachable');
+  for (const d of DOORS) assert.ok(queue.some((q) => inRect(doorRect(d.x), q.x, q.y, 0.3)), `${d.zone} door reachable`);
+  assert.ok(blocked(z, z.solids, 25, FRONT_Y - 1) && blocked(z, z.solids, 50, 3) && blocked(z, z.solids, 6, 5), 'buildings are solid');
   for (const i of STRAY_SPOTS.keys()) assert.ok(queue.some((q) => distToRect(strayRect(i), q.x, q.y) < 0.85), `stray spot ${i} reachable`);
-  assert.ok(reach(HANGBOARD), 'hangboard reachable');
+  assert.ok(reach(HANGBOARD, 0.8), 'hangboard reachable');
 }
 
 console.log('campus ok');

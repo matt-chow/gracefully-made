@@ -3,7 +3,7 @@ import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE,
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
-import { HUB_DOOR, STRAY_SPOTS } from './campusMap.ts';
+import { CAFE_DOOR_X, FRONT_Y, STRAY_SPOTS } from './townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
@@ -15,11 +15,12 @@ export interface Fx { toasts: string[] }
 
 export function join(s: State, id: string, name: unknown, look: unknown) {
   const p = s.players[id];
-  const spawn = { x: HUB_DOOR.x - 4 + Math.random() * 8, y: HUB_DOOR.y + 4, zone: 'street' as const };
+  const spawn = { x: CAFE_DOOR_X - 2 + Math.random() * 4, y: FRONT_Y + 1.5, zone: 'street' as const };
   if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true });
   else s.players[id] = { name: cleanName(name), look: cleanLook(look), ...spawn, dir: 0, online: true, held: null };
-  // Saves from before the campus stood on the old street; anyone now inside a wall comes back out by the hub doors.
-  if (p?.zone === 'street' && blocked(ZONES.street, [], p.x, p.y)) Object.assign(p, spawn);
+  // Saves from older street layouts (the campus); anyone now inside a wall or off the map comes back out by the café door.
+  s.strays = s.strays.filter((m) => m.i < STRAY_SPOTS.length); // mugs left at spots of an older street layout
+  if (p?.zone === 'street' && blocked(ZONES.street, ZONES.street.solids, p.x, p.y)) Object.assign(p, spawn);
 }
 
 /** Wipes the café back to a fresh starter shop; everyone who was here rejoins out on the street. */
@@ -198,7 +199,7 @@ function shop(s: State, m: ClientMsg): string | undefined {
   }
 }
 
-/** A to-go customer abandons their mug on a free campus bench or ledge. */
+/** A to-go customer abandons their mug on a free bench, patio table or planter ledge. */
 function stray(s: State) {
   const free = [...STRAY_SPOTS.keys()].filter((i) => !s.strays.some((m) => m.i === i));
   if (s.strays.length < 6 && free.length) s.strays.push({ id: s.nextId++, i: free[Math.floor(Math.random() * free.length)] });

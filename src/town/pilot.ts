@@ -1,9 +1,10 @@
 // v2 visual pilot: a playable slice (street block + café interior) to approve the art direction before mass production.
 // Standalone on purpose: it reuses the v1 character rig but touches no gameplay, networking or saves.
 import { randomLook, type Dir, type Look } from '../../shared/state.ts';
-import { CharacterSpriteRenderer, env } from '../sprites.ts';
+import { CharacterSpriteRenderer } from '../sprites.ts';
 import { CAFE_DOOR, CAFE_EXIT, CAFE_GRID, CAFE_PROPS, SPAWN, STREET_GRID, STREET_PROPS, T, type SceneId } from './map.ts';
-import { drawScene, pool, SIZE, sky, stepSky, type Actor, type TimeId, type WeatherId } from './render.ts';
+import { carActors, carAt, stepCars } from './traffic.ts';
+import { drawScene, SIZE, stepSky, type Actor, type TimeId, type WeatherId } from './render.ts';
 
 const cv = document.getElementById('c') as HTMLCanvasElement;
 const ctx = cv.getContext('2d')!;
@@ -42,30 +43,18 @@ function solid(scene: SceneId, x: number, y: number) {
     const [fx, fy, fw, fh] = p.foot;
     if (x >= p.x + fx && x < p.x + fx + fw && y >= p.y + fy && y < p.y + fy + fh) return true;
   }
-  return cars.some((c) => scene === 'street' && Math.abs(x - c.x) < 46 && y > c.y - 22 && y < c.y + 2);
+  return scene === 'street' && carAt(x, y);
 }
 // feet are a small box, so check its corners
 const free = (s: SceneId, x: number, y: number) => [-5, 5].every((dx) => [-3, 0].every((dy) => !solid(s, x + dx, y + dy)));
 const inside = (r: { x: number; y: number; w: number; h: number }, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
-// ───────── traffic & pedestrians (cosmetic, local) ─────────
-interface Car { x: number; y: number; v: number; dir: 1 | -1; skin: number; brake: number }
-const LANES = [{ y: T * 13 + 22, dir: -1 as const }, { y: T * 15 + 24, dir: 1 as const }];
-const cars: Car[] = [
-  { x: 200, ...pickLane(1), v: 70, skin: 1, brake: 0 },
-  { x: 760, ...pickLane(0), v: 60, skin: 8, brake: 0 },
-  { x: 500, ...pickLane(1), v: 80, skin: 5, brake: 0 },
-  { x: 40, ...pickLane(0), v: 70, skin: 7, brake: 0 },
-];
-function pickLane(i: number) { return { y: LANES[i].y, dir: LANES[i].dir }; }
-const CROSS = { x0: T * 16, x1: T * 19 };
-const CAR_VARIANTS = 10;
-
+// ───────── pedestrians (cosmetic, local) ─────────
 interface Walker { x: number; y: number; vx: number; look: Look; dir: Dir; seed: number }
 const walkers: Walker[] = [
-  { x: 340, y: T * 10 + 18, vx: 26, look: randomLook(rng(11)), dir: 2, seed: 1 },
-  { x: 840, y: T * 9 + 20, vx: -22, look: randomLook(rng(23)), dir: 1, seed: 2 },
-  { x: 600, y: T * 19 + 4, vx: 30, look: randomLook(rng(5)), dir: 2, seed: 3 },
+  { x: 340, y: T * 12 + 6, vx: 26, look: randomLook(rng(11)), dir: 2, seed: 1 },
+  { x: 1400, y: T * 11 + 20, vx: -22, look: randomLook(rng(23)), dir: 1, seed: 2 },
+  { x: 900, y: T * 20 + 22, vx: 30, look: randomLook(rng(5)), dir: 2, seed: 3 },
 ];
 
 function step(dt: number) {
@@ -81,21 +70,8 @@ function step(dt: number) {
     if (me.scene === 'street' && ay < 0 && inside(CAFE_DOOR, me.x, me.y)) go('cafe', 'up');
     if (me.scene === 'cafe' && ay > 0 && inside(CAFE_EXIT, me.x, me.y)) go('street', 'down');
   }
-  // cars brake for anyone on the crossing ahead of them, and for the car in front
   const W = SIZE.street.w;
-  for (const c of cars) {
-    const ahead = (x: number) => (x - c.x) * c.dir;
-    const people = [me.scene === 'street' ? me : null, ...walkers].filter(Boolean) as { x: number; y: number }[];
-    const blocked = people.some((p) => p.x > CROSS.x0 - 8 && p.x < CROSS.x1 + 8 && p.y > T * 11 && p.y < T * 17)
-      && ahead(CROSS.x0 + (c.dir > 0 ? -10 : T * 3 + 10)) > 40 && ahead(CROSS.x0 + (c.dir > 0 ? -10 : T * 3 + 10)) < 110;
-    const queue = cars.some((o) => o !== c && o.y === c.y && ahead(o.x) > 0 && ahead(o.x) < 120);
-    const want = blocked || queue ? 0 : 75;
-    c.brake = want < c.v ? 1 : 0;
-    c.v += Math.max(-220 * dt, Math.min(60 * dt, want - c.v));
-    c.x += c.v * c.dir * dt;
-    // a different car comes round each time one leaves the block
-    if (c.x > W + 80 || c.x < -80) c.x = c.dir > 0 ? -80 : W + 80, c.skin = (c.skin + 3) % CAR_VARIANTS;
-  }
+  stepCars(dt, [me.scene === 'street' ? me : null, ...walkers].filter((p) => !!p));
   for (const w of walkers) {
     w.x += w.vx * dt;
     if (w.x < 40 || w.x > W - 40) w.vx = -w.vx;
@@ -158,24 +134,7 @@ function frame(now: number) {
   }];
   if (me.scene === 'street') {
     for (const w of walkers) actors.push({ x: w.x, y: w.y, draw: (c) => CharacterSpriteRenderer.draw(c, w.x, w.y, w.look, w.dir, clock, true, { role: 'visitor', seed: w.seed }) });
-    for (const car of cars) actors.push({
-      x: car.x, y: car.y,
-      draw: (c) => {
-        env(c, `carE/${car.skin}`, Math.round(car.x), car.y, car.dir < 0);
-        // headlights & brake lights only light up once it's dark enough to need them
-        if (sky.dark > 0.2 || car.brake) {
-          c.save();
-          c.globalAlpha = car.brake ? 1 : Math.min(1, sky.dark * 1.3);
-          env(c, `carE/${car.skin}@glow`, Math.round(car.x), car.y, car.dir < 0);
-          c.restore();
-        }
-      },
-      lights: (l, dark) => {
-        if (dark < 0.2) return;
-        pool(l, car.x + car.dir * 70, car.y - 8, 60, '#ffe3a0', dark);
-        if (car.brake) pool(l, car.x - car.dir * 52, car.y - 10, 26, '#ff5040', 0.8);
-      },
-    });
+    actors.push(...carActors());
   } else {
     actors.push({
       x: machine.x, y: machine.y + 40,

@@ -1,5 +1,6 @@
 // v2 renderer: draws a scene at native art resolution into an offscreen buffer (lighting, weather, particles all at
 // 1 art px), then the caller scales the buffer up by a whole number for crisp pixels.
+import type { ZoneId } from '../../shared/state.ts';
 import { env, envReady, envSize, envTL } from '../sprites.ts';
 import { CAFE_DECALS, CAFE_GRID, CAFE_LIGHTS, CAFE_PROPS, COUNTER, STREET_DECALS, STREET_GRID, STREET_LIGHTS, STREET_PROPS, T, type Decal, type Light, type Prop, type SceneId } from './map.ts';
 
@@ -123,7 +124,11 @@ function counter(c: C2) {
 const glowName = (k: string) => (envSize(k + '@glow').w ? k + '@glow' : k.replace(/\/\d+$/, '') + '@glow');
 const hasGlow = (k: string) => envSize(glowName(k)).w > 0;
 
-export interface Frame { scene: SceneId; cam: { x: number; y: number }; w: number; h: number; t: number; actors: Actor[] }
+/** `open`: which rooms are unlocked (locked fronts get their shutters and stay dark); all open when omitted. */
+export interface Frame { scene: SceneId; cam: { x: number; y: number }; w: number; h: number; t: number; actors: Actor[]; open?: (z: ZoneId) => boolean }
+const shut = (f: Frame, z?: ZoneId) => !!z && f.open?.(z) === false;
+// the street is wide: skip what's well off screen (fronts are up to 384 px wide)
+const near = (f: Frame, x: number) => x > f.cam.x - 260 && x < f.cam.x + f.w + 260;
 
 /** Renders the frame into `b` (sized w×h, 1 px per art px). */
 export function drawScene(b: C2, f: Frame) {
@@ -138,12 +143,12 @@ export function drawScene(b: C2, f: Frame) {
   const outdoor = scene === 'street';
   b.drawImage(ground(scene)!, 0, 0);
   if (outdoor && sky.wet > 0.02) wetGround(b, f);
-  const props = outdoor ? STREET_PROPS : CAFE_PROPS;
+  const props = (outdoor ? STREET_PROPS : CAFE_PROPS).filter((p) => near(f, p.x));
   if (!outdoor) cafeShell(b);
 
   type D = { y: number; draw: () => void };
   const list: D[] = [];
-  for (const p of props) if (!p.over) list.push({ y: p.sortY ?? p.y, draw: () => env(b, p.k, p.x, p.y, p.flip) });
+  for (const p of props) if (!p.over) list.push({ y: p.sortY ?? p.y, draw: () => { env(b, p.k, p.x, p.y, p.flip); if (shut(f, p.zone)) env(b, p.k + '/closed', p.x, p.y, p.flip); } });
   if (!outdoor) list.push({ y: COUNTER.y + COUNTER.top + COUNTER.front - 1, draw: () => counter(b) });
   if (!outdoor) for (let x = 0; x < CAFE_GRID[0].length; x++) if (CAFE_GRID.at(-1)![x] === 'F') {
     const px = x * T, py = CAFE_GRID.length * T;
@@ -163,7 +168,7 @@ export function drawScene(b: C2, f: Frame) {
     b.globalAlpha = 1;
   }
 
-  light(b, f, props, outdoor ? STREET_LIGHTS : CAFE_LIGHTS);
+  light(b, f, props.filter((p) => !p.off && !shut(f, p.zone) && hasGlow(p.k)), (outdoor ? STREET_LIGHTS : CAFE_LIGHTS).filter((s) => near(f, s.x) && !shut(f, s.zone)));
   if (outdoor && sky.rain > 0.02) rain(b, f);
 }
 
@@ -217,7 +222,7 @@ function light(b: C2, f: Frame, props: Prop[], lights: Light[]) {
   if (glow > 0.03) {
     l.globalCompositeOperation = 'lighter';
     l.globalAlpha = glow;
-    for (const p of props) if (!p.off && hasGlow(p.k)) env(l, glowName(p.k), p.x, p.y, p.flip);
+    for (const p of props) env(l, glowName(p.k), p.x, p.y, p.flip);
     l.globalAlpha = 1;
   }
   b.save();
@@ -243,7 +248,7 @@ function light(b: C2, f: Frame, props: Prop[], lights: Light[]) {
   if (glow < 0.03) return;
   b.save();
   b.globalCompositeOperation = 'lighter';
-  for (const p of props) if (!p.off && hasGlow(p.k)) {
+  for (const p of props) {
     b.globalAlpha = glow * 0.35;
     env(b, glowName(p.k), p.x, p.y, p.flip);
     if (outdoor && sky.wet > 0.05) reflect(b, glowName(p.k), p, glow * sky.wet * 0.35);

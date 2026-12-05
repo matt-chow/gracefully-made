@@ -1,11 +1,10 @@
 // Zone layouts in tile units. Shared so client collision and server range checks agree.
 import type { Dir, ZoneId } from './state.ts';
-import { CAMPUS_H, CAMPUS_W, COLLIDERS, hits, HUB_DOOR, type Collider } from './campusMap.ts';
+import { CAFE_DOOR_X, doorRect, FRONT_Y, STREET_H, STREET_SOLIDS, STREET_W } from './townMap.ts';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Exit { r: Rect; to: ZoneId; spawn: { x: number; y: number }; dir: Dir }
-/** `cols` are the campus's angled buildings, curved rims and terrace risers. */
-export interface Zone { w: number; h: number; walk: Rect; solids: Rect[]; exits: Exit[]; cols?: Collider[] }
+export interface Zone { w: number; h: number; walk: Rect; solids: Rect[]; exits: Exit[] }
 
 export type Themed = 'library' | 'boardgame' | 'lounge' | 'gym';
 
@@ -84,13 +83,12 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
 const room = (zone: ZoneId): Zone => ({ w: W, h: H, walk: WALK, solids: FIXTURES[zone].filter((f) => !f.flat), exits: [] });
 
 export const ZONES: Record<ZoneId, Zone> = {
-  // The outdoor campus (id kept from the old street). The hub's front doors lead straight into the café.
+  // Main street (layout: townMap.ts). Only the café's door leads in; the other rooms are reached through the café.
   street: {
-    w: CAMPUS_W, h: CAMPUS_H,
-    walk: { x: 1, y: 4, w: CAMPUS_W - 2, h: CAMPUS_H - 5 },
-    solids: [],
-    cols: COLLIDERS,
-    exits: [{ r: { x: HUB_DOOR.x - 1, y: HUB_DOOR.y - 0.1, w: 2, h: 0.5 }, to: 'cafe', spawn: { x: 12, y: 13.9 }, dir: 3 }],
+    w: STREET_W, h: STREET_H,
+    walk: { x: 0.4, y: 0.4, w: STREET_W - 0.8, h: STREET_H - 0.8 },
+    solids: STREET_SOLIDS,
+    exits: [{ r: doorRect(CAFE_DOOR_X), to: 'cafe', spawn: { x: 12, y: 13.9 }, dir: 3 }],
   },
   cafe: room('cafe'),
   library: room('library'),
@@ -98,7 +96,7 @@ export const ZONES: Record<ZoneId, Zone> = {
   lounge: room('lounge'),
   gym: room('gym'),
 };
-ZONES.cafe.exits.push({ r: { x: 11, y: 14.65, w: 2, h: 0.6 }, to: 'street', spawn: { x: HUB_DOOR.x, y: HUB_DOOR.y + 1 }, dir: 0 });
+ZONES.cafe.exits.push({ r: { x: 11, y: 14.65, w: 2, h: 0.6 }, to: 'street', spawn: { x: CAFE_DOOR_X, y: FRONT_Y + 0.9 }, dir: 0 });
 
 // Every way between floors is a pair of exits: a stairwell (same x up and down) or a side door (the themed room's
 // door is in its wall facing the café, at the same height as the café's).
@@ -124,7 +122,7 @@ export const inRect = (r: Rect, x: number, y: number, pad = 0) =>
 export function blocked(zone: Zone, solids: Rect[], x: number, y: number) {
   const w = zone.walk;
   if (x < w.x || x > w.x + w.w || y < w.y || y > w.y + w.h) return true;
-  return solids.some((s) => inRect(s, x, y, R)) || !!zone.cols?.some((c) => hits(c, x, y, R));
+  return solids.some((s) => inRect(s, x, y, R));
 }
 
 // Axis-separated so players slide along walls instead of sticking.
