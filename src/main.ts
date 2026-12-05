@@ -3,7 +3,7 @@ import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS,
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
-import { EMOTES, type Dir, type Held, type ServerMsg, type State, type ZoneId } from '../shared/state.ts';
+import { EMOTES, type Dir, type ClientMsg, type Held, type ServerMsg, type State, type ZoneId } from '../shared/state.ts';
 import { inRect, move, THEMED, type Themed, ZONES } from '../shared/world.ts';
 import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
@@ -11,6 +11,7 @@ import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts'
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
+import { connectSolo } from './solo.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
 import { stepTraffic, walkerActors } from './campusTraffic.ts';
 import { doorRect, DOORS, HANGBOARD, STRAY_SPOTS } from '../shared/townMap.ts';
@@ -492,8 +493,9 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-lobby().then(({ code, name, look }) => {
+lobby().then(({ code, name, look, solo }) => {
   $('room-code').textContent = code;
+  document.querySelector('.stat.room')!.classList.toggle('hidden', solo);
   $('copy-link').onclick = () => navigator.clipboard.writeText(location.href).then(() => toast('Invite link copied!'));
   initTablet((m) => send(m), (kind) => (build = kind));
   startAudio();
@@ -510,8 +512,9 @@ lobby().then(({ code, name, look }) => {
   $('settings-btn').onclick = () => toggleSettings();
   initSettings(() => toggleSettings(false));
   $('reset-btn').onclick = () => {
-    if (confirm('Reset this café for everyone? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.')) send({ t: 'reset' });
+    if (confirm(`Reset this café${solo ? '' : ' for everyone'}? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.`)) send({ t: 'reset' });
   };
-  send = connect(code, () => ({ t: 'hello', id: myId, name, look }), onMsg, (s) => ($('status').textContent = s));
+  const hello = (): ClientMsg => ({ t: 'hello', id: myId, name, look });
+  send = solo ? connectSolo(hello, onMsg) : connect(code, hello, onMsg, (s) => ($('status').textContent = s));
   requestAnimationFrame(frame);
 });

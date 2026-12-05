@@ -91,6 +91,11 @@
     <div class="card panel">
       <h1>Gracefully Made</h1>
       <p class="sub">a cozy two-barista café</p>
+      <div class="modes">
+        <button id="mode-solo" class="btn primary">Singleplayer<small>your own café, saved on this device</small></button>
+        <button id="mode-multi" class="btn">Multiplayer<small>run a café with a friend</small></button>
+        <button class="btn" disabled>VS<small>coming soon</small></button>
+      </div>
       <div class="lobby-grid">
         <canvas id="preview" width="160" height="160"></canvas>
         <div class="custom">
@@ -103,7 +108,12 @@
           <div class="row"><span>Pants</span><div class="swatches" data-k="pants"></div></div>
         </div>
       </div>
-      <div class="actions">
+      <div class="actions solo-only">
+        <button id="back-solo" class="btn back">Back</button>
+        <button id="play-solo" class="btn primary">Open my café</button>
+      </div>
+      <div class="actions multi-only">
+        <button id="back-multi" class="btn back">Back</button>
         <button id="create" class="btn primary">Open a new café</button>
         <span class="or">or</span>
         <input id="code" placeholder="CODE" maxlength="6" autocomplete="off" />
