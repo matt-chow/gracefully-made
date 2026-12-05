@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, togo } from '../shared/cafe.ts';
+import { COUNTER, drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, targets, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
@@ -80,14 +80,22 @@ c.counter = []; c.inv.cups++; // put the spare empty cup back
 
 // the back counter is solid end to end, with spots to park cups past the assembly bar
 assert.ok(blocked(ZONES.cafe, solids(c, 'cafe'), 10.5, 1.5) && blocked(ZONES.cafe, solids(c, 'cafe'), 12.9, 1.4) === false, 'gaps between machines are counter, not floor');
-p.held = { k: 'cup', parts: ['espresso'] }; p.x = 10.2; p.y = 2.3;
+p.held = { k: 'cup', parts: ['espresso'] }; p.x = 10.9; p.y = 2.3;
 use('Set down cup');
 assert.deepEqual([c.counter[0].y, p.held], [1, null]);
 use('Pick up espresso');
 assert.equal(c.counter.length, 0);
 p.held = null;
 const bin = STATIONS.find((x) => x.kind === 'trash')!.r;
-assert.ok(bin.y > 4.9, 'the bin is out front, not behind the counter');
+assert.ok(bin.y > 4.9, 'one bin is out front, by the door');
+const bins = STATIONS.filter((x) => x.kind === 'trash');
+assert.ok(bins.length === 2 && bins[1].r.y < COUNTER.y, 'and a second one behind the counter for the baristas');
+p.held = { k: 'grounds' }; p.x = 11.2; p.y = 2.4;
+use('Toss ground coffee');
+assert.equal(p.held, null);
+assert.ok(!blocked(ZONES.cafe, solids(c, 'cafe'), 12, 2.5), 'the barista lane past the bin stays open');
+const kettle = STATIONS.find((x) => x.kind === 'kettle')!.r, bar = STATIONS.find((x) => x.kind === 'assembly')!.r;
+assert.ok(kettle.x - (bar.x + bar.w) < 0.5, 'the kettle sits next to the assembly bar');
 
 // addon validation: wrong station / locked addon is ignored
 p.held = { k: 'cup', parts: ['espresso'] };
@@ -159,7 +167,7 @@ assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
   const press = (expect: string) => { assert.equal(target(s, 'q')?.label, expect); act(s, 'q', { t: 'use' }, fx()); };
   go('cups'); press('Grab a cup');
   go('kettle');
-  assert.equal(target(s, 'q')?.label, '…Not on the menu yet');
+  assert.ok(targets(s, 'q').some((t) => t.label === '…Not on the menu yet'));
   s.drinks.push('tea', 'londonFog', 'icedCaramel', 'chai');
   press('Brew Earl Grey into cup'); run(s, 4.2); press('Take cup');
   assert.equal(drinkFor((q.held as any).parts), 'tea');

@@ -42,14 +42,15 @@ export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
   { kind: 'espresso', r: S(4, 1.6), name: 'Espresso machine' },
   { kind: 'steamer', r: S(6, 1), name: 'Milk steamer' },
   { kind: 'assembly', r: S(7.4, 1.8), name: 'Assembly bar' },
+  { kind: 'kettle', r: S(9.4, 0.8), name: 'Tea kettle' }, // with the drink-making run, not over by the dishes
   { kind: 'trash', r: { x: 13.8, y: 13.6, w: 0.7, h: 0.7 }, name: 'Bin' }, // out front by the door, so anyone can reach it
+  { kind: 'trash', r: { x: 11.7, y: 1.1, w: 0.7, h: 0.7 }, name: 'Bin' }, // and one at the end of the back counter for the baristas
   { kind: 'sink', r: S(13.6, 1.6), name: 'Sink' },
   { kind: 'dishReturn', r: S(15.6, 1.4), name: 'Dish return' },
-  { kind: 'kettle', r: S(17.3, 0.8), name: 'Tea kettle' },
 ];
 export const COUNTER: Rect = { x: 1, y: 4, w: 10.6, h: 0.9 };
 /** The back counter runs the machines sit on; solid end to end, gaps included. */
-export const BACK: Rect[] = [{ x: 1, y: 1, w: 10.6, h: 0.9 }, { x: 13.4, y: 1, w: 4.9, h: 0.9 }];
+export const BACK: Rect[] = [{ x: 1, y: 1, w: 10.6, h: 0.9 }, { x: 13.4, y: 1, w: 3.8, h: 0.9 }];
 export const REGISTER: Rect = { x: 2, y: 4, w: 1.2, h: 0.9 };
 export const TABLET: Rect = { x: 10.3, y: 4, w: 0.9, h: 0.9 };
 export const TABLET_LABEL = 'Use tablet (shop & staff)';
@@ -64,8 +65,8 @@ export const PICKUP: Rect = { x: 4.8, y: 4, w: 3.8, h: 0.9 };
 export const PICKUP_SPOT = (i: number) => ({ x: 5.2 + (i % 5) * 0.75, y: 5.6 + Math.floor(i / 5) * 0.7 });
 /** Cups set down on the counter sit between the register and the recipe book. */
 const SHELF = { x0: 3.6, x1: 8.4, max: 8 };
-/** …and a few more on the free stretch of back counter past the assembly bar. */
-export const BACK_SPOTS = [9.7, 10.2, 10.7, 11.2];
+/** …and a few more on the free stretch of back counter past the kettle. */
+export const BACK_SPOTS = [10.4, 10.85, 11.3];
 export const DISH_RETURN_SPOT = { x: 16.3, y: 2.4 };
 
 /** `anchor` pieces hang on the back wall or stand on a table top (drawn from the env atlas `sprite`); they never block walking. */
