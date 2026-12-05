@@ -6,5 +6,10 @@ import { art as cafe } from './cafe.mjs';
 import { art as street } from './street.mjs';
 import { art as vehicles } from './vehicles.mjs';
 import { art as interior } from './interior.mjs';
+import { art as library } from './library.mjs';
+import { art as boardgame } from './boardgame.mjs';
+import { art as lounge } from './lounge.mjs';
+import { art as gym } from './gym.mjs';
+import { art as florist } from './florist.mjs';
 
-export const ENV = [...ground, ...cafe, ...street, ...vehicles, ...interior];
+export const ENV = [...ground, ...cafe, ...street, ...vehicles, ...interior, ...library, ...boardgame, ...lounge, ...gym, ...florist];
