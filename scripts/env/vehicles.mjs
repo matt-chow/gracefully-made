@@ -137,7 +137,7 @@ function sideBody(s, glow, spec, paint) {
   const [dark, shade, mid, lit, shine = lit] = paint;
   const [back, nose, post, , , hood, , belt] = spec.side;
   const sill = spec.cargo ? 56 : 46;
-  const wheelY = spec.cargo ? 53 : 43;
+  const wheelY = spec.cargo ? 54 : 44;
   const trim = spec.utility ? IRON[2] : spec.chrome ? CHROME[2] : shade;
   const deck = spec.bed ? belt - 3 : belt - 1;
 
@@ -194,13 +194,14 @@ function sideBody(s, glow, spec, paint) {
     rect(s, x, sill - 7, width, 4, CHROME[0]);
     rect(s, x, sill - 7, width - 1, 1, spec.chrome ? CHROME[3] : CHROME[2]);
   }
-  const radius = spec.utility ? 9 : 8;
+  const radius = spec.utility ? 8 : 7;
   for (const x of [back + 15, nose - 16]) {
-    polygon(s, [[x - radius - 3, sill], [x - radius - 3, wheelY - 6],
-      [x - radius + 1, wheelY - 11], [x + radius - 1, wheelY - 11],
-      [x + radius + 3, wheelY - 7], [x + radius + 3, sill + 1]], dark);
-    line(s, x - radius - 2, wheelY - 7, x - radius + 1, wheelY - 11, lit);
-    rect(s, x - radius + 1, wheelY - 11, radius * 2 - 2, 1, spec.utility ? IRON[3] : lit);
+    const crown = wheelY - radius - 3;
+    polygon(s, [[x - radius - 3, sill], [x - radius - 3, crown + 5],
+      [x - radius + 1, crown], [x + radius - 1, crown],
+      [x + radius + 3, crown + 4], [x + radius + 3, sill + 1]], dark);
+    line(s, x - radius - 2, crown + 4, x - radius + 1, crown, lit);
+    rect(s, x - radius + 1, crown, radius * 2 - 2, 1, spec.utility ? IRON[3] : lit);
     wheel(s, x, wheelY, radius, spec.utility);
   }
   lens(s, glow, back + 1, belt + 1, spec.cargo ? 5 : 6, true);
