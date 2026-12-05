@@ -14,7 +14,9 @@ import { connect } from './net.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
 import { stepTraffic, walkerActors } from './campusTraffic.ts';
 import { doorRect, DOORS, HANGBOARD, STRAY_SPOTS } from '../shared/townMap.ts';
-import { drawScene, stepSky, type Actor, type TimeId } from './town/render.ts';
+import { drawScene, stepSky, type Actor } from './town/render.ts';
+import { hourNow, phaseAt, seasonNow, settings, weatherNow } from './settings.ts';
+import { initSettings } from './settingsPanel.ts';
 import { carActors, stepCars } from './town/traffic.ts';
 import { closeTablet, initTablet, openTablet, renderTablet, tabletOpen } from './tablet.ts';
 
@@ -46,11 +48,14 @@ export function toast(msg: string) {
   setTimeout(() => d.remove(), 3300);
 }
 
+// dev screenshots only: ?zone=library starts you in that room (read now; the lobby rewrites the URL)
+const DEV_ZONE = import.meta.env.DEV ? new URLSearchParams(location.search).get('zone') as ZoneId | null : null;
 function onMsg(m: ServerMsg) {
   if (m.t === 'welcome') {
     S = m.s;
     const p = S.players[myId];
     Object.assign(me, { x: p.x, y: p.y, zone: p.zone, dir: p.dir });
+    if (DEV_ZONE && ZONES[DEV_ZONE]) Object.assign(me, { zone: DEV_ZONE, x: 12, y: 2.7, dir: 3 });
     $('hud').classList.remove('hidden');
     if (!localStorage.getItem('gm.help')) { toggleHelp(true); localStorage.setItem('gm.help', '1'); }
   } else if (m.t === 's') {
@@ -80,6 +85,8 @@ let ambientNow = false, ambientOn = false;
 const wake = () => { lastInput = performance.now(); ambientOn = false; };
 const helpOpen = () => !$('help').classList.contains('hidden');
 const toggleHelp = (on = !helpOpen()) => $('help').classList.toggle('hidden', !on);
+const settingsOpen = () => !$('settings').classList.contains('hidden');
+const toggleSettings = (on = !settingsOpen()) => $('settings').classList.toggle('hidden', !on);
 addEventListener('pointerdown', wake);
 
 addEventListener('keydown', (e) => {
@@ -90,10 +97,12 @@ addEventListener('keydown', (e) => {
   wake();
   startAudio();
   if (k === 'i' && !wasAmbient) ambientOn = true;
-  if (k === 'escape') { closeTablet(); closeBook(); toggleHelp(false); build = null; }
+  if (k === 'escape') { closeTablet(); closeBook(); toggleHelp(false); toggleSettings(false); build = null; }
   if ((k === 't' || k === 'p') && S) tabletOpen() ? closeTablet() : openTablet();
   if (k === 'b' && S) bookOpen() ? closeBook() : openBook(S.drinks.at(-1));
   if (k === 'h' || k === '?') toggleHelp();
+  if (k === 'v' && me.zone === 'street') viewpoint = (viewpoint + 2) % (DOORS.length + 1) - 1;
+  if (k === 'o') toggleSettings();
   if (k === 'r' && build && !PICK.includes(build)) rot = (rot + 1) % 4;
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
   if (!keys.has(k) && S && (k === 'e' || k === ' ')) {
@@ -158,7 +167,7 @@ function ghost(kind: string) {
   const d = furnRect({ kind, x: 0, y: 0, rot });
   return { x: Math.round((mouse.x - d.w / 2) * 2) / 2, y: Math.round((mouse.y - d.h / 2) * 2) / 2 };
 }
-const TOP = 3; // tiles of wall/sky visible above y=0
+const TOP = 4; // tiles of wall/sky visible above y=0
 
 function update(dt: number) {
   const k = (...ks: string[]) => ks.some((x) => keys.has(x));
@@ -223,7 +232,8 @@ function hud() {
   html('money', `$${Math.floor(S.money)}`);
   const inv = S.inv;
   html('extra-stats', `${S.test ? '<span class="stat" title="Test room: endless money and stock">🧪 Test</span>' : ''}<span class="stat" title="Attraction">✨ ${attraction(S)}</span><span class="stat" title="Cleanliness">🧽 ${Math.round(cleanliness(S) * 100)}%</span>`);
-  html('hud-right', `<span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.syrup} 🍵 ${inv.matcha} 🥤 ${inv.cups}</span>`
+  const h = hourNow(), clock = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+  html('hud-right', `<span class="stat" title="Local time (O for settings)">${settings.paused ? '⏸' : '🕒'} ${clock}</span><span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.syrup} 🍵 ${inv.matcha} 🥤 ${inv.cups}</span>`
     + `<span class="stat menu" title="Unlocked recipes">${S.drinks.map((d) => `${DRINKS[d].name} $${DRINKS[d].price}`).join(' · ')}</span>`);
   const s = local();
   const t = target(s, myId);
@@ -270,24 +280,23 @@ function hotbar() {
 
 // ───────── main street: the v2 renderer at whole-pixel zoom into an offscreen buffer ─────────
 const sbuf = document.createElement('canvas'), sb = sbuf.getContext('2d')!;
-/** Café clock → light: noon at time 0, midnight halfway round the 8-minute day. */
-function phase(time: number): TimeId {
-  const n = Math.max(0, -Math.cos((time / 480) * Math.PI * 2));
-  return n > 0.55 ? 'night' : n > 0.12 ? 'golden' : 'day';
-}
+/** V cycles the camera between shopfronts without moving anyone; walking hands it back to you. */
+let viewpoint = -1;
 
 function street(t: number, dpr: number) {
-  const s = S!, z = Math.max(2, Math.round(canvas.width / 640)); // device px per art px
+  const s = S!, z = Math.max(1, Math.round(canvas.width / 640) + settings.zoom); // device px per art px
   const vw = Math.ceil(canvas.width / z), vh = Math.ceil(canvas.height / z);
   if (sbuf.width !== vw || sbuf.height !== vh) Object.assign(sbuf, { width: vw, height: vh });
   const W = ZONES.street.w * T, H = ZONES.street.h * T;
   const clamp = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
-  const gx = clamp(me.x * T - vw / 2, 0, W - vw), gy = clamp(me.y * T - 20 - vh / 2, -T, H - vh);
+  if (me.moving) viewpoint = -1;
+  const fx = viewpoint < 0 ? me.x : DOORS[viewpoint].x, fy = viewpoint < 0 ? me.y : me.y - 2;
+  const gx = clamp(fx * T - vw / 2, 0, W - vw), gy = clamp(fy * T - 20 - vh / 2, -T, H - vh);
   const dt = Math.min(0.1, t - lens.t), k = 1 - Math.exp(-dt * 6);
   if (!lens.on) Object.assign(lens, { x: gx, y: gy, on: true });
   else lens.x += (gx - lens.x) * k, lens.y += (gy - lens.y) * k;
   lens.t = t;
-  stepSky(phase(s.time), 'clear', dt);
+  stepSky(phaseAt(hourNow()), weatherNow(), dt, seasonNow());
   stepTraffic(s, t);
 
   const actors: Actor[] = walkerActors(t, t);
@@ -332,7 +341,7 @@ function render(t: number) {
   lens.on = false;
   const zone = ZONES[me.zone];
   // whole device pixels per world pixel keep the pixel art crisp
-  const zoom = Math.max(1, Math.round(Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T))) * dpr)) / dpr;
+  const zoom = Math.max(1, Math.round(Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T))) * dpr) + settings.zoom) / dpr;
   const vw = cw / zoom, vh = ch / zoom;
   const cam = (p: number, view: number, size: number) => (size * T < view ? (size * T - view) / 2 : Math.min(Math.max(p * T - view / 2, 0), size * T - view));
   const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
@@ -398,9 +407,9 @@ function render(t: number) {
     ctx.fillRect(g.x * T, g.y * T, d.w * T, d.h * T);
   }
 
-  // 8-minute day/night cycle: a light tint indoors (the street lights itself in street()).
+  // the local clock tints indoors a little at night (the street lights itself in street())
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const night = Math.max(0, -Math.cos((S.time / 480) * Math.PI * 2)) * 0.14;
+  const night = Math.max(0, Math.cos((hourNow() / 24) * Math.PI * 2)) * 0.14;
   if (night > 0.01) {
     ctx.fillStyle = `rgba(24,28,70,${night})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -438,7 +447,7 @@ function frame(now: number) {
   hotbar();
   if (S) { renderTablet(S); renderBook(S); }
   // Don't fade the HUD out from under someone who's reading.
-  const amb = ambientOn || (now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen());
+  const amb = ambientOn || (settings.hudFade && now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen() && !settingsOpen());
   if (amb !== ambientNow || me.zone !== moodZone) {
     ambientNow = amb;
     moodZone = me.zone;
@@ -463,6 +472,8 @@ lobby().then(({ code, name, look }) => {
   $('book-btn').onclick = () => (bookOpen() ? closeBook() : openBook(S?.drinks.at(-1)));
   $('help-btn').onclick = () => toggleHelp();
   $('help-close').onclick = () => toggleHelp(false);
+  $('settings-btn').onclick = () => toggleSettings();
+  initSettings(() => toggleSettings(false));
   $('reset-btn').onclick = () => {
     if (confirm('Reset this café for everyone? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.')) send({ t: 'reset' });
   };

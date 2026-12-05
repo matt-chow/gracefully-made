@@ -12,26 +12,40 @@ export interface Actor { x: number; y: number; draw: (c: C2) => void; lights?: (
 
 // ───────── time of day & weather (cosmetic, local) ─────────
 export type TimeId = 'day' | 'golden' | 'night';
-export type WeatherId = 'clear' | 'rain';
+export type WeatherId = 'clear' | 'overcast' | 'rain' | 'snow';
+export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 type RGB = [number, number, number];
 const TIMES: Record<TimeId, { ambient: RGB; dark: number; warm: number }> = {
   day: { ambient: [255, 255, 255], dark: 0, warm: 0 },
   golden: { ambient: [255, 206, 160], dark: 0.25, warm: 1 },
   night: { ambient: [70, 82, 138], dark: 1, warm: 0 },
 };
-const WEATHER: Record<WeatherId, { mul: RGB; wet: number; rain: number }> = {
+const WEATHER: Record<WeatherId, { mul: RGB; wet: number; rain: number; snow?: number; dim?: number }> = {
   clear: { mul: [1, 1, 1], wet: 0, rain: 0 },
+  overcast: { mul: [0.8, 0.83, 0.9], wet: 0, rain: 0, dim: 0.15 },
   rain: { mul: [0.74, 0.78, 0.86], wet: 1, rain: 1 },
+  snow: { mul: [0.86, 0.9, 0.98], wet: 0, rain: 0, snow: 1, dim: 0.2 },
+};
+/** Seasonal grade over the outdoors (soft-light) and what drifts down in it. */
+const SEASON: Record<SeasonId, { grade: string; fall?: string }> = {
+  spring: { grade: 'rgba(255,190,215,.10)', fall: '#f6c6d6' },
+  summer: { grade: 'rgba(255,220,140,.10)' },
+  autumn: { grade: 'rgba(230,120,40,.22)', fall: '#d9772f' },
+  winter: { grade: 'rgba(170,200,240,.22)' },
 };
 /** Eased towards the chosen time/weather so switching cross-fades instead of popping. */
-export const sky = { ambient: [255, 255, 255] as RGB, dark: 0, warm: 0, wet: 0, rain: 0 };
-export function stepSky(time: TimeId, weather: WeatherId, dt: number) {
+export const sky = { ambient: [255, 255, 255] as RGB, dark: 0, warm: 0, wet: 0, rain: 0, snow: 0, cover: 0, season: 'summer' as SeasonId };
+export function stepSky(time: TimeId, weather: WeatherId, dt: number, season: SeasonId = 'summer') {
   const t = TIMES[time], w = WEATHER[weather], k = 1 - Math.exp(-dt * 2.5);
   for (let i = 0; i < 3; i++) sky.ambient[i] += (t.ambient[i] * w.mul[i] - sky.ambient[i]) * k;
-  sky.dark += (Math.max(t.dark, w.rain * 0.3) - sky.dark) * k;
+  sky.dark += (Math.max(t.dark, w.rain * 0.3, w.dim ?? 0) - sky.dark) * k;
   sky.warm += (t.warm * (1 - w.rain) - sky.warm) * k;
   sky.wet += (w.wet - sky.wet) * k * 0.5;
   sky.rain += (w.rain - sky.rain) * k;
+  sky.snow += ((w.snow ?? 0) - sky.snow) * k;
+  // snow settles slowly and lingers through a dry winter day; it melts in other seasons
+  sky.cover += ((w.snow ? 1 : season === 'winter' ? 0.55 : 0) - sky.cover) * k * 0.12;
+  sky.season = season;
 }
 
 // ───────── ground: baked once per scene into a canvas (tiles + autotiled edges + decals) ─────────
@@ -143,6 +157,7 @@ export function drawScene(b: C2, f: Frame) {
   const outdoor = scene === 'street';
   b.drawImage(ground(scene)!, 0, 0);
   if (outdoor && sky.wet > 0.02) wetGround(b, f);
+  if (outdoor && sky.cover > 0.02) { b.globalAlpha = sky.cover; b.drawImage(snowCover()!, 0, 0); b.globalAlpha = 1; }
   const props = (outdoor ? STREET_PROPS : CAFE_PROPS).filter((p) => near(f, p.x));
   if (!outdoor) cafeShell(b);
 
@@ -169,7 +184,61 @@ export function drawScene(b: C2, f: Frame) {
   }
 
   light(b, f, props.filter((p) => !p.off && !shut(f, p.zone) && hasGlow(p.k)), (outdoor ? STREET_LIGHTS : CAFE_LIGHTS).filter((s) => near(f, s.x) && !shut(f, s.zone)));
-  if (outdoor && sky.rain > 0.02) rain(b, f);
+  if (outdoor) {
+    grade(b, f);
+    if (sky.rain > 0.02) rain(b, f);
+    if (sky.snow > 0.02) drift(b, f, Math.round(220 * sky.snow), '#f4f7ff', 28, 2);
+    const fall = SEASON[sky.season].fall;
+    if (fall && sky.rain + sky.snow < 0.5) drift(b, f, 14, fall, 22, 1);
+  }
+}
+
+function grade(b: C2, f: Frame) {
+  b.save();
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.globalCompositeOperation = 'soft-light';
+  b.fillStyle = SEASON[sky.season].grade;
+  b.fillRect(0, 0, f.w, f.h);
+  b.restore();
+}
+
+/** Snow on everything but the road (traffic keeps it clear), baked once. */
+let snowCv: HTMLCanvasElement | null = null;
+function snowCover() {
+  if (snowCv) return snowCv;
+  const G = STREET_GRID;
+  snowCv = document.createElement('canvas');
+  Object.assign(snowCv, { width: SIZE.street.w, height: SIZE.street.h });
+  const g = snowCv.getContext('2d')!;
+  for (let y = 0; y < G.length; y++) for (let x = 0; x < G[y].length; x++) {
+    const c = G[y][x];
+    if (c === 'r' || c === '.') continue;
+    g.fillStyle = 'rgba(240,244,252,.78)';
+    g.fillRect(x * T, y * T, T, T);
+    g.fillStyle = 'rgba(200,212,235,.9)'; // footprints and blue shade
+    for (let i = 0; i < 5; i++) { const h = hash(x * 5 + i, y * 3 + i); g.fillRect(x * T + (h % 29), y * T + ((h >> 3) % 29), 3, 2); }
+  }
+  // slush along the curbs
+  for (let y = 0; y < G.length; y++) for (let x = 0; x < G[y].length; x++) if (G[y][x] === 'r' && G[y - 1]?.[x] !== 'r') {
+    g.fillStyle = 'rgba(220,226,238,.55)'; g.fillRect(x * T, y * T, T, 4);
+  }
+  return snowCv;
+}
+
+/** Snowflakes (size 2) or leaves/petals (size 1, tumbling): drift down and sideways, wrapping round the view. */
+function drift(b: C2, f: Frame, n: number, color: string, speed: number, size: number) {
+  const { cam, w, h, t } = f;
+  b.save();
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.fillStyle = color;
+  for (let i = 0; i < n; i++) {
+    const v = speed * (0.6 + (i % 5) * 0.15);
+    const y = ((i * 71.3 + t * v - cam.y * 0.2) % (h + 20) + h + 20) % (h + 20) - 10;
+    const x = ((i * 113.7 - cam.x * 0.3 + Math.sin(t * 0.9 + i) * 10 + t * 6) % (w + 20) + w + 20) % (w + 20) - 10;
+    const sz = size === 2 && i % 3 ? 1 : size === 2 ? 2 : 1 + (Math.sin(t * 4 + i) > 0 ? 1 : 0);
+    b.fillRect(Math.round(x), Math.round(y), sz + (size === 1 ? 1 : 0), sz);
+  }
+  b.restore();
 }
 
 function canopyShadow(b: C2, p: Prop, sw: number) {
