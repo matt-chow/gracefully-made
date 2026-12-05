@@ -2,7 +2,7 @@
 //   node scripts/shoot.mjs <url> <out.png> [width] [height] [waitMs] [js-to-run-after-load]
 // The optional JS runs in the page after load (e.g. to click through the lobby), then we wait and capture.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -16,8 +16,9 @@ const browser = [
 ].find((p) => p && existsSync(p));
 if (!browser) throw new Error('no Chrome/Edge found; set BROWSER');
 
+const profile = mkdtempSync(join(tmpdir(), 'shoot-'));
 const port = 9300 + Math.floor(Math.random() * 500);
-const proc = spawn(browser, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'shoot-'))}`,
+const proc = spawn(browser, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
   `--window-size=${w},${h}`, '--hide-scrollbars', '--mute-audio', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
@@ -51,7 +52,12 @@ try {
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(out, Buffer.from(shot.result.data, 'base64'));
   console.log(`saved ${out}${logs.length ? '\n' + logs.join('\n') : ''}`);
+  await Promise.race([send('Browser.close'), sleep(3000)]); // graceful exit takes Edge's child processes down too
   ws.close();
 } finally {
+  // each throwaway profile is 15–100 MB; leaking one per run once filled the disk
+  const exited = new Promise((r) => proc.once('exit', r));
   proc.kill();
+  await Promise.race([exited, sleep(5000)]);
+  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }
