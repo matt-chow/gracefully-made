@@ -1,5 +1,5 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { BACK, BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
 import { cleanerRole } from '../shared/workers.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
@@ -43,7 +43,9 @@ export function drawStains(c: Ctx, s: State) {
 export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
   const out: Drawable[] = [];
   // one continuous back counter under the machines (and the gaps between them), sink run included
-  out.push({ y: 1.89, draw: () => { for (const [a, b] of [[1, 11.6], [13.4, 17.2]]) slab(c, a * T, T, (b - a) * T, 0.9 * T, STATION_H); } });
+  out.push({ y: 1.89, draw: () => { for (const r of BACK) slab(c, r.x * T, r.y * T, r.w * T, r.h * T, STATION_H); } });
+  // cups parked on the back counter sit on its surface, in front of the machines
+  out.push({ y: 1.91, draw: () => { for (const cup of s.counter) if (cup.y !== undefined) drawCup(c, cup.x * T, (cup.y + 0.55) * T - STATION_H, cup.parts); } });
   for (const st of STATIONS) {
     if (!hasStation(s, st.kind)) continue;
     const { r, kind } = st;
@@ -193,7 +195,7 @@ function counter(c: Ctx, s: State) {
   const py = (PICKUP.y + PICKUP.h) * T - CH;
   rr(c, PICKUP.x * T + 4, py - 0.42 * T, PICKUP.w * T - 8, 0.36 * T, 3, '#4f7a5a');
   label(c, 'PICKUP', (PICKUP.x + PICKUP.w / 2) * T, py + 0.62 * T, '#f4ead5');
-  for (const cup of s.counter) drawCup(c, cup.x * T, (y + 0.45) * T - CH, cup.parts);
+  for (const cup of s.counter) if (cup.y === undefined) drawCup(c, cup.x * T, (y + 0.45) * T - CH, cup.parts);
   const rx = (REGISTER.x + REGISTER.w / 2) * T, ry = REGISTER.y * T - CH + 14;
   if (!env(c, 'register', rx, ry)) prop(c, 'register', rx, ry);
   prop(c, 'tablet', (TABLET.x + TABLET.w / 2) * T, TABLET.y * T - CH + 2);

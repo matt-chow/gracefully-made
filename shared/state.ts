@@ -71,7 +71,7 @@ export interface State {
   /** Mugs to-go customers left out on campus benches and ledges (index into STRAY_SPOTS). */
   strays: { id: number; i: number }[];
   /** Cups players set down on the front counter to free their hands. */
-  counter: { id: number; x: number; parts: string[] }[];
+  counter: { id: number; x: number; y?: number; parts: string[] }[];
   stains: { id: number; x: number; y: number }[];
   furniture: Furniture[];
   /** Furniture kinds picked up into storage, ready to be placed again for free. */

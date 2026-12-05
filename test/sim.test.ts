@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { furnRect, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, togo } from '../shared/cafe.ts';
+import { furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
@@ -77,6 +77,17 @@ assert.equal(g.st, 'drink');
 assert.ok(g.seat, 'served guests go find a seat');
 run(c, 8);
 c.counter = []; c.inv.cups++; // put the spare empty cup back
+
+// the back counter is solid end to end, with spots to park cups past the assembly bar
+assert.ok(blocked(ZONES.cafe, solids(c, 'cafe'), 10.5, 1.5) && blocked(ZONES.cafe, solids(c, 'cafe'), 12.9, 1.4) === false, 'gaps between machines are counter, not floor');
+p.held = { k: 'cup', parts: ['espresso'] }; p.x = 10.2; p.y = 2.3;
+use('Set down cup');
+assert.deepEqual([c.counter[0].y, p.held], [1, null]);
+use('Pick up espresso');
+assert.equal(c.counter.length, 0);
+p.held = null;
+const bin = STATIONS.find((x) => x.kind === 'trash')!.r;
+assert.ok(bin.y > 4.9, 'the bin is out front, not behind the counter');
 
 // addon validation: wrong station / locked addon is ignored
 p.held = { k: 'cup', parts: ['espresso'] };

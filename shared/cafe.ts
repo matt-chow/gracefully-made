@@ -35,11 +35,13 @@ export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
   { kind: 'espresso', r: S(4, 1.6), name: 'Espresso machine' },
   { kind: 'steamer', r: S(6, 1), name: 'Milk steamer' },
   { kind: 'assembly', r: S(7.4, 1.8), name: 'Assembly bar' },
-  { kind: 'trash', r: S(9.6, 0.8), name: 'Bin' },
+  { kind: 'trash', r: { x: 13.8, y: 13.6, w: 0.7, h: 0.7 }, name: 'Bin' }, // out front by the door, so anyone can reach it
   { kind: 'sink', r: S(13.6, 1.6), name: 'Sink' },
   { kind: 'dishReturn', r: S(15.6, 1.4), name: 'Dish return' },
 ];
 export const COUNTER: Rect = { x: 1, y: 4, w: 10.6, h: 0.9 };
+/** The back counter runs the machines sit on; solid end to end, gaps included. */
+export const BACK: Rect[] = [{ x: 1, y: 1, w: 10.6, h: 0.9 }, { x: 13.4, y: 1, w: 3.8, h: 0.9 }];
 export const REGISTER: Rect = { x: 2, y: 4, w: 1.2, h: 0.9 };
 export const TABLET: Rect = { x: 10.3, y: 4, w: 0.9, h: 0.9 };
 export const TABLET_LABEL = 'Use tablet (shop & staff)';
@@ -54,6 +56,8 @@ export const PICKUP: Rect = { x: 4.8, y: 4, w: 3.8, h: 0.9 };
 export const PICKUP_SPOT = (i: number) => ({ x: 5.2 + (i % 5) * 0.75, y: 5.6 + Math.floor(i / 5) * 0.7 });
 /** Cups set down on the counter sit between the register and the recipe book. */
 const SHELF = { x0: 3.6, x1: 8.4, max: 8 };
+/** …and a few more on the free stretch of back counter past the assembly bar. */
+export const BACK_SPOTS = [9.7, 10.2, 10.7, 11.2];
 export const DISH_RETURN_SPOT = { x: 16.3, y: 2.4 };
 
 /** `anchor` pieces hang on the back wall or stand on a table top (drawn from the env atlas `sprite`); they never block walking. */
@@ -153,7 +157,7 @@ export function seatSpots(f: Placed): { x: number; y: number; dir: Dir }[] {
 export function solids(s: State, zone: ZoneId): Rect[] {
   const out = s.furniture.filter((f) => f.zone === zone && !FURNITURE[f.kind].floor && !FURNITURE[f.kind].anchor).map(furnRect);
   if (zone === 'cafe') {
-    out.push(COUNTER);
+    out.push(COUNTER, ...BACK);
     for (const st of STATIONS) if (hasStation(s, st.kind)) out.push(st.r);
   }
   return out.concat(ZONES[zone].solids);
@@ -288,10 +292,13 @@ export function targets(s: State, pid: string): Target[] {
     // Park the cup on the counter to free your hands; a matching hand-over takes priority.
     const x = Math.min(SHELF.x1, Math.max(SHELF.x0, Math.round(p.x * 2) / 2));
     const handing = g && distToRect(PICKUP, p.x, p.y) <= REACH;
-    if (!handing && s.counter.length < SHELF.max && !s.counter.some((c) => Math.abs(c.x - x) < 0.3))
+    const front = s.counter.filter((c) => c.y === undefined);
+    if (!handing && front.length < SHELF.max && !front.some((c) => Math.abs(c.x - x) < 0.3))
       add({ x: x - 0.2, y: COUNTER.y, w: 0.4, h: COUNTER.h }, 'Set down cup', () => { s.counter.push({ id: s.nextId++, x, parts: cup }); p.held = null; });
   }
-  for (const c of s.counter) if (!h) add({ x: c.x - 0.2, y: COUNTER.y, w: 0.4, h: COUNTER.h }, `Pick up ${cupName(c.parts).toLowerCase()}`, () => {
+  if (cup) for (const x of BACK_SPOTS) if (!s.counter.some((c) => c.y === BACK[0].y && c.x === x))
+    add({ x: x - 0.2, y: BACK[0].y, w: 0.4, h: BACK[0].h }, 'Set down cup', () => { s.counter.push({ id: s.nextId++, x, y: BACK[0].y, parts: cup }); p.held = null; });
+  for (const c of s.counter) if (!h) add({ x: c.x - 0.2, y: c.y ?? COUNTER.y, w: 0.4, h: COUNTER.h }, `Pick up ${cupName(c.parts).toLowerCase()}`, () => {
     s.counter = s.counter.filter((x) => x !== c);
     p.held = { k: 'cup', parts: c.parts };
   });
