@@ -11,5 +11,6 @@ import { art as boardgame } from './boardgame.mjs';
 import { art as lounge } from './lounge.mjs';
 import { art as gym } from './gym.mjs';
 import { art as florist } from './florist.mjs';
+import { art as rooms } from './rooms.mjs';
 
-export const ENV = [...ground, ...cafe, ...street, ...vehicles, ...interior, ...library, ...boardgame, ...lounge, ...gym, ...florist];
+export const ENV = [...ground, ...cafe, ...street, ...vehicles, ...interior, ...library, ...boardgame, ...lounge, ...gym, ...florist, ...rooms];

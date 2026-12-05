@@ -3,8 +3,8 @@ import { DOOR, OUTSIDE, unlocked } from '../shared/cafe.ts';
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
 import { below, FIXTURES, H as HH, pathLen, STAIRS, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
-import { rng, stringLights, type Drawable } from './scene.ts';
-import { band, CharacterSpriteRenderer, fillTile, prop, propIn } from './sprites.ts';
+import { rng, stringLights, WALL_H, type Drawable } from './scene.ts';
+import { band, CharacterSpriteRenderer, env, envFill, fillTile, prop, propIn } from './sprites.ts';
 
 const W = WW * T, H = HH * T;
 
@@ -16,8 +16,25 @@ const THEMES: Record<Themed, Theme> = {
   gym: { floor: () => '#3f6fb3', wall: '#8a8f99', top: '#3b3f47', trim: '#2f3a3f', wallH: 3 },
 };
 
+/** v2 wall dressing per room: [sprite, x, y] in tiles, anchored bottom-centre. Stairwells (library x 3.4 & 20.6,
+ *  boardgame x 3.4) stay clear. */
+const DRESS: Record<Themed, [string, number, number][]> = {
+  library: [['bookcase', 6.2, 1], ['archWindow', 8.8, -0.4], ['frame/0', 12, -1.4], ['sconce', 10.2, -1.2], ['sconce', 13.8, -1.2], ['archWindow', 15.2, -0.4], ['bookcase', 17.6, 1]],
+  boardgame: [['pennants', 7, -2.2], ['pennants', 10, -2.2], ['pennants', 13, -2.2], ['pennants', 16, -2.2], ['pennants', 19, -2.2], ['gameWall', 8.2, -0.2], ['posterDice', 12, -0.7], ['gameWall', 15.8, -0.2], ['posterDice', 20.4, -0.7]],
+  lounge: [['cityWindow', 3.6, -0.2], ['cityWindow', 6.9, -0.2], ['clock', 12, -1.98], ['cityWindow', 17.1, -0.2], ['cityWindow', 20.4, -0.2]],
+  gym: [['gymSign', 12, -2.1], ['pullUpBar', 20.6, -0.9]],
+};
+
 export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo?: ZoneId) {
-  const th = THEMES[zone];
+  const th = THEMES[zone], wall = WALL_H * T;
+  if (envFill(c, `backWall/${zone}`, 0, T - wall, W, wall)) { // v2 shell
+    envFill(c, `floor/${zone}`, T, T, W - 2 * T, H - 2 * T);
+    for (const [k, x, y] of DRESS[zone]) env(c, k, x * T, y * T);
+    for (const x of [0, W - T]) envFill(c, `wallTop/${zone}`, x, T - wall, T, H + wall - T);
+    for (const f of FIXTURES[zone]) if (f.flat) drawFixture(c, f, t);
+    doorways(c, s, zone, t, WALL_H, hideDoorTo);
+    return;
+  }
   ink(c);
   c.fillStyle = th.floor(c);
   c.fillRect(T, T, W - 2 * T, H - 2 * T);
@@ -33,7 +50,7 @@ export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo
 
 export function zoneProps(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
   const th = THEMES[zone];
-  const front = { y: HH - 0.8, draw: () => { ink(c); box(c, 0, (HH - 1) * T, W, T, 0.6 * T, th.top, th.wall); } };
+  const front = { y: HH - 0.8, draw: () => { if (!envFill(c, `frontSill/${zone}`, 0, H - 26, W, 26)) { ink(c); box(c, 0, (HH - 1) * T, W, T, 0.6 * T, th.top, th.wall); } } };
   const extra = zone === 'lounge' ? lounge(c, s, t) : [];
   return [front, ...fixtureProps(c, zone, t), ...extra, ...regulars(c, s, zone, t)];
 }
@@ -105,9 +122,10 @@ function arrow(c: Ctx, x: number, y: number, up: boolean, t: number) {
 }
 
 /** A wide archway in the back wall with steps running off into the dark. Both floors of a stairwell use it. */
-function archway(c: Ctx, e: Exit, wallH: number) {
+function archway(c: Ctx, e: Exit, wallH: number, down = false) {
   const x = e.r.x * T, w = e.r.w * T, top = (1 - wallH + 0.3) * T, h = T - top;
   ink(c);
+  if (env(c, down ? 'stairsDown' : 'stairsUp', x + w / 2, T)) return { x, w, top: T - 112, h: 0, cx: x + w / 2 }; // v2: its own lit arch
   if (!propIn(c, 'stairwellUp', x - 6, top - 6, w + 12, h + 6)) {
     rr(c, x - 6, top - 6, w + 12, h + 6, 6, '#6b4a33'); // frame
     rr(c, x, top, w, h, 4, '#241a1c');
@@ -137,7 +155,7 @@ function stairsUp(c: Ctx, e: Exit, open: boolean, room: Themed, wallH: number, t
 
 /** The stairwell back down: the same archway, its steps leading down out of sight. */
 function stairsDown(c: Ctx, e: Exit, wallH: number, t: number) {
-  const { x, w, top, h, cx } = archway(c, e, wallH);
+  const { x, w, top, h, cx } = archway(c, e, wallH, true);
   c.fillStyle = 'rgba(255,217,138,.12)'; c.fillRect(x, top, w, h);
   ink(c);
   arrow(c, cx, top - 18, false, t);
