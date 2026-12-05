@@ -52,4 +52,9 @@ export const CAR_PAINT = [
   ['#3d3420', '#7a6230', '#c09a40', '#e6c45e', '#f8e49a'], // mustard
   ['#1d2040', '#2f3a6e', '#4a5ea0', '#7488c8', '#aab8e6'], // blue
   ['#5a5660', '#9c968f', '#d2ccc0', '#eee8da', '#fffaf0'], // cream
+  ['#1b3433', '#294a42', '#3a6150', '#59836a', '#91ad83'], // forest green
+  ['#20222f', '#353847', '#505665', '#747e89', '#abb4b4'], // charcoal
+  ['#373b49', '#646c7c', '#919dab', '#bcc8cd', '#e4e9df'], // silver
+  ['#4e331e', '#906023', '#cc952a', '#efbc3c', '#ffe389'], // taxi yellow
+  ['#321926', '#55263a', '#803c50', '#a65362', '#d68183'], // burgundy
 ];

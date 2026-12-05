@@ -1,186 +1,88 @@
-import { at, ellipse, image, line, opaque, polygon, px, rect, selSprite } from '../pixel.mjs';
+import { ellipse, image, line, opaque, polygon, px, rect, selSprite } from '../pixel.mjs';
 import {
-  BLOOM, CAR_PAINT, CHROME, CREAM, FOLIAGE, GLASS, GLINT, IRON,
+  BLOOM, CAR_PAINT, CHROME, CREAM, FOLIAGE, GLASS, GLINT, INK, IRON,
   POST_RED, SHOPFRONT_GREEN, WARM_LIGHT,
 } from './palette.mjs';
 
-function wheel(s, x, y, radius) {
+const hatch = {
+  side: [9, 88, 13, 17, 53, 65, 12, 27],
+  end: [20, 15, 36, 52, 39, 59, 65],
+  doors: 1, grille: 'mesh',
+};
+const saloon = {
+  side: [5, 94, 21, 29, 59, 72, 12, 28],
+  end: [22, 7, 30, 45, 30, 48, 66],
+  doors: 2, grille: 'split',
+};
+const estate = {
+  side: [4, 95, 9, 13, 62, 73, 10, 27],
+  end: [22, 5, 37, 51, 42, 62, 68],
+  doors: 2, grille: 'slats', rails: true,
+};
+const suv = {
+  side: [8, 91, 12, 15, 56, 66, 7, 25],
+  end: [24, 5, 39, 51, 43, 57, 62],
+  doors: 2, grille: 'slots', rails: true, utility: true,
+};
+const pickup = {
+  side: [4, 95, 43, 46, 62, 73, 12, 28],
+  end: [23, 6, 29, 45, 26, 42, 68],
+  doors: 1, grille: 'slots', utility: true, bed: true,
+};
+const taxi = { ...saloon, taxi: true };
+const coupe = {
+  side: [6, 94, 19, 37, 56, 66, 17, 30],
+  end: [21, 13, 28, 44, 28, 46, 67],
+  doors: 1, grille: 'round', chrome: true,
+};
+const van = {
+  side: [5, 115, 7, 12, 77, 92, 7, 34],
+  doors: 1, cargo: true, utility: true,
+};
+
+const fleet = [
+  [hatch, 0], [hatch, 1], [saloon, 3], [saloon, 4], [estate, 2],
+  [estate, 5], [suv, 6], [pickup, 7], [taxi, 8], [coupe, 9],
+];
+
+function glass(s, corners, highlights) {
+  polygon(s, corners, GLASS[0]);
+  const [[lx, ty], [rx], [br, by], [bl]] = corners;
+  const height = by - ty;
+  polygon(s, [[Math.ceil(lx + (bl - lx) * 2 / height) + 1, ty + 2],
+    [Math.floor(rx + (br - rx) * 2 / height) - 1, ty + 2],
+    [Math.floor(br - (br - rx) / height) - 1, by - 1],
+    [Math.ceil(bl - (bl - lx) / height) + 1, by - 1]], GLASS[2]);
+  polygon(s, highlights, GLASS[3]);
+  rect(s, highlights[0][0], highlights[0][1], 2, 1, GLINT);
+}
+
+function wheel(s, x, y, radius, utility) {
   ellipse(s, x, y, radius, radius + 1, IRON[1]);
   ellipse(s, x - 1, y - 1, radius - 2, radius - 1, IRON[2]);
   ellipse(s, x, y, radius - 3, radius - 3, IRON[0]);
-  ellipse(s, x, y, radius - 4, radius - 4, CHROME[1]);
+  ellipse(s, x, y, radius - 4, radius - 4, utility ? IRON[3] : CHROME[1]);
   line(s, x - 2, y + 1, x + 1, y - 2, CHROME[3]);
   px(s, x + 2, y + 1, CHROME[2]);
   px(s, x, y, CHROME[0]);
 }
 
-// Lens coordinates double as the mask for the additive light layer.
-const sideLamps = [
-  { shape: [[87, 27], [93, 28], [95, 31], [94, 34], [89, 33], [85, 31]], bars: [[88, 29, 4], [89, 30, 5]] },
-  { rear: true, shape: [[6, 25], [12, 25], [14, 27], [12, 30], [5, 32], [5, 27]], bars: [[6, 27, 5], [6, 28, 3]] },
-];
-
-const vanLamps = [
-  { shape: [[106, 35], [113, 36], [116, 39], [115, 43], [109, 42], [104, 39]], bars: [[108, 37, 5], [109, 38, 5]] },
-  { rear: true, shape: [[6, 36], [10, 35], [12, 37], [12, 44], [6, 46]], bars: [[7, 38, 3], [7, 39, 3], [7, 40, 2]] },
-];
-
-const frontLamps = [
-  { shape: [[7, 60], [12, 59], [20, 62], [20, 66], [9, 66], [7, 64]], bars: [[9, 61, 5], [9, 62, 8], [11, 63, 7]] },
-  { shape: [[35, 62], [43, 59], [48, 60], [49, 64], [46, 66], [35, 66]], bars: [[42, 61, 5], [39, 62, 8], [37, 63, 8]] },
-];
-
-const rearLamps = [
-  { rear: true, shape: [[6, 59], [17, 61], [18, 66], [8, 67], [6, 65]], bars: [[7, 61, 6], [7, 62, 9], [8, 63, 8]] },
-  { rear: true, shape: [[38, 61], [49, 59], [49, 65], [47, 67], [37, 66]], bars: [[43, 61, 5], [39, 62, 9], [39, 63, 8]] },
-];
-
-function lights(s, lamps, glow = false) {
-  for (const { rear, shape, bars } of lamps) {
-    if (!glow) polygon(s, shape, rear ? POST_RED[1] : CHROME[0]);
-    for (const [x, y, width] of bars) {
-      const color = rear
-        ? (glow ? POST_RED[3] : POST_RED[2])
-        : (glow ? WARM_LIGHT[4] : CHROME[3]);
-      rect(s, x, y, width, 1, color);
-    }
-    if (!glow) px(s, bars[0][0], bars[0][1], rear ? POST_RED[3] : GLINT);
-  }
+function lens(s, glow, x, y, width, rear, round = false) {
+  const ramp = rear ? POST_RED : CHROME;
+  rect(s, x, y, width, 5, ramp[0]);
+  if (round) ellipse(s, x + 2, y + 2, 3, 3, ramp[0]);
+  const inset = round ? 2 : 1;
+  rect(s, x + inset, y + 1, width - inset * 2, 2, rear ? ramp[2] : ramp[3]);
+  rect(glow, x + inset, y + 1, width - inset * 2, 2, rear ? POST_RED[3] : WARM_LIGHT[4]);
+  px(s, x + inset, y + 1, rear ? POST_RED[3] : GLINT);
 }
 
-function sideCar(s, paint) {
-  const [dark, shade, mid, lit, shine] = paint;
-  polygon(s, [[5, 26], [9, 21], [16, 18], [25, 8], [34, 5], [55, 5],
-    [64, 8], [75, 19], [88, 22], [94, 26], [96, 33], [95, 43], [90, 47],
-    [11, 47], [5, 43], [4, 34]], shade);
-  polygon(s, [[5, 26], [14, 23], [33, 24], [69, 25], [86, 27], [94, 31],
-    [94, 39], [85, 43], [12, 43], [6, 40]], mid);
-  polygon(s, [[7, 24], [16, 18], [25, 9], [34, 6], [55, 6], [64, 9],
-    [75, 20], [88, 23], [94, 28], [88, 29], [75, 27], [38, 26], [15, 28]], lit);
-  polygon(s, [[24, 13], [29, 8], [36, 6], [54, 6], [60, 8], [62, 11],
-    [57, 13], [33, 13]], shine);
-  polygon(s, [[29, 11], [36, 10], [57, 10], [60, 11], [55, 12],
-    [33, 12]], lit);
-  polygon(s, [[61, 9], [66, 11], [76, 21], [70, 23], [57, 15]], GLASS[0]);
-  polygon(s, [[62, 11], [66, 13], [73, 20], [69, 21], [60, 14]], GLASS[2]);
-  line(s, 64, 12, 68, 16, GLASS[3]);
-  polygon(s, [[22, 15], [31, 12], [56, 13], [67, 20], [69, 24], [16, 25], [18, 20]], GLASS[0]);
-  polygon(s, [[23, 16], [32, 14], [38, 14], [37, 22], [20, 23], [20, 20]], GLASS[2]);
-  polygon(s, [[42, 14], [55, 15], [62, 19], [65, 22], [41, 22]], GLASS[2]);
-  polygon(s, [[23, 16], [32, 14], [37, 14], [29, 18], [21, 21]], GLASS[3]);
-  polygon(s, [[43, 15], [53, 15], [47, 18], [42, 19]], GLASS[3]);
-  rect(s, 29, 15, 2, 1, GLINT);
-  rect(s, 44, 15, 2, 1, GLINT);
-  line(s, 15, 25, 66, 24, CHROME[2]);
-  polygon(s, [[72, 23], [79, 22], [87, 24], [92, 27], [80, 26]], shine);
-  line(s, 65, 26, 68, 31, dark);
-  line(s, 68, 31, 66, 37, shade);
-  line(s, 39, 26, 38, 40, shade);
-  polygon(s, [[29, 37], [42, 38], [65, 37], [69, 40], [61, 42], [29, 42]], shade);
-  polygon(s, [[31, 33], [50, 33], [64, 32], [64, 34], [49, 35], [33, 34]], lit);
-  rect(s, 30, 28, 5, 2, shade);
-  rect(s, 47, 28, 5, 2, shade);
-  rect(s, 30, 28, 3, 1, CHROME[2]);
-  rect(s, 47, 28, 3, 1, CHROME[2]);
-  polygon(s, [[63, 23], [68, 22], [71, 23], [71, 26], [65, 26]], dark);
-  rect(s, 65, 23, 5, 1, lit);
-  rect(s, 6, 38, 7, 3, CHROME[1]);
-  polygon(s, [[88, 36], [95, 35], [94, 41], [89, 42]], CHROME[0]);
-  line(s, 89, 36, 94, 35, CHROME[2]);
-  for (const x of [21, 77]) {
-    ellipse(s, x, 42, 11, 10, dark);
-    wheel(s, x, 44, 8);
-    line(s, x - 6, 34, x - 2, 32, lit);
-    rect(s, x - 2, 32, 5, 1, lit);
-  }
-  lights(s, sideLamps);
+function taxiSign(s, x, y) {
+  polygon(s, [[x, y + 6], [x + 2, y], [x + 14, y], [x + 16, y + 6]], WARM_LIGHT[0]);
+  rect(s, x + 2, y + 1, 12, 4, WARM_LIGHT[3]);
+  for (const offset of [4, 7, 10]) rect(s, x + offset, y + 2, 2, 2, WARM_LIGHT[1]);
+  rect(s, x - 1, y + 5, 18, 2, CHROME[0]);
 }
-
-function endCar(s, paint, rear = false) {
-  const [dark, shade, mid, lit, shine] = paint;
-  for (const x of [6, 42]) {
-    polygon(s, [[x, 57], [x + 8, 57], [x + 8, 75], [x + 6, 78],
-      [x + 1, 78], [x - 1, 75]], IRON[1]);
-    rect(s, x + 1, 70, 2, 6, IRON[2]);
-  }
-  polygon(s, [[14, 9], [20, 5], [35, 5], [42, 8], [46, 15], [50, 34],
-    [51, 55], [51, 68], [48, 74], [41, 76], [14, 76], [7, 74],
-    [4, 69], [4, 50], [5, 35], [10, 16]], shade);
-  polygon(s, [[14, 9], [20, 5], [35, 5], [42, 8], [45, 15], [47, 36],
-    [46, 53], [41, 60], [12, 59], [6, 54], [7, 35], [11, 16]], lit);
-  polygon(s, [[37, 7], [42, 9], [46, 17], [50, 35], [51, 57], [47, 62],
-    [44, 49], [44, 28]], mid);
-  polygon(s, [[11, 28], [14, 15], [18, 9], [23, 7], [34, 7], [39, 10],
-    [40, 19], [36, 24], [23, 24]], shine);
-  polygon(s, [[16, 21], [18, 13], [22, 9], [26, 8], [22, 12],
-    [20, 17]], lit);
-  polygon(s, [[9, 28], [13, 17], [13, 23], [10, 33], [8, 37]], GLASS[1]);
-  polygon(s, [[43, 17], [47, 30], [48, 38], [46, 34], [43, 24]], GLASS[1]);
-  line(s, 10, 29, 12, 23, GLASS[2]);
-  if (rear) {
-    polygon(s, [[10, 32], [16, 27], [38, 27], [44, 32], [46, 46],
-      [42, 50], [13, 50], [8, 46]], GLASS[0]);
-    polygon(s, [[12, 33], [17, 29], [37, 29], [42, 33], [43, 45],
-      [40, 47], [15, 47], [11, 45]], GLASS[2]);
-    polygon(s, [[12, 34], [17, 29], [30, 29], [23, 32], [17, 38],
-      [11, 42]], GLASS[3]);
-    line(s, 14, 39, 40, 39, GLASS[1]);
-    line(s, 14, 43, 41, 43, GLASS[1]);
-    line(s, 28, 47, 20, 44, GLASS[0]);
-    rect(s, 18, 30, 2, 1, GLINT);
-  } else {
-    polygon(s, [[14, 27], [20, 24], [35, 24], [41, 27], [48, 44],
-      [42, 48], [14, 48], [7, 44]], GLASS[0]);
-    polygon(s, [[16, 28], [21, 26], [34, 26], [39, 28], [44, 43],
-      [40, 45], [15, 45], [11, 43]], GLASS[2]);
-    polygon(s, [[16, 29], [21, 26], [32, 26], [25, 30], [20, 36],
-      [12, 42]], GLASS[3]);
-    polygon(s, [[37, 28], [40, 31], [44, 43], [39, 44], [36, 42]], GLASS[1]);
-    rect(s, 21, 27, 2, 1, GLINT);
-    line(s, 16, 44, 26, 45, GLASS[0]);
-    line(s, 30, 45, 39, 43, GLASS[0]);
-    polygon(s, [[6, 35], [10, 35], [11, 39], [9, 41], [3, 40], [2, 38]], CHROME[0]);
-    polygon(s, [[46, 35], [50, 35], [53, 38], [52, 40], [46, 41], [45, 39]], CHROME[0]);
-    rect(s, 4, 36, 4, 1, lit);
-    rect(s, 47, 36, 3, 1, mid);
-  }
-  polygon(s, [[8, 49], [15, 52], [39, 52], [46, 49], [49, 57], [47, 62],
-    [40, 65], [16, 65], [7, 61], [5, 57]], lit);
-  polygon(s, [[11, 51], [17, 53], [36, 53], [33, 55], [16, 56], [8, 55]], shine);
-  polygon(s, [[45, 51], [49, 57], [47, 62], [40, 65], [16, 65],
-    [10, 62], [37, 61], [43, 58]], mid);
-  polygon(s, [[5, 65], [12, 68], [44, 68], [50, 65], [49, 71],
-    [45, 74], [11, 74], [6, 71]], mid);
-  line(s, 8, 70, 13, 72, CHROME[1]);
-  line(s, 42, 72, 48, 70, CHROME[1]);
-  if (rear) {
-    line(s, 11, 53, 9, 58, mid);
-    line(s, 43, 52, 46, 58, shade);
-    rect(s, 22, 27, 11, 1, shade);
-    line(s, 18, 67, 37, 67, dark);
-    rect(s, 21, 63, 14, 6, dark);
-    rect(s, 23, 64, 10, 3, CREAM[3]);
-    rect(s, 26, 60, 4, 1, CHROME[2]);
-    rect(s, 15, 72, 26, 1, CHROME[1]);
-    rect(s, 16, 72, 7, 1, CHROME[2]);
-  } else {
-    polygon(s, [[9, 49], [15, 49], [22, 51], [38, 50], [46, 47],
-      [45, 53], [40, 56], [15, 56], [8, 54]], lit);
-    line(s, 13, 50, 18, 52, shine);
-    rect(s, 18, 52, 10, 1, shine);
-    polygon(s, [[19, 62], [36, 62], [34, 68], [21, 68]], CHROME[0]);
-    rect(s, 22, 63, 12, 1, IRON[3]);
-    rect(s, 23, 65, 10, 1, IRON[2]);
-    rect(s, 27, 60, 2, 2, CHROME[3]);
-    rect(s, 20, 69, 16, 2, dark);
-    rect(s, 10, 69, 4, 2, CHROME[0]);
-    rect(s, 42, 69, 4, 2, CHROME[0]);
-    px(s, 11, 69, CHROME[2]);
-    px(s, 43, 69, CHROME[1]);
-  }
-  lights(s, rear ? rearLamps : frontLamps);
-}
-
 function flowerBadge(s) {
   line(s, 42, 44, 37, 33, FOLIAGE[2]);
   line(s, 42, 44, 45, 31, FOLIAGE[3]);
@@ -193,100 +95,300 @@ function flowerBadge(s) {
     px(s, x, y, BLOOM.yellow[2]);
   }
 }
-
-function van(s, paint) {
-  const [dark, shade, mid, lit, shine = lit] = paint;
-  polygon(s, [[5, 16], [9, 10], [17, 6], [68, 6], [80, 9], [88, 15],
-    [99, 29], [109, 32], [115, 37], [117, 47], [115, 54], [110, 57],
-    [11, 57], [6, 54], [4, 48]], shade);
-  polygon(s, [[5, 18], [10, 13], [71, 13], [83, 18], [93, 31], [108, 34],
-    [115, 40], [115, 48], [110, 52], [9, 52], [5, 47]], mid);
-  polygon(s, [[6, 16], [10, 11], [18, 7], [68, 7], [79, 10], [85, 15],
-    [74, 19], [15, 19]], lit);
-  polygon(s, [[5, 17], [16, 17], [71, 17], [81, 14], [79, 17],
-    [73, 19], [12, 19]], mid);
-  line(s, 13, 11, 19, 8, lit);
-  rect(s, 20, 8, 33, 1, shine);
-  rect(s, 24, 8, 2, 1, GLINT);
-  polygon(s, [[12, 23], [17, 21], [63, 21], [67, 24], [67, 41],
-    [63, 46], [16, 46], [12, 43]], shade);
-  polygon(s, [[13, 24], [18, 22], [62, 22], [66, 25], [66, 40],
-    [62, 44], [17, 44], [13, 41]], lit);
-  polygon(s, [[15, 40], [20, 42], [60, 42], [65, 38], [65, 42],
-    [62, 44], [17, 44]], mid);
-  line(s, 15, 26, 18, 23, shine);
-  rect(s, 18, 23, 21, 1, shine);
-  rect(s, 59, 38, 5, 2, shade);
-  rect(s, 60, 38, 3, 1, CHROME[2]);
-  flowerBadge(s);
-  polygon(s, [[83, 15], [88, 17], [98, 30], [91, 32], [80, 20]], GLASS[0]);
-  polygon(s, [[84, 17], [88, 19], [95, 29], [92, 30], [82, 20]], GLASS[2]);
-  line(s, 85, 18, 89, 22, GLASS[3]);
-  polygon(s, [[72, 21], [79, 21], [90, 32], [90, 35], [71, 35]], GLASS[0]);
-  polygon(s, [[73, 23], [78, 23], [87, 32], [73, 33]], GLASS[2]);
-  polygon(s, [[73, 23], [78, 23], [81, 26], [73, 29]], GLASS[3]);
-  rect(s, 74, 23, 2, 1, GLINT);
-  line(s, 70, 36, 70, 51, shade);
-  line(s, 73, 35, 86, 35, CHROME[2]);
-  rect(s, 74, 39, 6, 2, dark);
-  rect(s, 74, 39, 4, 1, CHROME[2]);
-  polygon(s, [[88, 33], [93, 32], [95, 34], [94, 37], [89, 37]], CHROME[0]);
-  rect(s, 89, 33, 4, 1, CHROME[2]);
-  polygon(s, [[97, 31], [108, 34], [112, 37], [104, 37], [96, 35]], lit);
-  line(s, 9, 47, 107, 47, shade);
-  line(s, 31, 48, 82, 48, lit);
-  rect(s, 6, 49, 8, 4, CHROME[0]);
-  rect(s, 107, 47, 9, 4, CHROME[0]);
-  rect(s, 109, 47, 7, 1, CHROME[2]);
-  for (const x of [22, 96]) {
-    ellipse(s, x, 51, 12, 11, dark);
-    wheel(s, x, 53, 9);
-    line(s, x - 7, 42, x - 3, 40, lit);
-    rect(s, x - 3, 40, 6, 1, lit);
+function sideCabin(s, spec, paint) {
+  const [, shade, mid, lit, shine = lit] = paint;
+  const [, , post, roofLeft, roofRight, hood, top, belt] = spec.side;
+  const eave = top + 4;
+  polygon(s, [[post, belt], [roofLeft, top], [roofRight, top], [hood, belt]], mid);
+  polygon(s, [[roofLeft, top], [roofRight, top], [roofRight + 4, eave], [roofLeft - 2, eave]], lit);
+  rect(s, roofLeft + 2, top + 1, roofRight - roofLeft - 5, 1, shine);
+  line(s, roofLeft - 2, eave, roofRight + 4, eave, shade);
+  if (spec.rails) {
+    rect(s, roofLeft + 2, top - 2, roofRight - roofLeft - 5, 2, IRON[2]);
+    rect(s, roofLeft + 3, top - 2, roofRight - roofLeft - 8, 1, CHROME[2]);
   }
-  lights(s, vanLamps);
+
+  const windowTop = eave + 1;
+  const windowBottom = belt - 1;
+  const front = hood - 8;
+  const frontTop = roofRight - 4;
+  polygon(s, [[roofRight - 2, windowTop], [roofRight + 2, windowTop],
+    [hood, windowBottom], [hood - 5, windowBottom]], GLASS[0]);
+  line(s, roofRight + 1, windowTop + 1, hood - 2, windowBottom - 1, GLASS[2]);
+
+  const left = spec.cargo ? 70 : post + 4;
+  const leftTop = spec.cargo ? 71 : roofLeft + 1;
+  glass(s, [[leftTop, windowTop], [frontTop, windowTop], [front, windowBottom], [left, windowBottom]],
+    [[leftTop + 1, windowTop + 2], [Math.min(leftTop + 12, frontTop + 1), windowTop + 2],
+      [left + 3, windowBottom - 2]]);
+  if (!spec.cargo && !spec.bed) {
+    const pillar = Math.floor((roofLeft + roofRight) / 2);
+    rect(s, pillar, windowTop, 3, windowBottom - windowTop, GLASS[0]);
+    rect(s, pillar, windowTop + 1, 1, windowBottom - windowTop - 1, GLASS[1]);
+    if (spec.rails) rect(s, pillar - 12, windowTop, 2, windowBottom - windowTop, GLASS[0]);
+  }
+  line(s, left, windowBottom, front - 1, windowBottom, CHROME[1]);
+  rect(s, front - 3, belt - 2, 6, 3, CHROME[0]);
+  rect(s, front - 2, belt - 2, 4, 1, lit);
+  if (spec.taxi) taxiSign(s, roofLeft + 6, top - 6);
 }
 
-function vehicleSprite(w, h, paint, draw, shadow) {
-  let body;
-  const sprite = selSprite(w, h, (s) => {
-    body = s;
-    draw(s, paint);
-  }, shadow);
-  // Match the lit contour to the material ramps instead of keeping selout's mixed colours.
-  const ramps = [paint, GLASS, CHROME, IRON, POST_RED];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (opaque(body, x, y) || opaque(body, x - 1, y) || opaque(body, x, y - 1)) continue;
-      const neighbour = opaque(body, x, y + 1) ? [x, y + 1]
-        : opaque(body, x + 1, y) ? [x + 1, y] : null;
-      if (!neighbour) continue;
-      const colour = at(body, ...neighbour);
-      const ramp = ramps.find((material) => material.includes(colour));
-      px(sprite, x, y, ramp?.[0] ?? paint[0]);
+function sideBody(s, glow, spec, paint) {
+  const [dark, shade, mid, lit, shine = lit] = paint;
+  const [back, nose, post, , , hood, , belt] = spec.side;
+  const sill = spec.cargo ? 56 : 46;
+  const wheelY = spec.cargo ? 53 : 43;
+  const trim = spec.utility ? IRON[2] : spec.chrome ? CHROME[2] : shade;
+  const deck = spec.bed ? belt - 3 : belt - 1;
+
+  polygon(s, [[back, deck], [post, deck], [post + 3, belt], [hood, belt],
+    [nose - 6, belt + 1], [nose, belt + 5], [nose, sill - 3],
+    [nose - 4, sill], [back + 3, sill], [back, sill - 3]], mid);
+  sideCabin(s, spec, paint);
+  polygon(s, [[back, deck], [post, deck], [post + 3, belt], [hood, belt],
+    [nose - 6, belt + 1], [nose - 1, belt + 4], [hood - 2, belt + 3],
+    [back, belt + 3]], lit);
+  line(s, back + 1, belt + 3, nose - 1, belt + 4, dark);
+  line(s, hood + 1, belt + 1, nose - 7, belt + 2, shine);
+  if (spec.bed) {
+    rect(s, back + 2, deck, post - back - 1, 2, dark);
+    rect(s, back + 2, deck, post - back - 4, 1, shine);
+    rect(s, post + 1, belt + 4, 2, sill - belt - 9, dark);
+    rect(s, back + 9, belt + 6, post - back - 12, 1, shade);
+  }
+
+  rect(s, back + 2, sill - 6, nose - back - 3, 2, trim);
+  rect(s, back + 4, sill - 4, nose - back - 8, 4, dark);
+  rect(s, back + 7, sill - 4, nose - back - 14, 1, shade);
+
+  if (spec.cargo) {
+    polygon(s, [[13, 19], [63, 19], [67, 23], [67, 43], [63, 46], [13, 46]], shade);
+    rect(s, 14, 20, 49, 25, lit);
+    rect(s, 14, 20, 31, 1, shine);
+    rect(s, 14, 44, 49, 1, mid);
+    flowerBadge(s);
+    rect(s, 57, 37, 5, 2, shade);
+    rect(s, 57, 37, 3, 1, CHROME[2]);
+  }
+
+  const doorLeft = spec.cargo ? 69 : spec.bed ? post + 4 : Math.max(post + 5, back + 23);
+  const doorRight = hood - 3;
+  const doors = spec.doors === 2 ? [doorLeft, Math.floor((doorLeft + doorRight) / 2)] : [doorLeft];
+  for (const x of doors) {
+    line(s, x, belt + 4, x, sill - 7, shade);
+    rect(s, x + 2, belt + 6, 5, 2, shade);
+    rect(s, x + 2, belt + 6, 3, 1, CHROME[2]);
+  }
+  line(s, doorRight, belt + 4, doorRight - 2, sill - 7, shade);
+  if (spec === hatch || spec === saloon || spec === coupe) {
+    line(s, doorLeft + 2, sill - 9, doorRight - 4, sill - 9, lit);
+  }
+  if (spec.taxi) {
+    for (let x = doorLeft + 4; x < doorRight - 4; x += 4) {
+      rect(s, x, belt + 9, 2, 1, dark);
+      rect(s, x + 2, belt + 10, 2, 1, dark);
     }
   }
-  return sprite;
+
+  for (const [x, width] of [[back, 8], [nose - 7, 8]]) {
+    rect(s, x, sill - 7, width, 4, CHROME[0]);
+    rect(s, x, sill - 7, width - 1, 1, spec.chrome ? CHROME[3] : CHROME[2]);
+  }
+  const radius = spec.utility ? 9 : 8;
+  for (const x of [back + 15, nose - 16]) {
+    polygon(s, [[x - radius - 3, sill], [x - radius - 3, wheelY - 6],
+      [x - radius + 1, wheelY - 11], [x + radius - 1, wheelY - 11],
+      [x + radius + 3, wheelY - 7], [x + radius + 3, sill + 1]], dark);
+    line(s, x - radius - 2, wheelY - 7, x - radius + 1, wheelY - 11, lit);
+    rect(s, x - radius + 1, wheelY - 11, radius * 2 - 2, 1, spec.utility ? IRON[3] : lit);
+    wheel(s, x, wheelY, radius, spec.utility);
+  }
+  lens(s, glow, back + 1, belt + 1, spec.cargo ? 5 : 6, true);
+  lens(s, glow, nose - 8, belt + 4, 7, false);
 }
 
-function variants(name, w, h, anchor, shadow, paints, draw, lamps) {
-  const glow = image(w, h);
-  lights(glow, lamps, true);
-  return [
-    ...paints.map((paint, i) => ({
-      name: name + '/' + i,
-      img: vehicleSprite(w, h, paint, draw, shadow),
-      anchor,
-    })),
-    { name: name + '@glow', img: glow, anchor },
-  ];
+function endCabin(s, spec, paint, rear) {
+  const [half, start, frontRoof, frontGlass, backRoof, backGlass] = spec.end;
+  const [dark, shade, mid, lit, shine] = paint;
+  const roof = rear ? backRoof : frontRoof;
+  const glassBottom = rear ? backGlass : frontGlass;
+  const left = 28 - half;
+  const right = 27 + half;
+  const inset = spec.utility ? 6 : 8;
+  const glassInset = spec.rails ? 4 : 3;
+  polygon(s, [[left + inset, start], [right - inset, start], [right - 3, roof],
+    [right - 1, glassBottom], [left + 1, glassBottom], [left + 3, roof]], lit);
+  polygon(s, [[right - inset - 3, start + 2], [right - inset, start],
+    [right - 3, roof], [right - 1, glassBottom], [right - 5, glassBottom]], mid);
+  rect(s, left + inset + 1, start + 2, half * 2 - inset * 2 - 5, 1, shine);
+  line(s, left + inset, start + 3, left + 4, roof - 2, shine);
+  rect(s, left + 4, roof - 1, half * 2 - 8, 1, shade);
+  glass(s, [[left + 4, roof], [right - 5, roof], [right - glassInset, glassBottom],
+    [left + glassInset, glassBottom]], [[left + 6, roof + 2], [28, roof + 2],
+    [left + glassInset + 2, glassBottom - 3]]);
+  if (rear) {
+    line(s, left + 7, glassBottom - 5, right - 7, glassBottom - 5, GLASS[1]);
+    line(s, 21, glassBottom - 3, 32, glassBottom - 2, GLASS[0]);
+  } else {
+    line(s, left + 8, glassBottom - 3, 25, glassBottom - 2, GLASS[0]);
+    line(s, 29, glassBottom - 2, right - 8, glassBottom - 4, GLASS[0]);
+  }
+  if (spec.rails) {
+    for (const x of [left + inset + 3, right - inset - 4]) {
+      rect(s, x, start + 4, 2, roof - start - 8, IRON[2]);
+      rect(s, x, start + 4, 1, roof - start - 9, CHROME[2]);
+    }
+  }
+  if (spec.taxi) taxiSign(s, 20, roof - 12);
+  if (!rear) {
+    rect(s, left - 2, glassBottom - 7, 6, 3, dark);
+    rect(s, right - 3, glassBottom - 7, 6, 3, dark);
+    rect(s, left - 2, glassBottom - 7, 4, 1, lit);
+    rect(s, right - 1, glassBottom - 7, 4, 1, mid);
+  }
 }
+
+function truckBed(s, left, right, top, bottom, paint) {
+  const [dark, shade, mid, lit, shine] = paint;
+  rect(s, left + 1, top, right - left - 1, bottom - top, dark);
+  rect(s, left + 5, top + 5, right - left - 11, bottom - top - 7, IRON[2]);
+  for (let x = left + 8; x < right - 6; x += 4) {
+    rect(s, x, top + 6, 1, bottom - top - 9, IRON[3]);
+  }
+  rect(s, left + 1, top, 3, bottom - top, lit);
+  rect(s, left + 1, top + 2, 1, bottom - top - 4, shine);
+  rect(s, right - 3, top, 3, bottom - top, mid);
+  rect(s, left + 4, bottom - 10, 4, 6, shade);
+  rect(s, right - 7, bottom - 10, 4, 6, shade);
+  rect(s, left + 4, bottom - 10, 4, 1, mid);
+  rect(s, left + 3, bottom - 2, right - left - 5, 2, shade);
+}
+
+function endBody(s, glow, spec, paint, rear) {
+  const [half, start, , frontGlass, , backGlass, face] = spec.end;
+  const [dark, shade, mid, lit, shine] = paint;
+  const left = 28 - half;
+  const right = 27 + half;
+  const glassBottom = rear ? backGlass : frontGlass;
+  const bumper = spec.utility ? 73 : 74;
+
+  for (const x of [left + 1, right - 8]) {
+    rect(s, x, face - 3, 8, 80 - face, IRON[1]);
+    rect(s, x + 1, bumper, 2, 78 - bumper, IRON[3]);
+  }
+  polygon(s, [[left + 7, start + 1], [right - 7, start + 1], [right - 4, glassBottom - 6],
+    [right, face - 3], [right, bumper], [right - 4, bumper + 3],
+    [left + 4, bumper + 3], [left, bumper], [left, face - 3], [left + 4, glassBottom - 6]], shade);
+  endCabin(s, spec, paint, rear);
+  polygon(s, [[left + 3, glassBottom], [right - 3, glassBottom], [right - 1, face - 1],
+    [left + 1, face - 1]], lit);
+  if (rear && spec.bed) {
+    truckBed(s, left, right, glassBottom + 1, face, paint);
+  } else {
+    rect(s, left + 5, glassBottom + 1, half * 2 - 13, 1, shine);
+    line(s, left + 4, glassBottom + 2, left + 2, face - 3, shine);
+    polygon(s, [[right - 6, glassBottom + 1], [right - 3, glassBottom + 1],
+      [right - 1, face - 1], [right - 5, face - 1]], mid);
+    if (!rear && face - glassBottom > 14) {
+      line(s, left + 10, glassBottom + 4, left + 8, face - 5, mid);
+      line(s, right - 10, glassBottom + 4, right - 8, face - 5, mid);
+      rect(s, 26, face - 4, 4, 1, CHROME[2]);
+    }
+    if (rear && spec === hatch) {
+      rect(s, left + 4, face - 4, half * 2 - 8, 2, shade);
+      rect(s, 25, face - 4, 6, 1, CHROME[2]);
+    }
+    if (rear && spec.chrome) {
+      rect(s, left + 4, face - 4, half * 2 - 8, 1, shade);
+      rect(s, 25, face - 8, 6, 2, CHROME[2]);
+    }
+  }
+
+  rect(s, left + 1, face, half * 2 - 2, bumper - face, mid);
+  rect(s, left + 1, face, half * 2 - 2, 1, dark);
+  const wide = rear ? (spec.utility ? 5 : spec.chrome ? 12 : 10) : (spec.chrome ? 7 : 8);
+  const lampY = face + 1 - (spec.bed && rear ? 2 : 0);
+  if (rear) {
+    const plateX = spec === suv ? left + 8 : 22;
+    const plateWidth = spec === suv ? 8 : 12;
+    rect(s, plateX, face + 1, plateWidth, 5, dark);
+    rect(s, plateX + 1, face + 2, plateWidth - 2, 3, CREAM[3]);
+    if (spec.utility) rect(s, 25, face - 3, 6, 2, CHROME[1]);
+    if (spec === suv) wheel(s, 29, face - 1, 8, true);
+  } else {
+    const grilleWidth = half * 2 - wide * 2 - 8;
+    const x = 28 - Math.floor(grilleWidth / 2);
+    rect(s, x, face + 1, grilleWidth, 5, IRON[1]);
+    if (spec.grille === 'slots') {
+      for (let i = x + 2; i < x + grilleWidth - 1; i += 3) rect(s, i, face + 2, 1, 3, CHROME[2]);
+    } else if (spec.grille === 'mesh') {
+      for (let i = x + 2; i < x + grilleWidth - 1; i += 3) {
+        rect(s, i, face + 2, 2, 1, CHROME[1]);
+        rect(s, i - 1, face + 4, 2, 1, IRON[3]);
+      }
+    } else {
+      rect(s, x + 1, face + 2, grilleWidth - 2, 1, CHROME[1]);
+      rect(s, x + 1, face + 4, grilleWidth - 2, 1, CHROME[1]);
+      if (spec.grille === 'split') rect(s, 27, face + 1, 2, 5, CHROME[2]);
+    }
+  }
+  lens(s, glow, left + 2, lampY, wide, rear, !rear && spec.chrome);
+  lens(s, glow, right - wide - 1, lampY, wide, rear, !rear && spec.chrome);
+  if (spec.chrome && !rear) {
+    lens(s, glow, left + 9, lampY + 1, 6, false, true);
+    lens(s, glow, right - 14, lampY + 1, 6, false, true);
+  }
+  rect(s, left, bumper - 1, half * 2, 3, CHROME[0]);
+  rect(s, left + 2, bumper - 1, half * 2 - 4, 1, spec.chrome ? CHROME[3] : CHROME[2]);
+  if (spec.utility) {
+    rect(s, left + 3, bumper + 2, 5, 2, IRON[2]);
+    rect(s, right - 7, bumper + 2, 5, 2, IRON[2]);
+  }
+}
+
+function vehicle(w, h, draw, shadow) {
+  const glow = image(w, h);
+  let body;
+  const img = selSprite(w, h, (s) => {
+    body = s;
+    draw(s, glow);
+  }, shadow);
+  // Keep the one-pixel contour from selSprite, with ink on the lit edge too.
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!opaque(body, x, y) && (opaque(body, x + 1, y) || opaque(body, x, y + 1))) {
+        px(img, x, y, INK);
+      }
+    }
+  }
+  return { img, glow };
+}
+
+function cars(direction, w, h, anchor, draw) {
+  const bases = [];
+  const glows = [];
+  fleet.forEach(([spec, color], i) => {
+    const shadow = direction === 'E'
+      ? [52, 49, Math.floor((spec.side[1] - spec.side[0]) / 2), 7]
+      : [30, 74, spec.end[0] + 1, 8];
+    const { img, glow } = vehicle(w, h, (s, mask) => draw(s, mask, spec, CAR_PAINT[color]), shadow);
+    const name = 'car' + direction + '/' + i;
+    bases.push({ name, img, anchor });
+    glows.push({ name: name + '@glow', img: glow, anchor });
+  });
+  return { bases, glows };
+}
+
+const east = cars('E', 100, 58, [50, 54], sideBody);
+const south = cars('S', 56, 84, [28, 80], endBody);
+const north = cars('N', 56, 84, [28, 80], (s, mask, spec, paint) => endBody(s, mask, spec, paint, true));
+const vans = [CREAM, SHOPFRONT_GREEN].map((paint) =>
+  vehicle(120, 68, (s, mask) => sideBody(s, mask, van, paint), [63, 58, 54, 8]));
+const vanAnchor = [60, 64];
 
 export const art = [
-  ...variants('carE', 100, 58, [50, 54], [52, 49, 46, 7], CAR_PAINT, sideCar, sideLamps),
-  ...variants('carS', 56, 84, [28, 80], [30, 73, 24, 9], CAR_PAINT, endCar, frontLamps),
-  ...variants('carN', 56, 84, [28, 80], [30, 73, 24, 9], CAR_PAINT,
-    (s, paint) => endCar(s, paint, true), rearLamps),
-  ...variants('vanE', 120, 68, [60, 64], [63, 58, 54, 8],
-    [CREAM, SHOPFRONT_GREEN], van, vanLamps),
+  ...east.bases, ...south.bases, ...north.bases,
+  ...vans.map(({ img }, i) => ({ name: 'vanE/' + i, img, anchor: vanAnchor })),
+  ...east.glows, ...south.glows, ...north.glows,
+  { name: 'vanE@glow', img: vans[0].glow, anchor: vanAnchor },
 ];

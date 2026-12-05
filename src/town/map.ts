@@ -53,6 +53,8 @@ export interface Prop {
   sortY?: number;
   /** canopy-style: drawn above everyone, fades when a character is underneath */
   over?: boolean;
+  /** emissive parts switched off (parked vehicles) */
+  off?: boolean;
 }
 export interface Light { x: number; y: number; r: number; color: string; /** 0 = always, 1 = only when dark */ night?: number; flicker?: boolean }
 
@@ -126,8 +128,8 @@ export const STREET_PROPS: Prop[] = [
   ...tree(tx(26), tx(18) + 10),
   { k: 'bench', x: tx(18), y: tx(19) + 20, foot: box(64, 10) },
   // a parked car and a parked delivery van in the north bays
-  { k: 'carE/4', x: tx(22.75), y: tx(12) + 12, foot: box(92, 22), flip: true },
-  { k: 'vanE/0', x: tx(29.75), y: tx(12) + 14, foot: box(112, 24), flip: true },
+  { k: 'carE/4', x: tx(22.75), y: tx(12) + 12, foot: box(92, 22), flip: true, off: true },
+  { k: 'vanE/0', x: tx(29.75), y: tx(12) + 14, foot: box(112, 24), flip: true, off: true },
 ];
 // trees standing in pavement get an iron grate round their base
 STREET_DECALS.push(...STREET_PROPS.filter((p) => p.k === 'treeTrunk' && STREET_GRID[Math.floor(p.y / T)]?.[Math.floor(p.x / T)] === 's')

@@ -119,7 +119,8 @@ function counter(c: C2) {
 }
 
 // ───────── scene drawing ─────────
-const glowName = (k: string) => k.replace(/\/\d+$/, '') + '@glow';
+// a variant's own glow (`carE/3@glow`) wins over the shared one (`pastryCase@glow`)
+const glowName = (k: string) => (envSize(k + '@glow').w ? k + '@glow' : k.replace(/\/\d+$/, '') + '@glow');
 const hasGlow = (k: string) => envSize(glowName(k)).w > 0;
 
 export interface Frame { scene: SceneId; cam: { x: number; y: number }; w: number; h: number; t: number; actors: Actor[] }
@@ -216,7 +217,7 @@ function light(b: C2, f: Frame, props: Prop[], lights: Light[]) {
   if (glow > 0.03) {
     l.globalCompositeOperation = 'lighter';
     l.globalAlpha = glow;
-    for (const p of props) if (hasGlow(p.k)) env(l, glowName(p.k), p.x, p.y, p.flip);
+    for (const p of props) if (!p.off && hasGlow(p.k)) env(l, glowName(p.k), p.x, p.y, p.flip);
     l.globalAlpha = 1;
   }
   b.save();
@@ -242,7 +243,7 @@ function light(b: C2, f: Frame, props: Prop[], lights: Light[]) {
   if (glow < 0.03) return;
   b.save();
   b.globalCompositeOperation = 'lighter';
-  for (const p of props) if (hasGlow(p.k)) {
+  for (const p of props) if (!p.off && hasGlow(p.k)) {
     b.globalAlpha = glow * 0.35;
     env(b, glowName(p.k), p.x, p.y, p.flip);
     if (outdoor && sky.wet > 0.05) reflect(b, glowName(p.k), p, glow * sky.wet * 0.35);

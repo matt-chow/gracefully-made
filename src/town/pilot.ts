@@ -53,11 +53,13 @@ interface Car { x: number; y: number; v: number; dir: 1 | -1; skin: number; brak
 const LANES = [{ y: T * 13 + 22, dir: -1 as const }, { y: T * 15 + 24, dir: 1 as const }];
 const cars: Car[] = [
   { x: 200, ...pickLane(1), v: 70, skin: 1, brake: 0 },
-  { x: 760, ...pickLane(0), v: 60, skin: 2, brake: 0 },
-  { x: 500, ...pickLane(1), v: 80, skin: 3, brake: 0 },
+  { x: 760, ...pickLane(0), v: 60, skin: 8, brake: 0 },
+  { x: 500, ...pickLane(1), v: 80, skin: 5, brake: 0 },
+  { x: 40, ...pickLane(0), v: 70, skin: 7, brake: 0 },
 ];
 function pickLane(i: number) { return { y: LANES[i].y, dir: LANES[i].dir }; }
 const CROSS = { x0: T * 16, x1: T * 19 };
+const CAR_VARIANTS = 10;
 
 interface Walker { x: number; y: number; vx: number; look: Look; dir: Dir; seed: number }
 const walkers: Walker[] = [
@@ -91,8 +93,8 @@ function step(dt: number) {
     c.brake = want < c.v ? 1 : 0;
     c.v += Math.max(-220 * dt, Math.min(60 * dt, want - c.v));
     c.x += c.v * c.dir * dt;
-    if (c.x > W + 80) c.x = -80;
-    if (c.x < -80) c.x = W + 80;
+    // a different car comes round each time one leaves the block
+    if (c.x > W + 80 || c.x < -80) c.x = c.dir > 0 ? -80 : W + 80, c.skin = (c.skin + 3) % CAR_VARIANTS;
   }
   for (const w of walkers) {
     w.x += w.vx * dt;
@@ -164,7 +166,7 @@ function frame(now: number) {
         if (sky.dark > 0.2 || car.brake) {
           c.save();
           c.globalAlpha = car.brake ? 1 : Math.min(1, sky.dark * 1.3);
-          env(c, 'carE@glow', Math.round(car.x), car.y, car.dir < 0);
+          env(c, `carE/${car.skin}@glow`, Math.round(car.x), car.y, car.dir < 0);
           c.restore();
         }
       },
