@@ -5,7 +5,7 @@ import { SLOTS } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
 import type { Dir, Held, ServerMsg, State, ZoneId } from '../shared/state.ts';
 import { inRect, move, THEMED, type Themed, ZONES } from '../shared/world.ts';
-import { cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
+import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
 import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
@@ -372,7 +372,7 @@ function render(t: number) {
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = S.players[p.id];
-    if (pl) list.push({ y: p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
+    if (pl) list.push({ y: p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held, act: me.zone === 'cafe' && !p.moving ? actAt(S!, p.x, p.y) : null }); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();

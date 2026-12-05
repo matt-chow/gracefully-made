@@ -228,7 +228,7 @@ function lounge(c: Ctx, s: State, t: number): Drawable[] {
     c.strokeRect(X + 0.6 * T, Y - top + 0.6 * T, Wd - 1.2 * T, D - 1.2 * T);
     for (let u = (s.time * SPEED) % 1; u < L; u += 1) { const p = ringPos(u); c.fillStyle = 'rgba(85,224,208,.35)'; c.fillRect(p.x * T - 1, p.y * T - top - 1, 3, 3); }
     // the bartender, working in the middle
-    CharacterSpriteRenderer.draw(c, (x + w / 2) * T, Y + D / 2 - top + 10, lookOf('bartender', 0), 0, t, false, { role: 'barista' });
+    CharacterSpriteRenderer.draw(c, (x + w / 2) * T, Y + D / 2 - top + 10, lookOf('bartender', 0), 0, t, false, { role: 'barista', act: 'craft' });
     for (let k = 0; k < ORDERS; k++) {
       const o = order(k, s.time);
       if (o.u === null) continue;
@@ -260,7 +260,7 @@ function lounge(c: Ctx, s: State, t: number): Drawable[] {
     rr(c, d.x * T - 7, d.y * T - 6, 14, 8, 3, '#55e0d0');
     const who = Math.floor((s.time + i * 23) / 90);
     if (hash(who, i + 50) % 100 > 80 && !holding.has(i)) return; // an empty stool now and then
-    CharacterSpriteRenderer.draw(c, d.x * T, d.y * T, lookOf(`lounge${i}`, who), d.dir, t + i, false, { role: 'visitor', seed: who + i, sit: true, held: holding.has(i) ? { k: 'cup', parts: ['espresso'] } : null });
+    CharacterSpriteRenderer.draw(c, d.x * T, d.y * T, lookOf(`lounge${i}`, who), d.dir, t + i, false, { role: 'visitor', seed: who + i, sit: true, act: 'drink', held: holding.has(i) ? { k: 'cup', parts: ['espresso'] } : null });
     if (d.dir === 3) { c.fillStyle = `rgba(85,224,208,${0.25 + 0.1 * Math.sin(t * 3 + i)})`; c.beginPath(); c.arc(d.x * T, d.y * T - 0.9 * T, 8, 0, 7); c.fill(); }
   } }));
   return [ring, board, ...people];

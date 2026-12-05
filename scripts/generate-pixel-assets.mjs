@@ -368,18 +368,27 @@ const HAIRS = ['#2b1d16', '#5a3420', '#a0612f', '#e3b25a', '#c94f3b', '#6f6a7a',
 const GARMENTS = ['shirt', 'hoodie', 'jacket', 'sweater'];
 const OVERLAYS = { apron: '#efe4cc', vestTeal: '#2f8f86', vestNavy: '#2e3b6b' };
 const DIRS = 4;
-const FRAMES = 5;
+// 0–3 walk, 4 sit, 5 idle breath, 6–7 craft (hands working at chest height), 8–9 clean (scrubbing sweep), 10 sit & sip
+const FRAMES = 11;
+const STRIP = DIRS * FRAMES * 32;
 
 
 function pose(dir, frame) {
   const side = [0, -1, 1, 0][dir];
-  const seated = frame === 4;
-  const stride = [0, 1, 0, -1, 0][frame];
-  const body = seated ? 5 : 0;
-  const hands = [
+  const seated = frame === 4 || frame === 10;
+  const stride = [0, 1, 0, -1][frame] ?? 0;
+  const body = seated ? 5 : frame === 5 ? 1 : 0;
+  const alt = frame % 2;
+  let hands = [
     [side ? 16 - side * 5 : 8, 29 + body - stride],
     [side ? 16 + side * 6 : 24, 29 + body + stride],
   ];
+  if (frame === 6 || frame === 7) hands = side ? [[16 + side * 7, 26 + alt], [16 + side * 10, 27 - alt]] : [[12, 26 + alt], [20, 27 - alt]];
+  if (frame === 8 || frame === 9) {
+    const d = alt ? 3 : -3;
+    hands = side ? [[16 + side * 6 + d, 31], [16 + side * 9 + d, 30]] : [[11 + d, 31], [21 + d, 30]];
+  }
+  if (frame === 10) hands[1] = side ? [16 + side * 5, 26] : [20, 26]; // cup up to the mouth
   return {
     side, seated, stride, body, hands, passing: frame === 2,
     back: dir === 3,
@@ -1971,7 +1980,7 @@ const characterNames = [
   ...indexed('skirt', 5), ...indexed('dress', 7),
   ...Object.keys(WEAR).map((p) => 'wear/' + p), ...Object.keys(HATS).map((p) => 'hat/' + p),
 ];
-const chars = atlas('chars', 640, 40 * characterNames.length, {
+const chars = atlas('chars', STRIP, 40 * characterNames.length, {
   cell: [32, 40],
   frames: FRAMES,
   origin: [16, 37],
@@ -1984,7 +1993,7 @@ const chars = atlas('chars', 640, 40 * characterNames.length, {
 });
 
 function characterStrip(name, draw) {
-  const strip = image(640, 40);
+  const strip = image(STRIP, 40);
   for (let dir = 0; dir < DIRS; dir++) {
     for (let frame = 0; frame < FRAMES; frame++) {
       const cell = draw(pose(dir, frame));
@@ -3342,7 +3351,7 @@ function verifyPng(metadata, names) {
     const label = filename + ' ' + name;
     assert([x, y, w, h].every(Number.isInteger), label);
     assert(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, label);
-    if (filename === 'chars.png') assert.deepEqual([w, h], [640, 40], label);
+    if (filename === 'chars.png') assert.deepEqual([w, h], [STRIP, 40], label);
     const cellWidth = filename === 'chars.png' ? 32 : w;
     for (let cell = x; cell < x + w; cell += cellWidth) {
       let visible = false;

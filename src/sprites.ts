@@ -123,7 +123,8 @@ export function car(c: Ctx, i: number, x: number, y: number, left: boolean) {
 // ───────── CharacterSpriteRenderer: players, staff and visitors share one layered rig ─────────
 
 export type Role = 'player' | 'barista' | 'cleaner' | 'visitor';
-const CELL_W = 32, CELL_H = 40, FRAMES = 5;
+const CELL_W = 32, CELL_H = 40;
+const frames = () => (A.chars.map as { frames?: number } | undefined)?.frames ?? 5;
 const GARMENTS = ['hoodie', 'jacket', 'sweater'];
 // Off-palette colours (old saves, hand-edited looks) fall back to the first swatch.
 const idx = (a: readonly string[], v: string) => Math.max(0, a.indexOf(v));
@@ -147,7 +148,7 @@ function rig(look: Look, role: Role, seed: number, persona = '') {
   let cv = rigs.get(key);
   if (!cv) {
     cv = document.createElement('canvas');
-    cv.width = CELL_W * FRAMES * 4;
+    cv.width = CELL_W * frames() * 4;
     cv.height = CELL_H;
     const g = cv.getContext('2d')!;
     for (const l of layers) if (l) spr(g, A.chars, l, 0, 0);
@@ -156,19 +157,27 @@ function rig(look: Look, role: Role, seed: number, persona = '') {
   return cv;
 }
 
-export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean; persona?: string }
+/** craft: hands busy at a station · clean: scrubbing · drink: sips now and then (seated). */
+export type Act = 'craft' | 'clean' | 'drink';
+export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean; persona?: string; act?: Act | null }
 
 export const CharacterSpriteRenderer = {
   /** Character standing (or sitting) with feet at (x, y), plus its held item in hand. */
   draw(c: Ctx, x: number, y: number, look: Look, dir: Dir, t: number, moving: boolean, o: CharOpts) {
     if (!ready(A.chars)) return false;
-    const frame = o.sit ? 4 : moving ? Math.floor(t * 8) % 4 : 0;
+    const F = frames(), rich = F > 5, ph = t + (o.seed ?? 0) * 0.37; // phase-shift so a crowd doesn't move in lockstep
+    const frame = !rich ? (o.sit ? 4 : moving ? Math.floor(t * 8) % 4 : 0)
+      : o.sit ? (o.act === 'drink' && ph % 5 < 1.2 ? 10 : 4)
+      : moving ? Math.floor(t * 8) % 4
+      : o.act === 'craft' ? 6 + (Math.floor(ph * 4) % 2)
+      : o.act === 'clean' ? 8 + (Math.floor(ph * 5) % 2)
+      : ph % 3 < 1.5 ? 0 : 5; // breathing
     const [ox, oy] = A.chars.map!.origin ?? [16, 37];
     const left = Math.round(x) - ox, top = Math.round(y) - oy;
     const [hx, hy] = A.chars.map!.hand?.[dir][frame] ?? [16, 28];
     const item = () => o.held && icon(c, iconFor(o.held), left + hx - 8, top + hy - 14, 16);
     if (dir === 3) item(); // facing away: the item is tucked behind the body
-    c.drawImage(rig(look, o.role, o.seed ?? 0, o.persona), (dir * FRAMES + frame) * CELL_W, 0, CELL_W, CELL_H, left, top, CELL_W, CELL_H);
+    c.drawImage(rig(look, o.role, o.seed ?? 0, o.persona), (dir * F + frame) * CELL_W, 0, CELL_W, CELL_H, left, top, CELL_W, CELL_H);
     if (dir !== 3) item();
     return true;
   },

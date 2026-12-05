@@ -4,7 +4,11 @@ import { cleanerRole } from '../shared/workers.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
-import { band, CharacterSpriteRenderer, env, icon, iconFor, prop, slab } from './sprites.ts';
+import { band, CharacterSpriteRenderer, env, icon, iconFor, prop, slab, type Act } from './sprites.ts';
+
+/** A player standing at a station that's running works it with their hands. */
+export const actAt = (s: State, x: number, y: number): Act | null =>
+  STATIONS.some((st) => s.st[st.kind]?.t > 0 && x > st.r.x - 0.6 && x < st.r.x + st.r.w + 0.6 && y < st.r.y + st.r.h + 1.4) ? 'craft' : null;
 
 const looks = new Map<number, Look>();
 export const lookFor = (seed: number) => looks.get(seed) ?? (looks.set(seed, randomLook(rng(seed))), looks.get(seed)!);
@@ -58,8 +62,8 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const to = w.path[0], p = smooth(w, t);
     const dir = to ? (Math.abs(to.x - w.x) > Math.abs(to.y - w.y) ? (to.x < w.x ? 1 : 2) : to.y < w.y ? 3 : 0) : w.y < 4 ? 3 : 0;
     out.push({ y: p.y, draw: () => {
-      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(w.seed), dir, t + w.id, !!to || p.moving, { role: w.kind === 'barista' ? 'barista' : 'cleaner', held: w.held });
-      const job = w.todo[0];
+      const job = w.todo[0], busy = !to && !p.moving && !!job && w.t > 0 && job.k !== 'idle';
+      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(w.seed), dir, t + w.id, !!to || p.moving, { role: w.kind === 'barista' ? 'barista' : 'cleaner', held: w.held, act: busy ? (w.kind === 'barista' ? 'craft' : 'clean') : null });
       if (job && job.secs > 0 && w.t > 0 && job.k !== 'idle') ring(c, p.x * T, p.y * T - 64, w.t / job.secs, JOB_ICON[job.k === 'carry' ? (job.part ?? 'carry') : job.k] ?? 'cups');
       else label(c, w.kind === 'barista' ? 'Barista' : { dishes: 'Dishwasher', floors: 'Janitor', both: 'Cleaner' }[cleanerRole(s, w)], p.x * T, p.y * T - 50, '#e9dcc0');
     } });
@@ -71,7 +75,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat && g.st === 'drink' ? (seatFacing(s, g.seat) ?? 0) : 3;
     out.push({ y: p.y, draw: () => {
       const sipping = g.st === 'drink' && !moving, holding = sipping || (g.togo && g.st === 'leave');
-      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null, persona: persona(g.seed) });
+      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, act: 'drink', held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null, persona: persona(g.seed) });
       if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!);
       if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, p.x * T, p.y * T - 50, null);
     } });
