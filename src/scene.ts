@@ -2,13 +2,10 @@
 import type { State, ZoneId } from '../shared/state.ts';
 import { COUNTER } from '../shared/cafe.ts';
 import { NOOK, ZONES } from '../shared/world.ts';
-import { campusProps, drawCampusGround } from './campusView.ts';
-import { box, brick, ink, INK, planks, rr, T, type Ctx } from './draw.ts';
-import { fillTile } from './sprites.ts';
-import { cafeWalkers, doorways, fixtureProps, zoneGround, zoneProps } from './zones.ts';
+import { box, ink, INK, planks, rr, T, type Ctx } from './draw.ts';
+import { env, envFill } from './sprites.ts';
+import { cafeWalkers, floorTile, doorways, fixtureProps, zoneGround, zoneProps } from './zones.ts';
 
-/** Brick face from the tileset (keeps the procedural fill underneath until it loads). */
-const brickFace = (c: Ctx, x: number, y: number, w: number, h: number) => { if (fillTile(c, 'brick', x, y, w, h)) c.strokeRect(x, y, w, h); };
 
 export interface Drawable { y: number; draw: () => void }
 
@@ -25,54 +22,35 @@ export function rng(seed: number) {
 /** `hideDoorTo` leaves out that doorway: a wing drawn beside the café shares the café's door instead of doubling it. */
 export function drawGround(c: Ctx, s: State, zone: ZoneId, t: number, hideDoorTo?: ZoneId) {
   ink(c);
-  if (zone === 'street') drawCampusGround(c, t);
-  else if (zone === 'cafe') { cafe(c, s, t); doorways(c, s, 'cafe', t, WALL_H); }
+  if (zone === 'street') return; // main street draws itself (town/render.ts)
+  if (zone === 'cafe') { cafe(c, s, t); doorways(c, s, 'cafe', t, WALL_H); }
   else zoneGround(c, s, zone, t, hideDoorTo);
 }
 
 /** Y-sorted scenery for the zone (main.ts merges players/guests in). */
 export function props(c: Ctx, _s: State, zone: ZoneId, t: number): Drawable[] {
-  if (zone === 'street') return campusProps(c, _s, t);
+  if (zone === 'street') return [];
   if (zone !== 'cafe') return zoneProps(c, _s, zone, t);
   return [{ y: ZONES.cafe.h - 0.8, draw: () => cafeFrontWall(c) }, ...fixtureProps(c, 'cafe', t), ...cafeWalkers(c, _s, t)];
 }
 
 // ───────────────────────────── Café ─────────────────────────────
 
-const WALL_H = 2.4;
+/** The v2 back wall is 112 px tall (3.5 tiles); doorways in it size themselves from this. */
+export const WALL_H = 3.5;
+const WALL = WALL_H * T;
 
-function cafe(c: Ctx, _s: State, t: number) {
+function cafe(c: Ctx, _s: State, _t: number) {
   const z = ZONES.cafe, W = z.w * T, H = z.h * T;
-  c.fillStyle = planks(c, '#b07a4c', '#a46f44');
-  c.fillRect(T, T, W - 2 * T, H - 2 * T);
-  fillTile(c, 'planks', T, T, W - 2 * T, H - 2 * T);
-  fillTile(c, 'checker', T, T, (COUNTER.x + COUNTER.w - 1) * T, (COUNTER.y + COUNTER.h - 1) * T); // tiled floor behind the bar
-  // soft vignette near walls for depth
-  const g = c.createLinearGradient(0, T, 0, 2.5 * T);
-  g.addColorStop(0, 'rgba(40,20,10,.35)');
-  g.addColorStop(1, 'rgba(40,20,10,0)');
-  c.fillStyle = g;
-  c.fillRect(T, T, W - 2 * T, 1.5 * T);
-  // door mat
-  rr(c, (W / T / 2 - 1) * T, (z.h - 1.7) * T, 2 * T, 0.7 * T, 4, '#8a5a3c');
+  if (!envFill(c, floorTile(_s, 'cafe') ?? 'floorOak', T, T, W - 2 * T, H - 2 * T)) { c.fillStyle = planks(c, '#b07a4c', '#a46f44'); c.fillRect(T, T, W - 2 * T, H - 2 * T); }
+  envFill(c, 'floorChecker', T, T, (COUNTER.x + COUNTER.w - 1) * T, (COUNTER.y + COUNTER.h - 1) * T); // tiled floor behind the bar
+  env(c, 'doorMat', W / 2, (z.h - 1) * T);
   nook(c);
-  // back wall: tall brick face with wainscot, chalkboard, string lights
-  ink(c);
-  box(c, 0, 0, W, T, WALL_H * T, '#3b2a22', brick(c, '#a9503a', 'rgba(60,25,20,.5)'));
-  brickFace(c, 0, T - WALL_H * T, W, WALL_H * T);
-  rr(c, 0, 0.35 * T, W, 0.65 * T, 0, '#6b4a33');
-  rr(c, 13.4 * T, -1.2 * T, 3.4 * T, 1.5 * T, 3, '#2f3a3f'); // chalkboard
-  c.fillStyle = '#f4ead5';
-  c.font = '600 8px Fredoka, system-ui, sans-serif';
-  c.textAlign = 'left';
-  c.textBaseline = 'top';
-  c.fillText('TODAY ♥', 13.6 * T, -1.05 * T);
-  for (let i = 0; i < 3; i++) c.fillRect(13.6 * T, (-0.6 + i * 0.25) * T, (1.6 + (i % 2)) * T, 2);
-  for (let i = 0; i < 2; i++) { rr(c, (17.3 + i * 0.9) * T, -1 * T, 0.7 * T, 0.9 * T, 1, '#e0a43a'); rr(c, (17.4 + i * 0.9) * T, -0.9 * T, 0.5 * T, 0.7 * T, 0, i ? '#7ea6b8' : '#c8553d'); }
-  stringLights(c, t, W);
-  // side walls are seen from above as thick strips
-  box(c, 0, -WALL_H * T + T, T, H + WALL_H * T - T, 0, '#3b2a22', '#3b2a22'); // down to the front wall, no lawn peeking through
-  box(c, W - T, -WALL_H * T + T, T, H + WALL_H * T - T, 0, '#3b2a22', '#3b2a22');
+  // back wall: oak wainscot and cream plaster, dressed with the menu board, jar shelves, pictures and sconces
+  if (!envFill(c, 'backWall', 0, T - WALL, W, WALL)) { c.fillStyle = '#a9503a'; c.fillRect(0, T - WALL, W, WALL); }
+  for (const [k, x, y] of [['menuBoard', 6.2, -0.75], ['shelfJars', 12.4, -0.6], ['frame/0', 16.6, -1.1], ['frame/1', 17.8, -0.8], ['sconce', 10.6, -1], ['sconce', 18.9, -1], ['sconce', 22.4, -1]] as const) env(c, k, x * T, y * T);
+  // side walls are seen from above as their top caps, down to the front wall
+  for (const x of [0, W - T]) if (!envFill(c, 'wallTop', x, T - WALL, T, H + WALL - T)) { c.fillStyle = '#3b2a22'; c.fillRect(x, T - WALL, T, H + WALL - T); }
 }
 
 /** The step-up corner nook: a raised wooden platform with a lip you can see, a rug and plants hanging over it. */
@@ -107,12 +85,6 @@ export function stringLights(c: Ctx, t: number, W: number) {
 }
 
 function cafeFrontWall(c: Ctx) {
-  ink(c);
-  const H = ZONES.cafe.h;
-  const face = brick(c, '#a9503a', 'rgba(60,25,20,.5)');
-  const half = ZONES.cafe.w / 2 - 1; // a 2-tile doorway in the middle
-  for (const x of [0, half + 2]) {
-    box(c, x * T, (H - 1) * T, half * T, T, 0.6 * T, '#3b2a22', face);
-    brickFace(c, x * T, (H - 0.6) * T, half * T, 0.6 * T);
-  }
+  const H = ZONES.cafe.h, half = ZONES.cafe.w / 2 - 1; // a 2-tile doorway in the middle
+  for (const x of [0, half + 2]) if (!envFill(c, 'frontSill', x * T, H * T - 26, half * T, 26)) { ink(c); box(c, x * T, (H - 1) * T, half * T, T, 0.6 * T, '#3b2a22', '#a9503a'); }
 }

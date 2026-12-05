@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync, inflateSync } from 'node:zlib';
+import { ENV } from './env/index.mjs';
+import { NAVY, GLINT, SHADOW, image, px, rect, ellipse, polygon, line, opaque, blit, outlined, seeded, dither, signature, png, mix, ramp, sprite, contactSheet } from './pixel.mjs';
 
-const NAVY = '#141322';
-const GLINT = '#fff8e6';
-const SHADOW = '#14132250';
 // Each ramp runs from shade to base to light.
 const STEEL = ['#526278', '#899fb0', '#c9dde0'];
 const CERAMIC = ['#8d9bb0', '#d5dfe3', '#f6f1df'];
@@ -21,98 +20,6 @@ const CARS = [
   ['#3b4579', '#5b6fb5', '#8f9fda'],
   ['#a99d99', '#f2ede1', '#fff9e9'],
 ];
-const image = (w, h) => ({ w, h, data: Buffer.alloc(w * h * 4) });
-const colors = new Map();
-
-function px(img, x, y, color) {
-  if (x < 0 || x >= img.w || y < 0 || y >= img.h) return;
-  if (!colors.has(color)) {
-    const rgba = color.length === 7 ? color.slice(1) + 'ff' : color.slice(1);
-    colors.set(color, Buffer.from(rgba, 'hex'));
-  }
-  colors.get(color).copy(img.data, (y * img.w + x) * 4);
-}
-
-function rect(img, x, y, w, h, color) {
-  for (let j = y; j < y + h; j++) {
-    for (let i = x; i < x + w; i++) px(img, i, j, color);
-  }
-}
-
-function ellipse(img, cx, cy, rx, ry, color) {
-  for (let y = Math.ceil(cy - ry); y <= cy + ry; y++) {
-    for (let x = Math.ceil(cx - rx); x <= cx + rx; x++) {
-      if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) px(img, x, y, color);
-    }
-  }
-}
-
-function polygon(img, points, color) {
-  for (let y = 0; y < img.h; y++) {
-    const edges = [];
-    for (let i = 0; i < points.length; i++) {
-      const [x1, y1] = points[i];
-      const [x2, y2] = points[(i + 1) % points.length];
-      if ((y1 <= y && y < y2) || (y2 <= y && y < y1)) {
-        edges.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1));
-      }
-    }
-    edges.sort((a, b) => a - b);
-    for (let i = 0; i < edges.length; i += 2) {
-      for (let x = Math.ceil(edges[i]); x <= Math.floor(edges[i + 1]); x++) px(img, x, y, color);
-    }
-  }
-}
-
-function line(img, x, y, endX, endY, color) {
-  const steps = Math.max(Math.abs(endX - x), Math.abs(endY - y), 1);
-  for (let i = 0; i <= steps; i++) {
-    px(img, Math.round(x + (endX - x) * i / steps), Math.round(y + (endY - y) * i / steps), color);
-  }
-}
-
-function opaque(img, x, y) {
-  return x >= 0 && x < img.w && y >= 0 && y < img.h && img.data[(y * img.w + x) * 4 + 3] !== 0;
-}
-
-function blit(dst, src, left = 0, top = 0) {
-  for (let y = 0; y < src.h; y++) {
-    for (let x = 0; x < src.w; x++) {
-      if (!opaque(src, x, y)) continue;
-      const i = (y * src.w + x) * 4;
-      src.data.copy(dst.data, ((top + y) * dst.w + left + x) * 4, i, i + 4);
-    }
-  }
-}
-
-function outlined(dst, src, width = 2) {
-  for (let y = 0; y < src.h; y++) {
-    for (let x = 0; x < src.w; x++) {
-      if (!opaque(src, x, y)) continue;
-      for (let dy = -width; dy <= width; dy++) {
-        for (let dx = -width; dx <= width; dx++) {
-          if (dx * dx + dy * dy <= width * width + (width - 1)) px(dst, x + dx, y + dy, NAVY);
-        }
-      }
-    }
-  }
-  blit(dst, src);
-}
-
-function seeded(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let n = Math.imul(seed ^ (seed >>> 15), seed | 1);
-    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-    return ((n ^ (n >>> 14)) >>> 0) / 0x100000000;
-  };
-}
-
-function dither(img, x, y, w, h, color) {
-  for (let j = y; j < y + h; j++) {
-    for (let i = x + ((x + j) & 1); i < x + w; i += 2) px(img, i, j, color);
-  }
-}
 
 function beans(s) {
   polygon(s, [[11, 7], [21, 7], [20, 12], [23, 22], [20, 25], [10, 25], [8, 22], [12, 12]], PAPER[1]);
@@ -216,6 +123,75 @@ function iced(s) {
   line(s, 17, 11, 19, 5, CARS[0][1]);
   line(s, 19, 5, 22, 5, CARS[0][2]);
   px(s, 9, 10, GLINT);
+}
+
+// one icon per drink on the menu, so orders, hands and the hotbar all read at a glance
+const TEA = ['#4a2418', '#8a4a22', '#c27a3a'];
+const FOG = ['#7d6f78', '#b3a6a4', '#e0d6c8'];
+const CHAI = ['#7a4426', '#b27448', '#dca474'];
+const CHOC = ['#2a1418', '#4e2a24', '#7a4630'];
+const CARAMEL = ['#7a4a1e', '#c4823a', '#ecb86a'];
+/** A paper-sleeve band in the drink's colour, so similar mugs tell apart at 16px. */
+function sleeve(s, r, y = 15) {
+  rect(s, 8, y, 13, 5, r[1]);
+  rect(s, 8, y, 13, 1, r[2]);
+  rect(s, 18, y + 1, 3, 4, r[0]);
+}
+const americano = (s) => { mug(s, COFFEE); sleeve(s, COFFEE); };
+function cappuccino(s) {
+  mug(s, FOAM);
+  sleeve(s, FOAM);
+  ellipse(s, 14, 8, 6, 3, CERAMIC[2]);
+  ellipse(s, 14, 7, 4, 2, '#fffaf0');
+  for (const [x, y] of [[12, 7], [15, 6], [16, 8], [13, 9]]) px(s, x, y, COFFEE[1]);
+}
+function mocha(s) {
+  mug(s, CHOC);
+  sleeve(s, CHOC);
+  ellipse(s, 14, 7, 6, 3, CERAMIC[2]);
+  ellipse(s, 14, 5, 4, 2, '#fffaf0');
+  px(s, 14, 3, '#fffaf0');
+  line(s, 11, 7, 17, 5, CHOC[2]);
+}
+function earlGrey(s) {
+  mug(s, TEA, true);
+  sleeve(s, TEA, 17);
+  line(s, 18, 11, 23, 7, STEEL[2]);
+  rect(s, 22, 4, 4, 4, PAPER[2]);
+  rect(s, 23, 5, 2, 2, PAPER[1]);
+}
+function londonFog(s) {
+  mug(s, FOG);
+  sleeve(s, ['#3d2a5c', '#6a4a96', '#9c82c8']);
+  line(s, 11, 8, 17, 9, CERAMIC[2]);
+  line(s, 13, 10, 16, 10, CERAMIC[2]);
+  rect(s, 20, 3, 3, 4, '#5a4a6e');
+  px(s, 21, 2, '#9c82c8');
+}
+function chaiLatte(s) {
+  mug(s, CHAI);
+  sleeve(s, CHAI);
+  line(s, 9, 4, 18, 9, WOOD[1]);
+  line(s, 9, 5, 18, 10, WOOD[0]);
+  px(s, 12, 8, '#7a4426');
+  px(s, 15, 9, '#7a4426');
+}
+function tallGlass(s, fill, top) {
+  polygon(s, [[9, 11], [23, 11], [21, 23], [19, 26], [13, 26], [11, 23]], STEEL[2]);
+  polygon(s, [[10, 14], [22, 14], [20, 24], [13, 24]], fill[0]);
+  rect(s, 11, 15, 9, 3, fill[1]);
+  rect(s, 12, 15, 3, 3, STEEL[1]);
+  rect(s, 17, 18, 3, 3, STEEL[1]);
+  rect(s, 12, 15, 2, 1, STEEL[2]);
+  rect(s, 8, 10, 16, 3, top);
+  px(s, 9, 10, GLINT);
+}
+function icedCaramel(s) {
+  tallGlass(s, CARAMEL, CERAMIC[1]);
+  line(s, 10, 19, 21, 16, CARAMEL[2]);
+  line(s, 11, 22, 20, 20, CARAMEL[2]);
+  line(s, 17, 11, 19, 5, CARS[0][1]);
+  line(s, 19, 5, 22, 5, CARS[0][2]);
 }
 
 function dirtyMug(s) {
@@ -453,39 +429,6 @@ function tree() {
   return result;
 }
 
-const crcTable = Uint32Array.from({ length: 256 }, (_, i) => {
-  let crc = i;
-  for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-  return crc;
-});
-const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-
-function chunk(type, data = Buffer.alloc(0)) {
-  const bytes = Buffer.alloc(data.length + 12);
-  bytes.writeUInt32BE(data.length);
-  bytes.write(type, 4, 4, 'ascii');
-  data.copy(bytes, 8);
-  let crc = 0xffffffff;
-  for (const byte of bytes.subarray(4, -4)) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
-  bytes.writeUInt32BE((crc ^ 0xffffffff) >>> 0, bytes.length - 4);
-  return bytes;
-}
-
-function png(s) {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(s.w, 0);
-  header.writeUInt32BE(s.h, 4);
-  header[8] = 8;
-  header[9] = 6;
-  const stride = s.w * 4;
-  // The leading byte of every row stays zero for PNG filter 0.
-  const rows = Buffer.alloc(s.h * (stride + 1));
-  for (let y = 0; y < s.h; y++) {
-    s.data.copy(rows, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
-  }
-  return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND')]);
-}
-
 
 const PANTS = ['#2e3b55', '#4a3a2c', '#5e6b45', '#262226', '#8a8f99'];
 const SHIRTS = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#f2ede1', '#2f3a3f'];
@@ -494,37 +437,27 @@ const HAIRS = ['#2b1d16', '#5a3420', '#a0612f', '#e3b25a', '#c94f3b', '#6f6a7a',
 const GARMENTS = ['shirt', 'hoodie', 'jacket', 'sweater'];
 const OVERLAYS = { apron: '#efe4cc', vestTeal: '#2f8f86', vestNavy: '#2e3b6b' };
 const DIRS = 4;
-const FRAMES = 5;
+// 0–3 walk, 4 sit, 5 idle breath, 6–7 craft (hands working at chest height), 8–9 clean (scrubbing sweep), 10 sit & sip
+const FRAMES = 11;
+const STRIP = DIRS * FRAMES * 32;
 
-function mix(a, b, weight) {
-  const from = Buffer.from(a.slice(1), 'hex');
-  const to = Buffer.from(b.slice(1), 'hex');
-  return '#' + Buffer.from(Array.from(from, (value, i) =>
-    Math.round(value + (to[i] - value) * weight))).toString('hex');
-}
-
-function ramp(base) {
-  return [mix(base, '#362137', 0.33), base, mix(base, '#fff0c9', 0.26)];
-}
-
-function sprite(w, h, draw, shadow, outlineWidth) {
-  const result = image(w, h);
-  const art = image(w, h);
-  if (shadow) ellipse(result, ...shadow, SHADOW);
-  draw(art);
-  outlined(result, art, outlineWidth);
-  return result;
-}
 
 function pose(dir, frame) {
   const side = [0, -1, 1, 0][dir];
-  const seated = frame === 4;
-  const stride = [0, 1, 0, -1, 0][frame];
-  const body = seated ? 5 : 0;
-  const hands = [
+  const seated = frame === 4 || frame === 10;
+  const stride = [0, 1, 0, -1][frame] ?? 0;
+  const body = seated ? 5 : frame === 5 ? 1 : 0;
+  const alt = frame % 2;
+  let hands = [
     [side ? 16 - side * 5 : 8, 29 + body - stride],
     [side ? 16 + side * 6 : 24, 29 + body + stride],
   ];
+  if (frame === 6 || frame === 7) hands = side ? [[16 + side * 7, 26 + alt], [16 + side * 10, 27 - alt]] : [[12, 26 + alt], [20, 27 - alt]];
+  if (frame === 8 || frame === 9) {
+    const d = alt ? 3 : -3;
+    hands = side ? [[16 + side * 6 + d, 31], [16 + side * 9 + d, 30]] : [[11 + d, 31], [21 + d, 30]];
+  }
+  if (frame === 10) hands[1] = side ? [16 + side * 5, 26] : [20, 26]; // cup up to the mouth
   return {
     side, seated, stride, body, hands, passing: frame === 2,
     back: dir === 3,
@@ -2116,7 +2049,7 @@ const characterNames = [
   ...indexed('skirt', 5), ...indexed('dress', 7),
   ...Object.keys(WEAR).map((p) => 'wear/' + p), ...Object.keys(HATS).map((p) => 'hat/' + p),
 ];
-const chars = atlas('chars', 640, 40 * characterNames.length, {
+const chars = atlas('chars', STRIP, 40 * characterNames.length, {
   cell: [32, 40],
   frames: FRAMES,
   origin: [16, 37],
@@ -2129,7 +2062,7 @@ const chars = atlas('chars', 640, 40 * characterNames.length, {
 });
 
 function characterStrip(name, draw) {
-  const strip = image(640, 40);
+  const strip = image(STRIP, 40);
   for (let dir = 0; dir < DIRS; dir++) {
     for (let frame = 0; frame < FRAMES; frame++) {
       const cell = draw(pose(dir, frame));
@@ -2167,14 +2100,15 @@ for (const [p, draw] of Object.entries(HATS)) characterStrip('hat/' + p, (state)
 const iconNames = [
   'beans', 'grounds', 'portafilter', 'milk', 'steamedMilk', 'emptyCup', 'espresso', 'latte',
   'matcha', 'iced', 'espressoTin', 'mug', 'dirtyMug', 'dirtyDishes', 'chocolate', 'pastry',
-  'syrup', 'cups', 'sponge', 'mop',
+  'syrup', 'cups', 'sponge', 'mop', 'americano', 'cappuccino', 'mocha', 'earlGrey', 'londonFog',
+  'chaiLatte', 'icedCaramel',
 ];
 const iconDrawers = {
   beans, grounds, portafilter, milk, steamedMilk, emptyCup, espresso, latte, matcha, iced,
   espressoTin, mug: (s) => mug(s, CERAMIC), dirtyMug, dirtyDishes, chocolate, pastry, syrup,
-  cups, sponge, mop,
+  cups, sponge, mop, americano, cappuccino, mocha, earlGrey, londonFog, chaiLatte, icedCaramel,
 };
-const icons = atlas('icons', 160, 128);
+const icons = atlas('icons', 160, 192);
 Object.entries(iconDrawers).forEach(([name, draw], i) => {
   place(icons, name, icon(draw), (i % 5) * 32, Math.floor(i / 5) * 32);
 });
@@ -3423,9 +3357,34 @@ const ui = {
   sprites: { ...normalPanel.metadata.sprites, ...selectedPanel.metadata.sprites },
   images: { panel: 'panel.png', 'panel-on': 'panel-on.png' },
 };
+
+/** Shelf-packs the v2 environment art (tallest first, 1 px gutters) into one atlas with ground anchors. */
+function envAtlas(list, width = 1024) {
+  const sorted = [...list].sort((a, b) => b.img.h - a.img.h || a.name.localeCompare(b.name));
+  let x = 0, y = 0, row = 0;
+  const spots = sorted.map(({ img }) => {
+    assert(img.w <= width, 'env sprite wider than atlas');
+    if (x + img.w > width) { x = 0; y += row + 1; row = 0; }
+    const spot = [x, y];
+    x += img.w + 1;
+    row = Math.max(row, img.h);
+    return spot;
+  });
+  const entry = atlas('env', width, y + row, { anchors: {} });
+  // a glow without its own anchor shares its base sprite's (`carE@glow` → `carE/0`)
+  const base = (name) => list.find((e) => e.name === name.slice(0, -5) || e.name === name.slice(0, -5) + '/0');
+  sorted.forEach(({ name, img, anchor }, i) => {
+    place(entry, name, img, ...spots[i]);
+    entry.metadata.anchors[name] = anchor ?? (name.endsWith('@glow') ? base(name)?.anchor : null) ?? [img.w >> 1, img.h];
+  });
+  return entry;
+}
+const env = ENV.length ? envAtlas(ENV) : null;
+
 const assets = [
   [chars, characterNames], [icons, iconNames], [tiles, tileNames], [props, propNames],
   [normalPanel, ['panel']], [selectedPanel, ['panel-on']],
+  ...(env ? [[env, ENV.map((e) => e.name)]] : []),
 ];
 const directory = new URL('../public/assets/', import.meta.url);
 mkdirSync(directory, { recursive: true });
@@ -3439,6 +3398,11 @@ for (const { art, metadata } of assets.map(([asset]) => asset)) {
   writeJson(metadata.image.replace(/\.png$/, '.json'), metadata);
 }
 writeJson('ui.json', ui);
+if (env) {
+  const sheets = new URL('../docs/contact/', import.meta.url);
+  mkdirSync(sheets, { recursive: true });
+  writeFileSync(new URL('env.png', sheets), png(contactSheet(env)));
+}
 
 function verifyPng(metadata, names) {
   const { image: filename, size: [width, height], sprites } = metadata;
@@ -3457,7 +3421,7 @@ function verifyPng(metadata, names) {
     const label = filename + ' ' + name;
     assert([x, y, w, h].every(Number.isInteger), label);
     assert(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, label);
-    if (filename === 'chars.png') assert.deepEqual([w, h], [640, 40], label);
+    if (filename === 'chars.png') assert.deepEqual([w, h], [STRIP, 40], label);
     const cellWidth = filename === 'chars.png' ? 32 : w;
     for (let cell = x; cell < x + w; cell += cellWidth) {
       let visible = false;

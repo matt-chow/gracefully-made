@@ -1,13 +1,14 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, PICKUP_SPOT, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
+import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
-import { cleanLook, cleanName, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
+import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
-import { HUB_DOOR, STRAY_SPOTS } from './campusMap.ts';
+import { CAFE_DOOR_X, FRONT_Y, STRAY_SPOTS } from './townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
-export const SLOTS = 4;
+import { SLOTS } from './cafe.ts';
+export { SLOTS };
 const GUEST_SPEED = 1.8;
 
 /** Side effects the room should broadcast after a tick or action. */
@@ -15,11 +16,12 @@ export interface Fx { toasts: string[] }
 
 export function join(s: State, id: string, name: unknown, look: unknown) {
   const p = s.players[id];
-  const spawn = { x: HUB_DOOR.x - 4 + Math.random() * 8, y: HUB_DOOR.y + 4, zone: 'street' as const };
-  if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true });
+  const spawn = { x: CAFE_DOOR_X - 0.6 + Math.random() * 1.2, y: FRONT_Y + 1.5, zone: 'street' as const };
+  if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true, seat: null });
   else s.players[id] = { name: cleanName(name), look: cleanLook(look), ...spawn, dir: 0, online: true, held: null };
-  // Saves from before the campus stood on the old street; anyone now inside a wall comes back out by the hub doors.
-  if (p?.zone === 'street' && blocked(ZONES.street, [], p.x, p.y)) Object.assign(p, spawn);
+  // Saves from older street layouts (the campus); anyone now inside a wall or off the map comes back out by the café door.
+  s.strays = s.strays.filter((m) => m.i < STRAY_SPOTS.length); // mugs left at spots of an older street layout
+  if (p?.zone === 'street' && blocked(ZONES.street, ZONES.street.solids, p.x, p.y)) Object.assign(p, spawn);
 }
 
 /** Wipes the café back to a fresh starter shop; everyone who was here rejoins out on the street. */
@@ -48,6 +50,7 @@ export function step(s: State, dt: number, fx: Fx) {
     if (k === 'espresso') { if (st.cup) { st.cup.push('espresso'); st.n = 0; } else st.n = 2; } // a shot, or tamping done
     if (k === 'steamer') st.cup?.push(st.cup.includes('milk') ? 'foam' : 'milk');
     if (k === 'sink') { s.inv.cups += st.n; st.n = 0; }
+    if (k === 'kettle') st.cup?.push('tea');
   }
 
   for (const [k, d] of Object.entries(DRINKS))
@@ -118,6 +121,12 @@ export function act(s: State, id: string, m: ClientMsg, fx: Fx) {
     p.y = Math.min(Math.max(m.y, 0), z.h);
     p.zone = m.zone;
     p.dir = m.dir;
+    if (m.moving) p.seat = null;
+  } else if (m.t === 'sit') {
+    if (m.key === null) return void (p.seat = null);
+    const st = typeof m.key === 'string' && p.zone === 'cafe' ? seats(s).find((x) => x.key === m.key) : undefined;
+    if (!st || Math.hypot(st.x - p.x, st.y - p.y) > 1.6 || seatTaken(s, st.key, id)) return;
+    Object.assign(p, { seat: st.key, x: st.x, y: st.y, dir: st.dir ?? p.dir });
   } else if (m.t === 'use') {
     const t = target(s, id);
     const msg = t && !t.label.startsWith('…') ? t.run() : null;
@@ -150,6 +159,17 @@ function shop(s: State, m: ClientMsg): string | undefined {
     if (!sup) return;
     return order(s, m.item as Supply) ? `Ordered ${sup.name} — arriving in a moment` : broke(sup.price)!;
   }
+  if (m.t === 'facade') {
+    const opts = Object.hasOwn(FACADE, m.k) ? FACADE[m.k] : null;
+    if (!opts || !Number.isInteger(m.v) || m.v < 0 || m.v >= opts.length) return;
+    s.facade = { ...s.facade, [m.k]: m.v };
+    return `Storefront: ${opts[m.v]}`;
+  }
+  if (m.t === 'floor') {
+    if (m.zone === 'street' || !Object.hasOwn(ZONES, m.zone) || !Number.isInteger(m.v) || m.v < 0 || m.v >= FLOORS.length) return;
+    s.floors = { ...s.floors, [m.zone]: m.v };
+    return `Floor: ${FLOORS[m.v]}`;
+  }
   if (m.t === 'auto') {
     s.autoRestock = m.on === true;
     return `Auto-restock ${s.autoRestock ? 'on' : 'off'}`;
@@ -160,7 +180,7 @@ function shop(s: State, m: ClientMsg): string | undefined {
     const fromStore = m.stored === true;
     if (fromStore && !s.stored.includes(m.kind)) return;
     if (!fromStore && broke(d.price)) return broke(d.price)!;
-    const rot = Number.isInteger(m.rot) && m.rot! >= 0 && m.rot! < 4 ? m.rot! : 0;
+    const rot = !d.anchor && Number.isInteger(m.rot) && m.rot! >= 0 && m.rot! < 4 ? m.rot! : 0;
     if (!canPlace(s, m.kind, m.x, m.y, m.zone, rot)) return "That spot's taken";
     if (fromStore) s.stored.splice(s.stored.indexOf(m.kind), 1);
     else s.money -= d.price;
@@ -171,7 +191,10 @@ function shop(s: State, m: ClientMsg): string | undefined {
     const f = s.furniture.find((f) => f.id === m.id);
     if (!f) return;
     if (s.guests.some((g) => g.seat?.startsWith(`${f.id}:`))) return 'Someone is using that';
-    s.furniture = s.furniture.filter((x) => x !== f);
+    // Whatever stood on a table goes into storage with it rather than floating in the air.
+    const top = surface(f.kind) ? s.furniture.filter((x) => x.zone === f.zone && FURNITURE[x.kind].anchor === 'table' && inRect(furnRect(f), x.x + 0.01, x.y + 0.01)) : [];
+    s.stored.push(...top.map((x) => x.kind));
+    s.furniture = s.furniture.filter((x) => x !== f && !top.includes(x));
     if (m.t === 'store') {
       s.stored.push(f.kind);
       return `${FURNITURE[f.kind].name} put in storage`;
@@ -198,7 +221,7 @@ function shop(s: State, m: ClientMsg): string | undefined {
   }
 }
 
-/** A to-go customer abandons their mug on a free campus bench or ledge. */
+/** A to-go customer abandons their mug on a free bench, patio table or planter ledge. */
 function stray(s: State) {
   const free = [...STRAY_SPOTS.keys()].filter((i) => !s.strays.some((m) => m.i === i));
   if (s.strays.length < 6 && free.length) s.strays.push({ id: s.nextId++, i: free[Math.floor(Math.random() * free.length)] });

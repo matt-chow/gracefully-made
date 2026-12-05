@@ -1,4 +1,5 @@
 // Game state shared by the CafeRoom Durable Object (authoritative) and the client (renders it).
+import { DRINKS } from './cafe.ts';
 
 export type Dir = 0 | 1 | 2 | 3; // down, left, right, up
 export type ZoneId = 'street' | 'cafe' | 'library' | 'boardgame' | 'lounge' | 'gym';
@@ -17,13 +18,15 @@ export interface Player {
   /** Hotbar: `held` is always the active slot; `bag` holds the other slots (bag[slot] stays null). */
   bag?: (Held | null)[];
   slot?: number;
+  /** Seat key (see seats()) while sitting; guests and other players won't take it. */
+  seat?: string | null;
 }
 
 /** A cup's `parts` are the ingredients added so far, in any order (see DRINKS). */
 export type Held = { k: 'cup'; parts: string[] } | { k: 'grounds' } | { k: 'mugs'; n: number };
 
-export type Supply = 'beans' | 'milk' | 'syrup' | 'matcha' | 'cups';
-export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn';
+export type Supply = 'beans' | 'milk' | 'syrup' | 'matcha' | 'cups' | 'tea' | 'chai';
+export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn' | 'kettle';
 
 /** One shape for every station: a timer, an optional cup sitting in it, and a counter. */
 export interface Station { t: number; dur: number; cup: string[] | null; n: number; ready: boolean }
@@ -69,7 +72,7 @@ export interface State {
   /** Mugs to-go customers left out on campus benches and ledges (index into STRAY_SPOTS). */
   strays: { id: number; i: number }[];
   /** Cups players set down on the front counter to free their hands. */
-  counter: { id: number; x: number; parts: string[] }[];
+  counter: { id: number; x: number; y?: number; parts: string[] }[];
   stains: { id: number; x: number; y: number }[];
   furniture: Furniture[];
   /** Furniture kinds picked up into storage, ready to be placed again for free. */
@@ -77,6 +80,10 @@ export interface State {
   deliveries: { id: number; item: Supply; qty: number; eta: number; auto: boolean }[];
   boxes: { id: number; item: Supply; qty: number; x: number; y: number }[];
   autoRestock: boolean;
+  /** Storefront look, shared by everyone: indexes into FACADE's option lists. */
+  facade: { paint: number; awning: number; patio: number };
+  /** Floor picked per indoor room: index into FLOORS (missing = the room's own floor). */
+  floors: Partial<Record<ZoneId, number>>;
   workers: Worker[];
   spawnT: number;
   nextId: number;
@@ -85,11 +92,11 @@ export interface State {
 }
 
 const station = (): Station => ({ t: 0, dur: 0, cup: null, n: 0, ready: false });
-const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn'];
+const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn', 'kettle'];
 
 export const newState = (): State => ({
   v: 1, time: 0, money: 30, revenue: 0, players: {},
-  inv: { beans: 20, milk: 15, syrup: 6, matcha: 6, cups: 20 },
+  inv: { beans: 20, milk: 15, syrup: 6, matcha: 6, cups: 20, tea: 8, chai: 6 },
   drinks: ['espresso', 'latte'],
   upgrades: [],
   st: Object.fromEntries(KINDS.map((k) => [k, station()])) as Record<StationKind, Station>,
@@ -99,15 +106,30 @@ export const newState = (): State => ({
     { id: 2, kind: 'table', x: 8, y: 10.3, zone: 'cafe' },
     { id: 3, kind: 'table', x: 13, y: 6.5, zone: 'cafe' },
     { id: 4, kind: 'table', x: 15.5, y: 8.4, zone: 'cafe' },
-    { id: 5, kind: 'plant', x: 18, y: 1.3, zone: 'cafe' },
+    { id: 5, kind: 'plant', x: 21.8, y: 6.2, zone: 'cafe' },
   ],
-  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [],
+  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [], facade: { paint: 0, awning: 0, patio: 0 }, floors: {},
   spawnT: 5, nextId: 10,
 });
 
 /** Saved rooms predate newer fields; top-level defaults fill them in. */
-export const loadState = (raw: Partial<State> | null): State => ({ ...newState(), ...raw });
+export const loadState = (raw: Partial<State> | null): State => {
+  const d = newState();
+  // supplies and stations added since the save was made start fresh; everything else keeps its saved value
+  // and recipes since taken off the menu are dropped
+  return { ...d, ...raw, inv: { ...d.inv, ...raw?.inv }, st: { ...d.st, ...raw?.st }, drinks: (raw?.drinks ?? d.drinks).filter((k) => Object.hasOwn(DRINKS, k)) };
+};
 
+/** Storefront options (the street renderer recolours the café front, awnings and patio to match). */
+export const FACADE = {
+  paint: ['Forest green', 'Navy', 'Oxblood', 'Mustard', 'Charcoal'],
+  awning: ['Red stripe', 'Green stripe', 'Navy stripe', 'Mustard stripe'],
+  patio: ['Bistro sets', 'Benches & flowers'],
+};
+/** Flooring anyone can lay in any indoor room; 0 keeps the room's own. The client maps each to a floor tile. */
+export const FLOORS = ['Room default', 'Oak herringbone', 'Walnut herringbone', 'Green & cream tile', 'Terracotta tile', 'Marble', 'Library boards', 'Lounge carpet'];
+/** Emotes anyone can pop over their head (Z X C F); relayed, never saved. */
+export const EMOTES = ['👋', '❤️', '😄', '☕'];
 export const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];
 export const HAIRS = ['#2b1d16', '#5a3420', '#a0612f', '#e3b25a', '#c94f3b', '#6f6a7a', '#3f6fb3'];
 export const SHIRTS = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#f2ede1', '#2f3a3f'];
@@ -156,11 +178,16 @@ export type ClientMsg =
   | { t: 'hire'; kind: string }
   | { t: 'upgrade'; k: string }
   | { t: 'reset' }
-  | { t: 'slot'; i: number };
+  | { t: 'slot'; i: number }
+  | { t: 'sit'; key: string | null }
+  | { t: 'facade'; k: keyof typeof FACADE; v: number }
+  | { t: 'floor'; zone: ZoneId; v: number }
+  | { t: 'emote'; k: string };
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; s: State }
   | { t: 's'; s: State }
   | { t: 'p'; id: string; x: number; y: number; zone: ZoneId; dir: Dir; moving: boolean }
   | { t: 'toast'; msg: string }
+  | { t: 'emote'; id: string; k: string }
   | { t: 'full' };

@@ -1,7 +1,8 @@
 // The counter tablet: order supplies, buy furniture, hire staff, see recipes. Re-renders from state while open.
-import { DRINKS, FURNITURE } from '../shared/cafe.ts';
+import { DRINKS, FURNITURE, unlocked } from '../shared/cafe.ts';
+import { THEMED } from '../shared/world.ts';
 import { STAFF, SUPPLIES, UPGRADES } from '../shared/shop.ts';
-import type { ClientMsg, State, Supply } from '../shared/state.ts';
+import { FACADE, FLOORS, type ClientMsg, type ZoneId, type State, type Supply } from '../shared/state.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 let tab = 'supplies';
@@ -29,7 +30,15 @@ function body(s: State) {
     const kept = [...new Set(s.stored)].map((k) =>
       `<div class="row"><span class="grow">${FURNITURE[k].name} ×${s.stored.filter((x) => x === k).length}<small>In storage</small></span><button class="btn" data-act="build" data-arg="stored:${k}">Place</button></div>`).join('');
     const pick = (a: string, label: string) => `<button class="btn" data-act="build" data-arg="${a}">${label}</button>`;
-    return `${kept}<div class="row"><span class="grow">Rearrange<small>Move a piece, store it for later, or sell it for half price</small></span>${pick('move', 'Move…')}${pick('store', 'Store…')}${pick('sell', 'Sell…')}</div>${rows}`;
+    const front = (Object.keys(FACADE) as (keyof typeof FACADE)[]).map((k) => {
+      const opts = FACADE[k], i = s.facade[k];
+      return `<div class="row"><span class="grow">Storefront ${k}<small>${opts[i]} · tap to change</small></span><button class="btn" data-act="facade" data-arg="${k}:${(i + 1) % opts.length}">${opts[(i + 1) % opts.length]} ▸</button></div>`;
+    }).join('');
+    const rooms = (['cafe', ...Object.keys(THEMED)] as ZoneId[]).filter((z) => unlocked(s, z)).map((z) => {
+      const i = s.floors?.[z] ?? 0, n = (i + 1) % FLOORS.length;
+      return `<div class="row"><span class="grow">${z === 'cafe' ? 'Café' : THEMED[z as keyof typeof THEMED].name} floor<small>${FLOORS[i]} · tap to change</small></span><button class="btn" data-act="floor" data-arg="${z}:${n}">${FLOORS[n]} ▸</button></div>`;
+    }).join('');
+    return `${front}${rooms}${kept}<div class="row"><span class="grow">Rearrange<small>Move a piece, store it for later, or sell it for half price</small></span>${pick('move', 'Move…')}${pick('store', 'Store…')}${pick('sell', 'Sell…')}</div>${rows}`;
   }
   if (tab === 'staff') {
     const staff = Object.entries(STAFF).map(([k, st]) => {
@@ -69,6 +78,8 @@ export function initTablet(send: (m: ClientMsg) => void, build: (kind: string) =
     if (act === 'order') send({ t: 'order', item: arg });
     else if (act === 'hire') send({ t: 'hire', kind: arg });
     else if (act === 'upgrade') send({ t: 'upgrade', k: arg });
+    else if (act === 'facade') { const [k, v] = arg.split(':'); send({ t: 'facade', k: k as keyof typeof FACADE, v: +v }); }
+    else if (act === 'floor') { const [z, v] = arg.split(':'); send({ t: 'floor', zone: z as ZoneId, v: +v }); }
     else if (act === 'auto') send({ t: 'auto', on: (b as HTMLInputElement).checked });
     else if (act === 'build') { closeTablet(); build(arg); }
   });

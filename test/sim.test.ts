@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { furnRect, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seatSpots, STATIONS, target, togo } from '../shared/cafe.ts';
+import { drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
 import { below, blocked, inRect, R, STAIRS, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
-import { STRAY_SPOTS } from '../shared/campusMap.ts';
+import { STRAY_SPOTS } from '../shared/townMap.ts';
 
 const fx = (): Fx => ({ toasts: [] });
 const run = (s: State, secs: number) => { for (let t = 0; t < secs; t += 0.2) step(s, 0.2, fx()); };
@@ -78,6 +78,17 @@ assert.ok(g.seat, 'served guests go find a seat');
 run(c, 8);
 c.counter = []; c.inv.cups++; // put the spare empty cup back
 
+// the back counter is solid end to end, with spots to park cups past the assembly bar
+assert.ok(blocked(ZONES.cafe, solids(c, 'cafe'), 10.5, 1.5) && blocked(ZONES.cafe, solids(c, 'cafe'), 12.9, 1.4) === false, 'gaps between machines are counter, not floor');
+p.held = { k: 'cup', parts: ['espresso'] }; p.x = 10.2; p.y = 2.3;
+use('Set down cup');
+assert.deepEqual([c.counter[0].y, p.held], [1, null]);
+use('Pick up espresso');
+assert.equal(c.counter.length, 0);
+p.held = null;
+const bin = STATIONS.find((x) => x.kind === 'trash')!.r;
+assert.ok(bin.y > 4.9, 'the bin is out front, not behind the counter');
+
 // addon validation: wrong station / locked addon is ignored
 p.held = { k: 'cup', parts: ['espresso'] };
 act(c, 'p1', { t: 'addon', k: 'water' }, fx()); // not at the bar
@@ -138,6 +149,67 @@ run(d, 90);
 assert.ok(d.revenue > rev, 'barista served someone on their own');
 assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
 
+// ── the newer menu: the kettle brews Earl Grey into an empty cup ──
+{
+  const s = newState();
+  join(s, 'q', 'Q', {});
+  const q = s.players.q;
+  Object.assign(q, { zone: 'cafe' });
+  const go = (kind: string) => { const r = STATIONS.find((x) => x.kind === kind)!.r; q.x = r.x + r.w / 2; q.y = 2.4; };
+  const press = (expect: string) => { assert.equal(target(s, 'q')?.label, expect); act(s, 'q', { t: 'use' }, fx()); };
+  go('cups'); press('Grab a cup');
+  go('kettle');
+  assert.equal(target(s, 'q')?.label, '…Not on the menu yet');
+  s.drinks.push('tea', 'londonFog', 'icedCaramel', 'chai');
+  press('Brew Earl Grey into cup'); run(s, 4.2); press('Take cup');
+  assert.equal(drinkFor((q.held as any).parts), 'tea');
+  go('steamer'); press('Steam milk into cup'); run(s, 3.2); press('Take cup');
+  go('assembly');
+  act(s, 'q', { t: 'addon', k: 'vanilla' }, fx());
+  assert.equal(drinkFor((q.held as any).parts), 'londonFog');
+  assert.deepEqual([s.inv.tea, s.inv.syrup], [7, 5]);
+  // a barista can make every recipe, new machines included
+  for (const k of Object.keys(DRINKS)) {
+    const b = newState();
+    b.drinks = [k];
+    b.money = 1000;
+    join(b, 'b', 'B', {});
+    b.players.b.zone = 'street';
+    act(b, 'b', { t: 'hire', kind: 'barista' }, fx());
+    b.spawnT = 0;
+    // every order is this drink, so revenue only comes from making it
+    for (let t = 0; t < 120; t += 0.2) { for (const g of b.guests) if (g.st === 'wait') g.drink = k; step(b, 0.2, fx()); }
+    assert.ok(b.revenue > 0, 'barista made ' + k);
+  }
+  // old saves gain the new supplies and machines
+  const old = JSON.parse(JSON.stringify(newState()));
+  delete old.inv.tea; delete old.st.kettle;
+  const up = loadState(old);
+  assert.equal(up.inv.tea, 8); assert.ok(up.st.kettle);
+  assert.deepEqual(loadState({ drinks: ['espresso', 'smoothie'] }).drinks, ['espresso'], 'retired recipes drop out of old saves');
+}
+console.log('menu ok');
+
+// ── picking something up with full hands stashes what you hold in the next free hotbar slot ──
+{
+  const s = newState();
+  join(s, 'q', 'Q', {});
+  const q = s.players.q;
+  q.zone = 'cafe';
+  const r = STATIONS.find((x) => x.kind === 'cups')!.r;
+  q.x = r.x + r.w / 2; q.y = 2.4;
+  q.held = { k: 'grounds' };
+  assert.equal(target(s, 'q')?.label, 'Grab a cup (stash in slot 2)');
+  act(s, 'q', { t: 'use' }, fx());
+  assert.deepEqual(q.held, { k: 'cup', parts: [] });
+  assert.deepEqual(q.bag?.[1], { k: 'grounds' });
+  act(s, 'q', { t: 'use' }, fx()); // next free slot is 3
+  assert.deepEqual(q.bag?.[2], { k: 'cup', parts: [] });
+  act(s, 'q', { t: 'use' }, fx());
+  assert.equal(target(s, 'q'), null, 'hotbar full: nothing to offer');
+}
+console.log('stash ok');
+
 // ── phase 5: themed rooms ──
 const z = newState();
 join(z, 'p1', 'Ana', {});
@@ -190,6 +262,13 @@ for (const id of ['library', 'boardgame'] as const) {
   assert.ok(!newState().furniture.some((f) => f.zone === from && z.solids.some((r) => inRect(r, f.x, f.y, 1))), 'nothing tucked behind the stairs');
 }
 assert.equal(ZONES.cafe.exits.filter((e) => e.to in STAIRS).length, 1, 'one staircase in the café');
+// the gym and the lounge open straight onto the street, both ways, with a clear walk to the door
+for (const id of ['gym', 'lounge'] as const) {
+  const out = ZONES[id].exits.find((e) => e.to === 'street')!, inn = ZONES.street.exits.find((e) => e.to === id)!;
+  assert.ok(out && inn, id + ' has a street door');
+  assert.ok(!blocked(ZONES[id], ZONES[id].solids, out.r.x + out.r.w / 2, out.r.y + 0.1) && !blocked(ZONES[id], ZONES[id].solids, inn.spawn.x, inn.spawn.y), id + ' doorway is clear');
+  assert.ok(!inRect(out.r, inn.spawn.x, inn.spawn.y) && !inRect(inn.r, out.spawn.x, out.spawn.y), 'arriving never re-triggers the door');
+}
 // old saves: furniture where the stairs now stand gets moved somewhere free
 const old = newState();
 old.furniture.push({ id: 99, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' });
@@ -276,7 +355,7 @@ assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).f
 
 console.log('sim ok');
 
-{ // a mug left on a campus bench can be carried back in
+{ // a mug left on a street bench can be carried back in
   const k = newState();
   join(k, 'p1', 'Mo', {});
   k.strays.push({ id: 900, i: 0 });
@@ -286,6 +365,78 @@ console.log('sim ok');
   act(k, 'p1', { t: 'use' }, fx());
   assert.equal(k.strays.length, 0);
   assert.deepEqual(k.players.p1.held, { k: 'mugs', n: 1 });
+  k.strays.push({ id: 901, i: 99 }); // a spot from the old campus layout is dropped, not crashed on
+  // a barista saved standing somewhere on the old campus that's now inside a building comes back out by the café door
+  Object.assign(k.players.p1, { zone: 'street', x: 50, y: 3 });
+  join(k, 'p1', 'Mo', {});
+  assert.ok(k.strays.every((m) => m.i < STRAY_SPOTS.length));
+  assert.ok(!blocked(ZONES.street, ZONES.street.solids, k.players.p1.x, k.players.p1.y), 'respawned clear of buildings');
   const { strays: _, ...old } = newState();
   assert.equal(loadState(old as any).strays.length, 0, 'old saves get no strays');
 }
+
+// shared seating: a player can take a free seat nearby, nobody else (player or guest) can take it, moving frees it
+{
+  const s = newState();
+  join(s, 'p1', 'A', {}); join(s, 'p2', 'B', {});
+  const seat = seats(s)[0];
+  for (const id of ['p1', 'p2']) act(s, id, { t: 'pos', x: seat.x + 0.5, y: seat.y, zone: 'cafe', dir: 0, moving: false }, fx());
+  act(s, 'p1', { t: 'sit', key: seat.key }, fx());
+  assert.equal(s.players.p1.seat, seat.key);
+  assert.deepEqual([s.players.p1.x, s.players.p1.y], [seat.x, seat.y]);
+  act(s, 'p2', { t: 'sit', key: seat.key }, fx());
+  assert.equal(s.players.p2.seat, undefined);
+  assert(seatTaken(s, seat.key));
+  act(s, 'p1', { t: 'pos', x: seat.x, y: seat.y + 1, zone: 'cafe', dir: 0, moving: true }, fx());
+  assert.equal(s.players.p1.seat, null);
+  act(s, 'p2', { t: 'sit', key: 'nope' }, fx());
+  act(s, 'p2', { t: 'sit', key: seat.key }, fx());
+  assert.equal(s.players.p2.seat, seat.key);
+}
+console.log('seating ok');
+
+// anchored decor: wall pieces only on the back wall, table pieces only on a table, and they go to storage with it
+{
+  const s = newState();
+  s.money = 1000;
+  join(s, 'p', 'A', {});
+  assert(!canPlace(s, 'framePrint', 8, 6, 'cafe'));
+  assert(canPlace(s, 'framePrint', 8, 0));
+  act(s, 'p', { t: 'place', kind: 'framePrint', x: 8, y: 0, zone: 'cafe', rot: 1 }, fx());
+  assert.equal(s.furniture.at(-1)!.rot, undefined);
+  assert(!canPlace(s, 'wallClock', 8.5, 0));
+  const tbl = s.furniture.find((f) => f.kind === 'table')!;
+  assert(!canPlace(s, 'tablePlant', tbl.x + 3, tbl.y + 3));
+  assert(canPlace(s, 'tablePlant', tbl.x + 0.25, tbl.y + 0.25));
+  act(s, 'p', { t: 'place', kind: 'tablePlant', x: tbl.x + 0.25, y: tbl.y + 0.25, zone: tbl.zone }, fx());
+  assert(s.furniture.some((f) => f.kind === 'tablePlant'));
+  s.guests = [];
+  act(s, 'p', { t: 'store', id: tbl.id }, fx());
+  assert(!s.furniture.some((f) => f.kind === 'tablePlant'));
+  assert(s.stored.includes('tablePlant') && s.stored.includes('table'));
+}
+console.log('decor ok');
+
+// storefront look: valid picks stick, junk is ignored, old saves get the default look
+{
+  const s = newState();
+  join(s, 'p', 'A', {});
+  act(s, 'p', { t: 'facade', k: 'paint', v: 2 }, fx());
+  act(s, 'p', { t: 'facade', k: 'paint', v: 99 }, fx());
+  act(s, 'p', { t: 'facade', k: '__proto__' as any, v: 0 }, fx());
+  act(s, 'p', { t: 'facade', k: 'awning', v: 1.5 }, fx());
+  assert.deepEqual(s.facade, { paint: 2, awning: 0, patio: 0 });
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.facade;
+  assert.deepEqual(loadState(old).facade, { paint: 0, awning: 0, patio: 0 });
+  // flooring: any indoor room, never the street, only listed options
+  act(s, 'p', { t: 'floor', zone: 'cafe', v: 4 }, fx());
+  act(s, 'p', { t: 'floor', zone: 'gym', v: 2 }, fx());
+  act(s, 'p', { t: 'floor', zone: 'street', v: 1 }, fx());
+  act(s, 'p', { t: 'floor', zone: 'constructor' as any, v: 1 }, fx());
+  act(s, 'p', { t: 'floor', zone: 'cafe', v: 99 }, fx());
+  assert.deepEqual(s.floors, { cafe: 4, gym: 2 });
+  delete old.floors;
+  assert.deepEqual(loadState(old).floors, {});
+}
+console.log('facade ok');

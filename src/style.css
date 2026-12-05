@@ -157,3 +157,9 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .help h2 { color: #f7cf71; }
 .help .tip { color: var(--text); }
 .row { border-bottom-color: rgba(233, 220, 192, .35); }
+
+/* Settings */
+.settings label { display: block; margin: 10px 0; font-weight: 600; }
+.settings label.row { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+.settings input[type=range], .settings select { display: block; width: 100%; margin-top: 4px; font: inherit; }
+.settings output { float: right; font-variant-numeric: tabular-nums; }

@@ -23,6 +23,7 @@ if (mode === 'write') {
   b.send({ t: 'pos', x: 30, y: 7.5, zone: 'street', dir: 0, moving: false });
   a.send({ t: 'order', item: 'milk' });
   a.send({ t: 'place', kind: 'plant', x: 11, y: 7.5, zone: 'cafe' });
+  a.send({ t: 'facade', k: 'paint', v: 1 });
   await wait(500);
   a.ws.close(); b.ws.close();
   await wait(1000);
@@ -32,6 +33,7 @@ if (mode === 'write') {
   assert.equal(s.money, 30 - 6 - 15, 'money survived');
   assert.ok(s.furniture.some((f: any) => f.kind === 'plant' && f.x === 11), 'placed furniture survived');
   assert.equal(s.deliveries.length + s.boxes.length, 1, 'pending delivery survived');
+  assert.equal(s.facade.paint, 1, 'storefront look survived');
   assert.deepEqual([s.players.persistaaa.x, s.players.persistaaa.zone], [12, 'cafe']);
   assert.deepEqual([s.players.persistbbb.x, s.players.persistbbb.zone], [30, 'street']);
   a.ws.close(); b.ws.close();

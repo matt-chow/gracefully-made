@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gracefully Made — v2 visual pilot</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #141322; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+    #hud { position: fixed; left: 12px; top: 10px; font: 12px/1.5 ui-monospace, monospace; color: #e9e4d8; background: #2a3150d0;
+      border: 2px solid #141322; padding: 6px 10px; border-radius: 6px; transition: opacity .6s; }
+    #hud b { color: #f0b75c; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="hud"></div>
+  <script type="module" src="/src/town/pilot.ts"></script>
+</body>
+</html>

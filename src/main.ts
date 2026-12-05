@@ -1,20 +1,23 @@
 /// <reference types="vite/client" />
-import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
+import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
-import { CharacterSpriteRenderer, iconsReady } from './sprites.ts';
-import type { Dir, Held, ServerMsg, State, ZoneId } from '../shared/state.ts';
-import { inRect, move, ZONES } from '../shared/world.ts';
-import { cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
+import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
+import { EMOTES, type Dir, type Held, type ServerMsg, type State, type ZoneId } from '../shared/state.ts';
+import { inRect, move, THEMED, type Themed, ZONES } from '../shared/world.ts';
+import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
-import { musicOn, setMood, startAudio, toggleMusic } from './audio.ts';
+import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
-import { sky, sortY, viewer } from './campusView.ts';
-import { stepTraffic, trafficProps } from './campusTraffic.ts';
-import { HUB } from '../shared/campusMap.ts';
+import { stepTraffic, walkerActors } from './campusTraffic.ts';
+import { doorRect, DOORS, HANGBOARD, STRAY_SPOTS } from '../shared/townMap.ts';
+import { drawScene, stepSky, type Actor } from './town/render.ts';
+import { hourNow, phaseAt, seasonNow, settings, weatherNow } from './settings.ts';
+import { initSettings } from './settingsPanel.ts';
+import { carActors, stepCars } from './town/traffic.ts';
 import { closeTablet, initTablet, openTablet, renderTablet, tabletOpen } from './tablet.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -34,6 +37,21 @@ if (import.meta.env.DEV) Object.assign(window, { me, state: () => S }); // poke 
 let cameFrom: Dir | null = null;
 type Remote = { x: number; y: number; tx: number; ty: number; zone: ZoneId; dir: Dir; moving: boolean };
 const remotes = new Map<string, Remote>();
+/** Emote bubbles by player id; they float up and fade over 3 s. */
+const emotes = new Map<string, { k: string; at: number }>();
+function emoteBubble(c: CanvasRenderingContext2D, id: string, x: number, y: number) {
+  const e = emotes.get(id), age = e ? (performance.now() - e.at) / 3000 : 1;
+  if (!e || age >= 1) return void emotes.delete(id);
+  c.save();
+  c.globalAlpha = Math.min(1, (1 - age) * 3);
+  c.font = '14px system-ui, sans-serif';
+  c.textAlign = 'center';
+  c.fillText(e.k, x, y - age * 10);
+  c.restore();
+}
+/** Sitting draws seated (and sipping, with a drink in hand); the server says who's in which seat. */
+const sitOpts = (pl: { seat?: string | null; held: Held | null }, moving: boolean) =>
+  pl.seat && !moving ? { sit: true, act: pl.held?.k === 'cup' ? 'drink' as const : null } : null;
 const keys = new Set<string>();
 let send: ReturnType<typeof connect> = () => {};
 
@@ -45,11 +63,14 @@ export function toast(msg: string) {
   setTimeout(() => d.remove(), 3300);
 }
 
+// dev screenshots only: ?zone=library starts you in that room (read now; the lobby rewrites the URL)
+const DEV_ZONE = import.meta.env.DEV ? new URLSearchParams(location.search).get('zone') as ZoneId | null : null;
 function onMsg(m: ServerMsg) {
   if (m.t === 'welcome') {
     S = m.s;
     const p = S.players[myId];
     Object.assign(me, { x: p.x, y: p.y, zone: p.zone, dir: p.dir });
+    if (DEV_ZONE && ZONES[DEV_ZONE]) Object.assign(me, { zone: DEV_ZONE, x: 12, y: 2.7, dir: 3 });
     $('hud').classList.remove('hidden');
     if (!localStorage.getItem('gm.help')) { toggleHelp(true); localStorage.setItem('gm.help', '1'); }
   } else if (m.t === 's') {
@@ -58,6 +79,7 @@ function onMsg(m: ServerMsg) {
   } else if (m.t === 'p') {
     remote(m.id, m.x, m.y, m.zone, m.dir).moving = m.moving;
   } else if (m.t === 'toast') toast(m.msg);
+  else if (m.t === 'emote') emotes.set(m.id, { k: m.k, at: performance.now() });
   else if (m.t === 'full') {
     $('lobby').classList.remove('hidden');
     $('lobby-err').textContent = 'That café already has two baristas. Try another code.';
@@ -79,6 +101,8 @@ let ambientNow = false, ambientOn = false;
 const wake = () => { lastInput = performance.now(); ambientOn = false; };
 const helpOpen = () => !$('help').classList.contains('hidden');
 const toggleHelp = (on = !helpOpen()) => $('help').classList.toggle('hidden', !on);
+const settingsOpen = () => !$('settings').classList.contains('hidden');
+const toggleSettings = (on = !settingsOpen()) => $('settings').classList.toggle('hidden', !on);
 addEventListener('pointerdown', wake);
 
 addEventListener('keydown', (e) => {
@@ -89,17 +113,23 @@ addEventListener('keydown', (e) => {
   wake();
   startAudio();
   if (k === 'i' && !wasAmbient) ambientOn = true;
-  if (k === 'escape') { closeTablet(); closeBook(); toggleHelp(false); build = null; }
+  if (k === 'escape') { closeTablet(); closeBook(); toggleHelp(false); toggleSettings(false); build = null; }
   if ((k === 't' || k === 'p') && S) tabletOpen() ? closeTablet() : openTablet();
   if (k === 'b' && S) bookOpen() ? closeBook() : openBook(S.drinks.at(-1));
   if (k === 'h' || k === '?') toggleHelp();
-  if (k === 'r' && build && !PICK.includes(build)) rot = (rot + 1) % 4;
+  const emote = EMOTES['zxcf'.indexOf(k)];
+  if (emote && S && !keys.has(k)) { send({ t: 'emote', k: emote }); emotes.set(myId, { k: emote, at: performance.now() }); }
+  if (k === 'v' && me.zone === 'street') viewpoint = (viewpoint + 2) % (DOORS.length + 1) - 1;
+  if (k === 'o') toggleSettings();
+  if (k === 'r' && build && !PICK.includes(build) && !FURNITURE[kindOf(build)].anchor) rot = (rot + 1) % 4;
+  if (k === 'alt') e.preventDefault(); // held for fine placement; don't let it focus the browser menu
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
   if (!keys.has(k) && S && (k === 'e' || k === ' ')) {
     e.preventDefault();
     const label = target(local(), myId)?.label;
     if (label === TABLET_LABEL) openTablet();
     else if (label === BOOK_LABEL) openBook();
+    else if (me.zone === 'cafe' && !label && trySit()) { /* sat down */ }
     else { syncPos(); send({ t: 'use' }); }
   }
   // Digits pick a hotbar slot; Shift+digit adds an add-on at the assembly bar.
@@ -116,6 +146,7 @@ const SPEED = 4.2;
 let lastSent = '';
 let sendTimer = 0;
 let fade = 0; // black fade after walking through a door
+let doorToast = 0;
 /** Which build cells take the piece's top-left corner; recomputed when the state or piece changes. */
 let fit: { s: unknown; key: string; cells: [number, number, boolean][] } = { s: null, key: '', cells: [] };
 /** Quarter turns for the piece being placed; R turns it. */
@@ -125,7 +156,7 @@ const PICK = ['sell', 'store', 'move'];
 const kindOf = (b: string) => b.replace('stored:', '');
 const mouse = { sx: -1, sy: -1, x: 0, y: 0 }; // screen px → world tiles (see toWorld)
 const view = { cx: 0, cy: 0, zoom: 1 };
-const lens = { x: 0, y: 0, zoom: 1, t: 0, zone: '' as ZoneId | '', open: false }; // camera centre (campus px when open), eased
+const lens = { x: 0, y: 0, t: 0, on: false }; // street camera (art px), eased
 
 canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy = e.clientY; });
 canvas.addEventListener('pointerdown', (e) => {
@@ -133,7 +164,9 @@ canvas.addEventListener('pointerdown', (e) => {
   toWorld();
   if (!S || !build || me.zone === 'street') return;
   if (PICK.includes(build)) {
-    const f = S.furniture.find((f) => f.zone === me.zone && inRect(furnRect(f), mouse.x, mouse.y));
+    // Small anchored pieces win over the table or wall under them; wall pieces are hit by their picture, not their footprint.
+    const hit = (f: State['furniture'][number]) => { const r = furnRect(f); return inRect(FURNITURE[f.kind].anchor === 'wall' ? { ...r, y: r.y - 1.2, h: r.h + 1.2 } : r, mouse.x, mouse.y); };
+    const f = S.furniture.filter((f) => f.zone === me.zone && hit(f)).sort((a, b) => +!FURNITURE[a.kind].anchor - +!FURNITURE[b.kind].anchor)[0];
     if (!f) return;
     send({ t: build === 'sell' ? 'sell' : 'store', id: f.id });
     // Moving = store it, then carry it on the cursor; Esc leaves it in storage.
@@ -151,12 +184,12 @@ function toWorld() {
   mouse.y = (mouse.sy / view.zoom + view.cy) / T;
 }
 
-/** Furniture snaps to the half-tile build grid, centred on the mouse. */
+/** Furniture snaps to the half-tile build grid (quarter tiles while Alt is held), centred on the mouse. */
 function ghost(kind: string) {
-  const d = furnRect({ kind, x: 0, y: 0, rot });
-  return { x: Math.round((mouse.x - d.w / 2) * 2) / 2, y: Math.round((mouse.y - d.h / 2) * 2) / 2 };
+  const d = furnRect({ kind, x: 0, y: 0, rot }), n = keys.has('alt') ? 4 : 2;
+  return { x: Math.round((mouse.x - d.w / 2) * n) / n, y: Math.round((mouse.y - d.h / 2) * n) / n };
 }
-const TOP = 3; // tiles of wall/sky visible above y=0
+const TOP = 4; // tiles of wall/sky visible above y=0
 
 function update(dt: number) {
   const k = (...ks: string[]) => ks.some((x) => keys.has(x));
@@ -180,7 +213,14 @@ function update(dt: number) {
     if (exit) {
       Object.assign(me, { zone: exit.to, x: exit.spawn.x, y: exit.spawn.y, dir: exit.dir });
       cameFrom = exit.dir;
-      fade = (zone === ZONES.cafe || zone === ZONES.street) && (exit.to === 'cafe' || exit.to === 'street') ? 0 : 1; // the hub doors are seamless
+      fade = 1;
+    }
+    // the other shopfronts are rooms of the café: say how to get in rather than walking through a wall
+    const door = me.zone === 'street' && DOORS.find((d) => d.zone !== 'cafe' && inRect(doorRect(d.x), me.x, me.y, 0.15));
+    if (door && dy < 0 && !(unlocked(S!, door.zone) && zone.exits.some((e) => e.to === door.zone)) && performance.now() - doorToast > 4000) {
+      doorToast = performance.now();
+      const z = door.zone as Themed;
+      toast(unlocked(S!, z) ? `${THEMED[z].name}: come in through the café` : `${THEMED[z].name} is closed. Unlock it for $${THEMED[z].price} inside the café`);
     }
   }
 
@@ -192,6 +232,17 @@ function update(dt: number) {
 
   sendTimer -= dt;
   if (sendTimer <= 0) syncPos();
+}
+
+/** E with nothing to use: sit on the nearest free seat within reach. */
+function trySit() {
+  const free = seats(S!).filter((st) => !seatTaken(S!, st.key, myId) && Math.hypot(st.x - me.x, st.y - me.y) < 1.4)
+    .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+  if (!free) return false;
+  syncPos();
+  send({ t: 'sit', key: free.key });
+  Object.assign(me, { x: free.x, y: free.y, dir: free.dir ?? me.dir });
+  return true;
 }
 
 /** Sends our position if it changed; also called right before "use" so the server sees where we're standing. */
@@ -214,7 +265,8 @@ function hud() {
   html('money', `$${Math.floor(S.money)}`);
   const inv = S.inv;
   html('extra-stats', `${S.test ? '<span class="stat" title="Test room: endless money and stock">🧪 Test</span>' : ''}<span class="stat" title="Attraction">✨ ${attraction(S)}</span><span class="stat" title="Cleanliness">🧽 ${Math.round(cleanliness(S) * 100)}%</span>`);
-  html('hud-right', `<span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.syrup} 🍵 ${inv.matcha} 🥤 ${inv.cups}</span>`
+  const h = hourNow(), clock = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+  html('hud-right', `<span class="stat" title="Local time (O for settings)">${settings.paused ? '⏸' : '🕒'} ${clock}</span><span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.syrup} 🍵 ${inv.matcha} 🍃 ${inv.tea} 🍂 ${inv.chai} 🥤 ${inv.cups}</span>`
     + `<span class="stat menu" title="Unlocked recipes">${S.drinks.map((d) => `${DRINKS[d].name} $${DRINKS[d].price}`).join(' · ')}</span>`);
   const s = local();
   const t = target(s, myId);
@@ -224,7 +276,7 @@ function hud() {
     const what = PICK.includes(build) ? `Click furniture to ${build} it`
       : build.startsWith('stored:') ? `Click to place ${FURNITURE[kindOf(build)].name} (from storage)`
       : `Click to place ${FURNITURE[build].name} (${FURNITURE[build].price})`;
-    html('prompt', me.zone !== 'street' ? `${what}${PICK.includes(build) ? '' : ' · <kbd>R</kbd> rotate'} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
+    html('prompt', me.zone !== 'street' ? `${what}${PICK.includes(build) ? '' : FURNITURE[kindOf(build)].anchor ? ` · goes on ${FURNITURE[kindOf(build)].anchor === 'wall' ? 'the back wall' : 'a table'} · <kbd>Alt</kbd> fine` : ' · <kbd>R</kbd> rotate · <kbd>Alt</kbd> fine'} · <kbd>Shift</kbd> keep going · <kbd>Esc</kbd> done` : 'Head inside to arrange furniture').classList.remove('hidden');
     return;
   }
   const pr = html('prompt', (held ? `<span class="held">Holding: ${heldName(held)}</span>` : '') + text.replace(/\[(\d)\]/g, '<kbd>⇧$1</kbd>'));
@@ -259,6 +311,57 @@ function hotbar() {
   }
 }
 
+// ───────── main street: the v2 renderer at whole-pixel zoom into an offscreen buffer ─────────
+const sbuf = document.createElement('canvas'), sb = sbuf.getContext('2d')!;
+/** V cycles the camera between shopfronts without moving anyone; walking hands it back to you. */
+let viewpoint = -1;
+
+function street(t: number, dpr: number) {
+  const s = S!, z = Math.max(1, Math.round(canvas.width / 640) + settings.zoom); // device px per art px
+  const vw = Math.ceil(canvas.width / z), vh = Math.ceil(canvas.height / z);
+  if (sbuf.width !== vw || sbuf.height !== vh) Object.assign(sbuf, { width: vw, height: vh });
+  const W = ZONES.street.w * T, H = ZONES.street.h * T;
+  const clamp = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  if (me.moving) viewpoint = -1;
+  const fx = viewpoint < 0 ? me.x : DOORS[viewpoint].x, fy = viewpoint < 0 ? me.y : me.y - 2;
+  const gx = clamp(fx * T - vw / 2, 0, W - vw), gy = clamp(fy * T - 20 - vh / 2, -T, H - vh);
+  const dt = Math.min(0.1, t - lens.t), k = 1 - Math.exp(-dt * 6);
+  if (!lens.on) Object.assign(lens, { x: gx, y: gy, on: true });
+  else lens.x += (gx - lens.x) * k, lens.y += (gy - lens.y) * k;
+  lens.t = t;
+  stepSky(phaseAt(hourNow()), weatherNow(), dt, seasonNow());
+  stepTraffic(s, t);
+
+  const actors: Actor[] = walkerActors(t, t);
+  const tags: [string, number, number, string][] = [];
+  const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
+  for (const [id, r] of remotes) if (r.zone === 'street' && s.players[id]?.online) people.push({ id, ...r });
+  for (const p of people) {
+    const pl = s.players[p.id];
+    if (!pl) continue;
+    actors.push({ x: p.x * T, y: p.y * T, draw: (c) => CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }) });
+    tags.push([pl.name, p.x * T, p.y * T - 50, p.id]);
+  }
+  for (const m of s.strays) {
+    const sp = STRAY_SPOTS[m.i];
+    if (sp) actors.push({ x: sp.x * T, y: (sp.y + 0.4) * T, draw: (c) => { prop(c, 'strayMug', sp.x * T, sp.y * T - sp.z); } });
+  }
+  actors.push({ x: HANGBOARD.x * T, y: HANGBOARD.y * T, draw: (c) => { prop(c, 'hangboard', HANGBOARD.x * T, HANGBOARD.y * T); } });
+  stepCars(dt, actors.slice());
+  actors.push(...carActors());
+  const cam = { x: Math.round(lens.x), y: Math.round(lens.y) };
+  drawScene(sb, { scene: 'street', cam, w: vw, h: vh, t, actors, open: (zz) => unlocked(s, zz), look: s.facade });
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sbuf, 0, 0, vw * z, vh * z);
+  // name tags at screen resolution so the text stays sharp
+  ctx.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z);
+  for (const [name, x, y, id] of tags) { label(ctx, name, x, y); emoteBubble(ctx, id, x, y - 12); }
+  Object.assign(view, { cx: cam.x, cy: cam.y, zoom: z / dpr });
+  toWorld();
+}
+
 function render(t: number) {
   if (!S) return;
   const dpr = devicePixelRatio || 1;
@@ -267,27 +370,14 @@ function render(t: number) {
     canvas.width = Math.round(cw * dpr);
     canvas.height = Math.round(ch * dpr);
   }
+  if (me.zone === 'street') { street(t, dpr); return overlays(); }
+  lens.on = false;
   const zone = ZONES[me.zone];
-  // The café and the campus are one world (the café sits inside the hub at HUB), so crossing the hub doors only
-  // tweens the camera: Interior Work Zoom ↔ Campus Stroll Zoom, with the hub's roof and glass fading over you.
-  const open = me.zone === 'cafe' || me.zone === 'street';
-  const off = me.zone === 'cafe' ? HUB : { x: 0, y: 0 };
-  // whole device pixels per world pixel keep the pixel art crisp (once the tween settles)
-  const zoomFor = (tw: number, th: number, min: number) => Math.max(1, Math.round(Math.max(min, Math.min(cw / (tw * T), ch / (th * T))) * dpr)) / dpr;
-  const work = zoomFor(20, 13, 1.4);
-  // shortcut: the stroll zoom is fractional (whole-pixel steps are too coarse to pull back on most screens), so sprites can shimmer a little outdoors; snap it to device pixels if that bothers anyone.
-  const goal = me.zone === 'street' ? Math.max(0.8, Math.min(cw / (30 * T), ch / (19 * T), work * 0.8)) : work;
+  // whole device pixels per world pixel keep the pixel art crisp
+  const zoom = Math.max(1, Math.round(Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T))) * dpr) + settings.zoom) / dpr;
+  const vw = cw / zoom, vh = ch / zoom;
   const cam = (p: number, view: number, size: number) => (size * T < view ? (size * T - view) / 2 : Math.min(Math.max(p * T - view / 2, 0), size * T - view));
-  const gw = cw / goal, gh = ch / goal; // where the camera is heading, as a centre in campus px
-  const gx = cam(me.x, gw, zone.w) + gw / 2 + off.x * T, gy = cam(me.y - 0.6 + TOP, gh, zone.h + TOP) - TOP * T + gh / 2 + off.y * T;
-  const dt = Math.min(0.1, t - lens.t), k = 1 - Math.exp(-dt * 5);
-  if (!open || lens.zone !== me.zone && !lens.open) Object.assign(lens, { x: gx, y: gy, zoom: goal });
-  else { lens.x += (gx - lens.x) * k; lens.y += (gy - lens.y) * k; lens.zoom = Math.abs(goal - lens.zoom) < 0.01 ? goal : lens.zoom + (goal - lens.zoom) * k; }
-  Object.assign(lens, { t, zone: me.zone, open });
-  const inside = me.zone === 'street' ? 1 : 0;
-  viewer.roof += (inside - viewer.roof) * k; viewer.glass += (inside - viewer.glass) * k;
-  const zoom = lens.zoom, vw = cw / zoom, vh = ch / zoom;
-  const cx = lens.x - vw / 2 - off.x * T, cy = lens.y - vh / 2 - off.y * T;
+  const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#2a1f1a';
@@ -297,36 +387,25 @@ function render(t: number) {
   toWorld();
 
   ctx.imageSmoothingEnabled = false;
-  Object.assign(viewer, { x: me.x + off.x, y: me.y + off.y });
-  if (open) stepTraffic(S, t);
-  if (me.zone === 'cafe') { // the campus carries on outside the café walls
+  // Unlocked side wings sit wall-to-wall with the café, so their doorways open onto the room.
+  if (me.zone === 'cafe') for (const [z, dx] of [['gym', -ZONES.cafe.w], ['lounge', ZONES.cafe.w]] as const) {
+    if (!unlocked(S, z)) continue;
     ctx.save();
-    ctx.translate(-HUB.x * T, -HUB.y * T);
-    drawGround(ctx, S, 'street', t);
-    for (const d of [...props(ctx, S, 'street', t), ...trafficProps(ctx, t, t)].sort((a, b) => a.y - b.y)) d.draw();
+    ctx.translate(dx * T, 0);
+    drawGround(ctx, S, z, t, 'cafe');
+    for (const d of [...props(ctx, S, z, t), ...furnitureProps(ctx, S, z, t)].sort((a, b) => a.y - b.y)) d.draw();
     ctx.restore();
-    // Unlocked side wings sit wall-to-wall with the café, so their doorways open onto the room, not the lawn.
-    // shortcut: the campus exterior still shows only the café's footprint for the hub, give HUB_POLY wing pads if someone notices from outside.
-    for (const [z, dx] of [['gym', -ZONES.cafe.w], ['lounge', ZONES.cafe.w]] as const) {
-      if (!unlocked(S, z)) continue;
-      ctx.save();
-      ctx.translate(dx * T, 0);
-      drawGround(ctx, S, z, t, 'cafe');
-      for (const d of [...props(ctx, S, z, t), ...furnitureProps(ctx, S, z, t)].sort((a, b) => a.y - b.y)) d.draw();
-      ctx.restore();
-    }
   }
   drawGround(ctx, S, me.zone, t);
   if (me.zone === 'cafe') drawStains(ctx, S);
   const list: Drawable[] = props(ctx, S, me.zone, t);
   if (me.zone === 'cafe') list.push(...cafeProps(ctx, S, t));
-  else if (me.zone !== 'street') list.push(...furnitureProps(ctx, S, me.zone, t));
-  else list.push(...trafficProps(ctx, t, t));
+  else list.push(...furnitureProps(ctx, S, me.zone, t));
   const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = S.players[p.id];
-    if (pl) list.push({ y: me.zone === 'street' ? sortY(p.x, p.y) : p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
+    if (pl) list.push({ y: p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held, act: me.zone === 'cafe' && !p.moving ? actAt(S!, p.x, p.y) : null, ...sitOpts(pl, p.moving) }); label(ctx, pl.name, p.x * T, p.y * T - 50); emoteBubble(ctx, p.id, p.x * T, p.y * T - 62); } });
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
@@ -335,8 +414,9 @@ function render(t: number) {
     spots.forEach(({ r, name }, i) => label(ctx, name, (r.x + r.w / 2) * T, r.y * T - (r.y < 2 ? 30 : 40) - (i % 2) * 11, '#ffd98a'));
   }
 
-  if (build && me.zone !== 'street') { // build grid over the walkable floor, each cell tinted by whether the piece fits there
-    const r = ZONES[me.zone].walk;
+  if (build) { // build grid over the walkable floor, each cell tinted by whether the piece fits there
+    const walk = ZONES[me.zone].walk, onWall = !PICK.includes(build) && FURNITURE[kindOf(build)].anchor === 'wall';
+    const r = onWall ? { x: walk.x, y: WALL_BAND.top, w: walk.w, h: WALL_BAND.bottom - WALL_BAND.top } : walk;
     if (!PICK.includes(build)) {
       const kind = kindOf(build), key = `${kind}/${me.zone}/${rot}`;
       if (fit.s !== S || fit.key !== key) {
@@ -352,7 +432,7 @@ function render(t: number) {
     for (let y = Math.ceil(r.y * 2) / 2; y <= r.y + r.h; y += 0.5) { ctx.moveTo(r.x * T, y * T + 0.5); ctx.lineTo((r.x + r.w) * T, y * T + 0.5); }
     ctx.stroke();
   }
-  if (build && !PICK.includes(build) && me.zone !== 'street' && mouse.sx >= 0) {
+  if (build && !PICK.includes(build) && mouse.sx >= 0) {
     const kind = kindOf(build), g = ghost(kind), d = furnRect({ kind, ...g, rot });
     ctx.globalAlpha = 0.65;
     drawPlaced(ctx, { kind, ...g, rot }, t);
@@ -361,14 +441,19 @@ function render(t: number) {
     ctx.fillRect(g.x * T, g.y * T, d.w * T, d.h * T);
   }
 
-  // 8-minute day/night cycle (felt more outdoors), plus a soft vignette while in ambience mode.
+  // the local clock tints indoors a little at night (the street lights itself in street())
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const night = Math.max(0, -Math.cos((S.time / 480) * Math.PI * 2)) * (me.zone === 'street' ? 0.32 : 0.14);
+  const night = Math.max(0, Math.cos((hourNow() / 24) * Math.PI * 2)) * 0.14;
   if (night > 0.01) {
     ctx.fillStyle = `rgba(24,28,70,${night})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  if (me.zone === 'street') sky(ctx, S, canvas.width, canvas.height, t);
+  overlays();
+}
+
+/** Ambience vignette and the door fade, over either renderer. */
+function overlays() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (ambientNow) {
     const g = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.3, canvas.width / 2, canvas.height / 2, canvas.height * 0.9);
     g.addColorStop(0, 'rgba(20,12,16,0)');
@@ -396,7 +481,8 @@ function frame(now: number) {
   hotbar();
   if (S) { renderTablet(S); renderBook(S); }
   // Don't fade the HUD out from under someone who's reading.
-  const amb = ambientOn || (now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen());
+  const amb = ambientOn || (settings.hudFade && now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen() && !settingsOpen());
+  setPlace(me.zone, me.x, weatherNow(), hourNow());
   if (amb !== ambientNow || me.zone !== moodZone) {
     ambientNow = amb;
     moodZone = me.zone;
@@ -421,6 +507,8 @@ lobby().then(({ code, name, look }) => {
   $('book-btn').onclick = () => (bookOpen() ? closeBook() : openBook(S?.drinks.at(-1)));
   $('help-btn').onclick = () => toggleHelp();
   $('help-close').onclick = () => toggleHelp(false);
+  $('settings-btn').onclick = () => toggleSettings();
+  initSettings(() => toggleSettings(false));
   $('reset-btn').onclick = () => {
     if (confirm('Reset this café for everyone? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.')) send({ t: 'reset' });
   };

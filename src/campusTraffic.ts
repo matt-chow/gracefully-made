@@ -1,17 +1,15 @@
-// Campus foot traffic: a client-local copy of the headless campus sim (campus/) paced to the café clock, drawn as
-// students walking the curved paths. Class-change waves come straight from the sim's own arrival model.
+// Main-street foot traffic: a client-local copy of the headless campus sim (campus/) paced to the café clock, drawn as
+// passers-by walking the sidewalks and crossings (townMap EDGE_PATHS). Class-change waves come straight from the sim's own arrival model.
 // shortcut: cosmetic and per-client (two players see different crowds), move the sim into the room DO if traffic ever matters to gameplay.
 import { absMinute, advanceMinutes, isExamWeek, newCampus, postFlyer, weekday } from '../campus/simulation.ts';
 import type { CampusState, NodeId, WingId } from '../campus/types.ts';
 import { unlocked } from '../shared/cafe.ts';
-import { EDGE_PATHS, type Pt } from '../shared/campusMap.ts';
+import { EDGE_PATHS, type Pt } from '../shared/townMap.ts';
 import type { State, ZoneId } from '../shared/state.ts';
 import { lookFor } from './cafeView.ts';
-import { campusLive } from './campusProps.ts';
-import { sortY } from './campusView.ts';
-import { T, type Ctx } from './draw.ts';
-import type { Drawable } from './scene.ts';
+import { T } from './draw.ts';
 import { CharacterSpriteRenderer } from './sprites.ts';
+import type { Actor } from './town/render.ts';
 
 const SPEED = 2.2; // tiles/s: an unhurried stroll, so a leg outlasts the few sim minutes it takes
 const MAX_WALKERS = 40;
@@ -68,14 +66,13 @@ export function stepTraffic(s: State, now: number) {
     }
     if (legs.size > 600) for (const id of legs.keys()) if (!sim.patrons.some((p) => p.id === id)) legs.delete(id);
   }
-  campusLive.flyers = sim.flyers;
-  campusLive.now = absMinute(sim);
 }
 
-export function trafficProps(c: Ctx, now: number, t: number): Drawable[] {
+/** Passers-by as y-sorted actors (px). */
+export function walkerActors(now: number, t: number): Actor[] {
   for (let i = walkers.length - 1; i >= 0; i--) if ((now - walkers[i].start) * SPEED > walkers[i].len) walkers.splice(i, 1);
   return walkers.map((w) => {
     const p = along(w.pts, (now - w.start) * SPEED);
-    return { y: sortY(p.x, p.y), draw: () => CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(w.seed), p.dir as 0, t + w.seed, true, { role: 'visitor', seed: w.seed }) };
+    return { x: p.x * T, y: p.y * T, draw: (c) => CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(w.seed), p.dir as 0, t + w.seed, true, { role: 'visitor', seed: w.seed }) };
   });
 }

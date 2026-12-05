@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { act, join, MAX_PLAYERS, reset, step, type Fx } from '../shared/sim.ts';
-import { loadState, ROOM_RE, type ClientMsg, type ServerMsg, type State } from '../shared/state.ts';
+import { EMOTES, loadState, ROOM_RE, type ClientMsg, type ServerMsg, type State } from '../shared/state.ts';
 import { tidyFurniture } from '../shared/shop.ts';
 
 interface Env { CAFE_ROOM: DurableObjectNamespace<CafeRoom> }
@@ -54,6 +54,7 @@ export class CafeRoom extends DurableObject<Env> {
     const id = idOf(ws);
     if (!id) return;
     if (m.t === 'reset') return this.reset();
+    if (m.t === 'emote') { if (EMOTES.includes(m.k)) this.broadcast({ t: 'emote', id, k: m.k }, ws); return; } // cosmetic relay, not saved
     const fx: Fx = { toasts: [] };
     act(this.s, id, m, fx);
     if (m.t === 'pos') {

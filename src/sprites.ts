@@ -5,7 +5,7 @@ import { HAIRS, PANTS, SHIRTS, SKINS, type Dir, type Held, type Look } from '../
 import type { Ctx } from './draw.ts';
 
 type Rect4 = [number, number, number, number];
-interface Atlas { img: HTMLImageElement; map: { sprites: Record<string, Rect4>; origin?: [number, number]; hand?: [number, number][][] } | null }
+interface Atlas { img: HTMLImageElement; map: { sprites: Record<string, Rect4>; anchors?: Record<string, [number, number]>; origin?: [number, number]; hand?: [number, number][][] } | null }
 
 // Node tests import the client modules too; there the atlases simply never become ready.
 function load(name: string): Atlas {
@@ -15,9 +15,67 @@ function load(name: string): Atlas {
   fetch(`/assets/${name}.json`).then((r) => r.json()).then((m) => (a.map = m), () => {});
   return a;
 }
-const A = { icons: load('icons'), chars: load('chars'), tiles: load('tiles'), props: load('props') };
+const A = { icons: load('icons'), chars: load('chars'), tiles: load('tiles'), props: load('props'), env: load('env') };
 const ready = (a: Atlas) => !!a.map && a.img.complete && a.img.naturalWidth > 0;
 export const iconsReady = () => ready(A.icons);
+export const envReady = () => ready(A.env);
+
+/** v2 environment sprite `name` with its ground anchor at (x, y); `flip` mirrors it about the anchor. */
+export function env(c: Ctx, name: string, x: number, y: number, flip = false) {
+  const r = A.env.map?.sprites[name];
+  if (!r || !ready(A.env)) return false;
+  const [ax, ay] = A.env.map!.anchors?.[name] ?? [r[2] >> 1, r[3]];
+  if (!flip) return spr(c, A.env, name, x - ax, y - ay);
+  c.save();
+  c.translate(Math.round(x), 0);
+  c.scale(-1, 1);
+  spr(c, A.env, name, -ax, y - ay);
+  c.restore();
+  return true;
+}
+const tints = new Map<string, HTMLCanvasElement>();
+/** env sprite `name` (anchored like env()) with its pixels within ±28° of hue `from` moved to hue `to`, or greyed when
+ *  `to` < 0. Saturation and lightness are kept, so the shading ramp survives. Built once per combination. */
+export function envTint(c: Ctx, name: string, x: number, y: number, from: number, to: number) {
+  const r = A.env.map?.sprites[name];
+  if (to === from || !r || !ready(A.env)) return env(c, name, x, y);
+  const key = `${name}/${from}/${to}`;
+  let cv = tints.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    Object.assign(cv, { width: r[2], height: r[3] });
+    const g = cv.getContext('2d')!;
+    g.drawImage(A.env.img, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
+    const img = g.getImageData(0, 0, r[2], r[3]), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const [h, s, l] = hsl(d[i], d[i + 1], d[i + 2]), off = ((h - from + 540) % 360) - 180;
+      if (!d[i + 3] || s < 0.12 || Math.abs(off) > 28) continue;
+      [d[i], d[i + 1], d[i + 2]] = rgb(to < 0 ? h : (to + off + 360) % 360, to < 0 ? s * 0.1 : s, l);
+    }
+    g.putImageData(img, 0, 0);
+    tints.set(key, cv);
+  }
+  const [ax, ay] = A.env.map!.anchors?.[name] ?? [r[2] >> 1, r[3]];
+  c.drawImage(cv, Math.round(x - ax), Math.round(y - ay));
+  return true;
+}
+function hsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function rgb(h: number, s: number, l: number): [number, number, number] {
+  const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return [f(0), f(8), f(4)];
+}
+/** Size of env sprite `name` (0×0 until loaded or if missing). */
+export const envSize = (name: string) => { const r = A.env.map?.sprites[name]; return r ? { w: r[2], h: r[3] } : { w: 0, h: 0 }; };
+/** env sprite `name` with its top-left at (x, y) (ground tiles and decals). */
+export const envTL = (c: Ctx, name: string, x: number, y: number) => spr(c, A.env, name, x, y);
 
 /** Draws atlas sprite `name` with its top-left at (x, y), optionally scaled to w×h. */
 function spr(c: Ctx, a: Atlas, name: string, x: number, y: number, w?: number, h?: number) {
@@ -47,10 +105,17 @@ export function band(c: Ctx, name: string, x: number, y: number, w: number, h: n
   return true;
 }
 
+const DRINK_ICON: Record<string, string> = {
+  espresso: 'espresso', latte: 'latte', americano: 'americano', cappuccino: 'cappuccino', mocha: 'mocha', matcha: 'matcha', coldbrew: 'iced',
+  tea: 'earlGrey', chai: 'chaiLatte', londonFog: 'londonFog', icedCaramel: 'icedCaramel',
+};
 export function iconFor(h: Held) {
   if (h.k === 'mugs') return 'dirtyMug';
   if (h.k === 'grounds') return 'grounds';
   const p = h.parts, d = drinkFor(p);
+  const own = d && DRINK_ICON[d];
+  if (own) return own;
+  if (p.includes('tea')) return 'earlGrey';
   if (p.includes('ice')) return 'iced';
   if (p.includes('matcha')) return 'matcha';
   if (d === 'espresso' || d === 'americano' || (p.includes('espresso') && !p.includes('milk'))) return 'espresso';
@@ -104,7 +169,8 @@ export function car(c: Ctx, i: number, x: number, y: number, left: boolean) {
 // ───────── CharacterSpriteRenderer: players, staff and visitors share one layered rig ─────────
 
 export type Role = 'player' | 'barista' | 'cleaner' | 'visitor';
-const CELL_W = 32, CELL_H = 40, FRAMES = 5;
+const CELL_W = 32, CELL_H = 40;
+const frames = () => (A.chars.map as { frames?: number } | undefined)?.frames ?? 5;
 const GARMENTS = ['hoodie', 'jacket', 'sweater'];
 // Off-palette colours (old saves, hand-edited looks) fall back to the first swatch.
 const idx = (a: readonly string[], v: string) => Math.max(0, a.indexOf(v));
@@ -128,7 +194,7 @@ function rig(look: Look, role: Role, seed: number, persona = '') {
   let cv = rigs.get(key);
   if (!cv) {
     cv = document.createElement('canvas');
-    cv.width = CELL_W * FRAMES * 4;
+    cv.width = CELL_W * frames() * 4;
     cv.height = CELL_H;
     const g = cv.getContext('2d')!;
     for (const l of layers) if (l) spr(g, A.chars, l, 0, 0);
@@ -137,20 +203,59 @@ function rig(look: Look, role: Role, seed: number, persona = '') {
   return cv;
 }
 
-export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean; persona?: string }
+/** craft: hands busy at a station · clean: scrubbing · drink: sips now and then (seated). */
+export type Act = 'craft' | 'clean' | 'drink';
+export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean; persona?: string; act?: Act | null }
 
 export const CharacterSpriteRenderer = {
   /** Character standing (or sitting) with feet at (x, y), plus its held item in hand. */
   draw(c: Ctx, x: number, y: number, look: Look, dir: Dir, t: number, moving: boolean, o: CharOpts) {
     if (!ready(A.chars)) return false;
-    const frame = o.sit ? 4 : moving ? Math.floor(t * 8) % 4 : 0;
+    const F = frames(), rich = F > 5, ph = t + (o.seed ?? 0) * 0.37; // phase-shift so a crowd doesn't move in lockstep
+    const frame = !rich ? (o.sit ? 4 : moving ? Math.floor(t * 8) % 4 : 0)
+      : o.sit ? (o.act === 'drink' && ph % 5 < 1.2 ? 10 : 4)
+      : moving ? Math.floor(t * 8) % 4
+      : o.act === 'craft' ? 6 + (Math.floor(ph * 4) % 2)
+      : o.act === 'clean' ? 8 + (Math.floor(ph * 5) % 2)
+      : ph % 3 < 1.5 ? 0 : 5; // breathing
     const [ox, oy] = A.chars.map!.origin ?? [16, 37];
     const left = Math.round(x) - ox, top = Math.round(y) - oy;
     const [hx, hy] = A.chars.map!.hand?.[dir][frame] ?? [16, 28];
     const item = () => o.held && icon(c, iconFor(o.held), left + hx - 8, top + hy - 14, 16);
     if (dir === 3) item(); // facing away: the item is tucked behind the body
-    c.drawImage(rig(look, o.role, o.seed ?? 0, o.persona), (dir * FRAMES + frame) * CELL_W, 0, CELL_W, CELL_H, left, top, CELL_W, CELL_H);
+    c.drawImage(rig(look, o.role, o.seed ?? 0, o.persona), (dir * F + frame) * CELL_W, 0, CELL_W, CELL_H, left, top, CELL_W, CELL_H);
     if (dir !== 3) item();
     return true;
   },
 };
+
+/** Fills a world-px rect with env sprite `name` repeated (rows sy..sy+sh of it only, if given), anchored at the rect's
+ *  top-left so walls and floors line up. False until the env atlas has loaded. */
+export function envFill(c: Ctx, name: string, x: number, y: number, w: number, h: number, sy = 0, sh?: number) {
+  const r = A.env.map?.sprites[name];
+  if (!r || !ready(A.env)) return false;
+  const rows = sh ?? r[3] - sy, key = `env:${name}:${sy}:${rows}`;
+  let p = patterns.get(key);
+  if (!p) {
+    const cv = document.createElement('canvas');
+    cv.width = r[2];
+    cv.height = rows;
+    cv.getContext('2d')!.drawImage(A.env.img, r[0], r[1] + sy, r[2], rows, 0, 0, r[2], rows);
+    patterns.set(key, (p = c.createPattern(cv, 'repeat')!));
+  }
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  c.fillStyle = p;
+  c.fillRect(0, 0, Math.round(w), Math.round(h));
+  c.restore();
+  return true;
+}
+
+/** A counter slab: v2 counter top (depth d) over a counter front squashed to height h (its lip and foot rail kept). */
+export function slab(c: Ctx, x: number, y: number, w: number, d: number, h: number) {
+  if (!envFill(c, 'counterTop', x, y - h, w, d)) return false;
+  const rail = 6, front = envSize('counterFront').h;
+  envFill(c, 'counterFront', x, y + d - h, w, h - rail, 0, h - rail);
+  envFill(c, 'counterFront', x, y + d - rail, w, rail, front - rail, rail);
+  return true;
+}

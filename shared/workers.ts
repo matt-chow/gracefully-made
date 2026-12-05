@@ -1,6 +1,6 @@
 // Hired help. Each worker walks a todo list of jobs; when it's empty they look for something to do.
 // They never compete with players for station timers: a barista's drink is "made" by visiting the stations.
-import { DRINKS, FURNITURE, furnRect, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
+import { ADDONS, DRINKS, FURNITURE, furnRect, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
 import type { Guest, Job, State, Supply, Worker } from './state.ts';
 
 const SPEED = 1.6;
@@ -94,17 +94,18 @@ function unclaimedOrder(s: State): Guest | undefined {
 function recipe(s: State, drink: string): Job[] | null {
   const parts = DRINKS[drink].parts;
   const need: Partial<Record<Supply, number>> = { cups: 1 };
-  if (parts.includes('espresso') || parts.includes('coldbrew')) need.beans = 1;
-  if (parts.includes('milk')) need.milk = 1;
-  if (parts.includes('choc')) need.syrup = 1;
-  if (parts.includes('matcha')) need.matcha = 1;
+  for (const p of parts) {
+    const use = ({ espresso: 'beans', milk: 'milk', tea: 'tea' } as Record<string, Supply>)[p] ?? ADDONS[p]?.use;
+    if (use) need[use] = (need[use] ?? 0) + 1;
+  }
   if (Object.entries(need).some(([k, n]) => s.inv[k as Supply] < n!)) return null;
   for (const [k, n] of Object.entries(need)) s.inv[k as Supply] -= n!;
   const jobs: Job[] = [{ k: 'carry', ...at('cups'), secs: 1 }];
+  if (parts.includes('tea')) jobs.push({ k: 'carry', ...at('kettle'), secs: 4, part: 'tea' });
   if (parts.includes('espresso')) jobs.push({ k: 'carry', ...at('grinder'), secs: 3 }, { k: 'carry', ...at('espresso'), secs: 5, part: 'espresso' });
   if (parts.includes('milk')) jobs.push({ k: 'carry', ...at('steamer'), secs: 3, part: 'milk' });
   if (parts.includes('foam')) jobs.push({ k: 'carry', ...at('steamer'), secs: 2.5, part: 'foam' });
-  const extras = parts.filter((p) => !['espresso', 'milk', 'foam'].includes(p));
+  const extras = parts.filter((p) => !['espresso', 'milk', 'foam', 'tea'].includes(p));
   if (extras.length) jobs.push({ k: 'carry', ...at('assembly'), secs: 2 + extras.length, part: extras.join(',') });
   jobs.push({ k: 'serve', ...BEHIND_PICKUP, secs: 0.5, drink });
   return jobs;

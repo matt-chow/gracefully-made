@@ -1,10 +1,14 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { BACK, BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
 import { cleanerRole } from '../shared/workers.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
-import { band, CharacterSpriteRenderer, icon, iconFor, prop } from './sprites.ts';
+import { band, CharacterSpriteRenderer, env, icon, iconFor, prop, slab, type Act } from './sprites.ts';
+
+/** A player standing at a station that's running works it with their hands. */
+export const actAt = (s: State, x: number, y: number): Act | null =>
+  STATIONS.some((st) => s.st[st.kind]?.t > 0 && x > st.r.x - 0.6 && x < st.r.x + st.r.w + 0.6 && y < st.r.y + st.r.h + 1.4) ? 'craft' : null;
 
 const looks = new Map<number, Look>();
 export const lookFor = (seed: number) => looks.get(seed) ?? (looks.set(seed, randomLook(rng(seed))), looks.get(seed)!);
@@ -24,7 +28,7 @@ function smooth(e: { id: number; x: number; y: number }, t: number) {
   g.y = g.fy + (g.ty - g.fy) * k;
   return { x: g.x, y: g.y, moving: k < 1 };
 }
-const STATION_H = 0.75 * T;
+const STATION_H = 0.75 * T, CH = 0.85 * T; // back-counter and front-counter heights
 
 export function drawStains(c: Ctx, s: State) {
   for (const st of s.stains) {
@@ -38,6 +42,10 @@ export function drawStains(c: Ctx, s: State) {
 
 export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
   const out: Drawable[] = [];
+  // one continuous back counter under the machines (and the gaps between them), sink run included
+  out.push({ y: 1.89, draw: () => { for (const r of BACK) slab(c, r.x * T, r.y * T, r.w * T, r.h * T, STATION_H); } });
+  // cups parked on the back counter sit on its surface, in front of the machines
+  out.push({ y: 1.91, draw: () => { for (const cup of s.counter) if (cup.y !== undefined) drawCup(c, cup.x * T, (cup.y + 0.55) * T - STATION_H, cup.parts); } });
   for (const st of STATIONS) {
     if (!hasStation(s, st.kind)) continue;
     const { r, kind } = st;
@@ -56,8 +64,8 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const to = w.path[0], p = smooth(w, t);
     const dir = to ? (Math.abs(to.x - w.x) > Math.abs(to.y - w.y) ? (to.x < w.x ? 1 : 2) : to.y < w.y ? 3 : 0) : w.y < 4 ? 3 : 0;
     out.push({ y: p.y, draw: () => {
-      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(w.seed), dir, t + w.id, !!to || p.moving, { role: w.kind === 'barista' ? 'barista' : 'cleaner', held: w.held });
-      const job = w.todo[0];
+      const job = w.todo[0], busy = !to && !p.moving && !!job && w.t > 0 && job.k !== 'idle';
+      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(w.seed), dir, t + w.id, !!to || p.moving, { role: w.kind === 'barista' ? 'barista' : 'cleaner', held: w.held, act: busy ? (w.kind === 'barista' ? 'craft' : 'clean') : null });
       if (job && job.secs > 0 && w.t > 0 && job.k !== 'idle') ring(c, p.x * T, p.y * T - 64, w.t / job.secs, JOB_ICON[job.k === 'carry' ? (job.part ?? 'carry') : job.k] ?? 'cups');
       else label(c, w.kind === 'barista' ? 'Barista' : { dishes: 'Dishwasher', floors: 'Janitor', both: 'Cleaner' }[cleanerRole(s, w)], p.x * T, p.y * T - 50, '#e9dcc0');
     } });
@@ -69,7 +77,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     const dir = to ? (Math.abs(to.x - g.x) > Math.abs(to.y - g.y) ? (to.x < g.x ? 1 : 2) : to.y < g.y ? 3 : 0) : g.seat && g.st === 'drink' ? (seatFacing(s, g.seat) ?? 0) : 3;
     out.push({ y: p.y, draw: () => {
       const sipping = g.st === 'drink' && !moving, holding = sipping || (g.togo && g.st === 'leave');
-      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null, persona: persona(g.seed) });
+      CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, act: 'drink', held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null, persona: persona(g.seed) });
       if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!);
       if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, p.x * T, p.y * T - 50, null);
     } });
@@ -78,15 +86,21 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
 }
 
 export function furnitureProps(c: Ctx, s: State, zone: ZoneId, t: number): Drawable[] {
+  const tops = s.furniture.filter((f) => f.zone === zone && surface(f.kind)).map(furnRect);
   return s.furniture.filter((f) => f.zone === zone).map((f) => {
-    const r = furnRect(f);
-    return { y: FURNITURE[f.kind].floor ? -99 : r.y + r.h, draw: () => drawPlaced(c, f, t) };
+    const r = furnRect(f), d = FURNITURE[f.kind];
+    // Table pieces sort just in front of the table they stand on; wall pieces behind everything on the floor.
+    const host = d.anchor === 'table' ? tops.find((o) => r.x >= o.x && r.x < o.x + o.w && r.y >= o.y && r.y < o.y + o.h) : undefined;
+    return { y: d.floor ? -99 : d.anchor === 'wall' ? -50 : host ? host.y + host.h + 0.01 : r.y + r.h, draw: () => drawPlaced(c, f, t) };
   });
 }
 
 /** A piece in its footprint, turned: a quarter turn rotates the sprite, a half turn mirrors it (never upside down). */
+const TABLE_TOP = 14;
 export function drawPlaced(c: Ctx, f: { kind: string; x: number; y: number; rot?: number }, t: number) {
   const d = FURNITURE[f.kind], r = furnRect(f), rot = (f.rot ?? 0) % 4;
+  // A table piece stands on the table top, which is drawn TABLE_TOP px above the footprint.
+  if (d.sprite) return void env(c, d.sprite, (r.x + r.w / 2) * T, (r.y + r.h) * T - (d.anchor === 'table' ? TABLE_TOP : 0));
   if (!rot) return drawFurniture(c, f.kind, r.x * T, r.y * T, d.w * T, d.h * T, t);
   c.save();
   c.translate((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
@@ -100,6 +114,8 @@ const seatFacing = (s: State, key: string) => {
   return seat ? (seat.dir ?? ((seat.x < seat.mug.x ? 2 : 1) as 1 | 2)) : null;
 };
 
+/** v2 sprites for the machines that have one so far. */
+const V2_MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espressoMachine', kettle: 'teaKettle' };
 const MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espresso', steamer: 'steamer', assembly: 'assemblyBar', sink: 'sink', dishReturn: 'dishRack' };
 
 function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: number, d: number, t: number) {
@@ -108,12 +124,11 @@ function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: num
     prop(c, 'trash', x + w / 2, y + d);
     return timer(c, st, x + w / 2, y, t, kind);
   }
-  box(c, x, y, w, d, STATION_H, TOP, FRONT);
-  band(c, 'counterFront', x, y + d, w, STATION_H);
+  if (!slab(c, x, y, w, d, STATION_H)) { box(c, x, y, w, d, STATION_H, TOP, FRONT); band(c, 'counterFront', x, y + d, w, STATION_H); }
   const top = y - STATION_H; // y of the counter surface's back edge
   const cx = x + w / 2, sy = top + d * 0.6; // where things stand on the surface
   const busy = st.t > 0;
-  prop(c, MACHINES[kind], cx, sy);
+  if (!env(c, V2_MACHINES[kind] ?? '', cx, sy)) prop(c, MACHINES[kind], cx, sy);
   // live state drawn over the machine sprites
   if (kind === 'grinder' && st.ready) portafilter(c, cx, sy + 2);
   if (kind === 'espresso') {
@@ -128,7 +143,7 @@ function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: num
 /** What each machine is working on, shown inside its timer. */
 const STATION_ICON: Record<string, (st: Station) => string> = {
   cups: () => 'emptyCup', grinder: () => 'grounds', espresso: (st) => (st.cup ? 'espresso' : 'portafilter'), steamer: () => 'steamedMilk',
-  assembly: () => 'latte', trash: () => 'dirtyDishes', sink: () => 'mug', dishReturn: () => 'dirtyMug',
+  assembly: () => 'latte', trash: () => 'dirtyDishes', sink: () => 'mug', dishReturn: () => 'dirtyMug', kettle: () => 'earlGrey',
 };
 const JOB_ICON: Record<string, string> = { order: 'cups', wash: 'sponge', sink: 'dirtyMug', mug: 'dirtyMug', stain: 'mop', wipe: 'sponge', serve: 'latte', espresso: 'espresso', milk: 'steamedMilk', carry: 'emptyCup' };
 
@@ -175,16 +190,16 @@ function bubbles(c: Ctx, x: number, y: number, t: number) {
 function counter(c: Ctx, s: State) {
   ink(c);
   const { x, y, w, h } = COUNTER;
-  box(c, x * T, y * T, w * T, h * T, 0.85 * T, '#e9dcc0', '#7a4f33');
-  band(c, 'counterFront', x * T, (y + h) * T, w * T, 0.85 * T);
+  if (!slab(c, x * T, y * T, w * T, h * T, CH)) { box(c, x * T, y * T, w * T, h * T, CH, '#e9dcc0', '#7a4f33'); band(c, 'counterFront', x * T, (y + h) * T, w * T, CH); }
   // pickup mat along the front edge, where waiting guests collect their drinks
-  const py = (PICKUP.y + PICKUP.h) * T - 0.85 * T;
+  const py = (PICKUP.y + PICKUP.h) * T - CH;
   rr(c, PICKUP.x * T + 4, py - 0.42 * T, PICKUP.w * T - 8, 0.36 * T, 3, '#4f7a5a');
   label(c, 'PICKUP', (PICKUP.x + PICKUP.w / 2) * T, py + 0.62 * T, '#f4ead5');
-  for (const cup of s.counter) drawCup(c, cup.x * T, (y + 0.45) * T - 0.85 * T, cup.parts);
-  prop(c, 'register', (REGISTER.x + REGISTER.w / 2) * T, REGISTER.y * T - 0.85 * T + 14);
-  prop(c, 'tablet', (TABLET.x + TABLET.w / 2) * T, TABLET.y * T - 0.85 * T + 2);
-  prop(c, 'recipeBook', (BOOK.x + BOOK.w / 2) * T, BOOK.y * T - 0.85 * T + 2);
+  for (const cup of s.counter) if (cup.y === undefined) drawCup(c, cup.x * T, (y + 0.45) * T - CH, cup.parts);
+  const rx = (REGISTER.x + REGISTER.w / 2) * T, ry = REGISTER.y * T - CH + 14;
+  if (!env(c, 'register', rx, ry)) prop(c, 'register', rx, ry);
+  prop(c, 'tablet', (TABLET.x + TABLET.w / 2) * T, TABLET.y * T - CH + 2);
+  prop(c, 'recipeBook', (BOOK.x + BOOK.w / 2) * T, BOOK.y * T - CH + 2);
 }
 
 export function drawFurniture(c: Ctx, kind: string, x: number, y: number, w: number, d: number, t: number) {
@@ -216,13 +231,7 @@ function portafilter(c: Ctx, x: number, y: number) {
 }
 
 export function drawCup(c: Ctx, x: number, y: number, parts: string[]) {
-  ink(c);
-  const d = drinkFor(parts);
-  rr(c, x - 5, y - 12, 10, 12, 2, '#f4ead5');
-  rr(c, x - 5, y - 8, 10, 4, 0, '#a46f44');
-  const fill = d ? DRINKS[d].color : parts.includes('matcha') ? '#8db36a' : parts.includes('espresso') || parts.includes('coldbrew') ? '#4a2a18' : parts.includes('milk') ? '#efe4cc' : null;
-  if (fill) { c.fillStyle = parts.includes('foam') ? '#fffaf0' : fill; c.fillRect(x - 3, y - 11, 6, 2); }
-  if (parts.includes('ice')) { c.fillStyle = '#a9d0de'; c.fillRect(x - 3, y - 14, 3, 3); c.fillRect(x + 1, y - 13, 3, 3); }
+  icon(c, iconFor({ k: 'cup', parts }), x - 8, y - 15, 16); // the same per-drink art as the hotbar
 }
 
 /** 32×32 inventory icon for the hotbar. */
