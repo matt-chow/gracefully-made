@@ -42,7 +42,7 @@ const WALL = WALL_H * T;
 
 function cafe(c: Ctx, _s: State, _t: number) {
   const z = ZONES.cafe, W = z.w * T, H = z.h * T;
-  if (!envFill(c, floorTile(_s, 'cafe') ?? 'floorOak', T, T, W - 2 * T, H - 2 * T)) { c.fillStyle = planks(c, '#b07a4c', '#a46f44'); c.fillRect(T, T, W - 2 * T, H - 2 * T); }
+  if (!envFill(c, floorTile(_s, 'cafe') ?? 'floor/oakPlank', T, T, W - 2 * T, H - 2 * T)) { c.fillStyle = planks(c, '#b07a4c', '#a46f44'); c.fillRect(T, T, W - 2 * T, H - 2 * T); }
   envFill(c, 'floorChecker', T, T, (COUNTER.x + COUNTER.w - 1) * T, (COUNTER.y + COUNTER.h - 1) * T); // tiled floor behind the bar
   env(c, 'doorMat', W / 2, (z.h - 1) * T);
   nook(c);

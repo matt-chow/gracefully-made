@@ -127,7 +127,7 @@ export const FACADE = {
   patio: ['Bistro sets', 'Benches & flowers'],
 };
 /** Flooring anyone can lay in any indoor room; 0 keeps the room's own. The client maps each to a floor tile. */
-export const FLOORS = ['Room default', 'Oak herringbone', 'Walnut herringbone', 'Green & cream tile', 'Terracotta tile', 'Marble', 'Library boards', 'Lounge carpet'];
+export const FLOORS = ['Room default', 'Oak herringbone', 'Walnut herringbone', 'Green & cream tile', 'Terracotta tile', 'Marble', 'Library boards', 'Lounge carpet', 'Wide oak planks', 'Pale ash planks', 'Slate flags'];
 /** Emotes anyone can pop over their head (Z X C F); relayed, never saved. */
 export const EMOTES = ['👋', '❤️', '😄', '☕'];
 export const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];

@@ -26,7 +26,7 @@ const DRESS: Record<Themed, [string, number, number][]> = {
 };
 
 /** The floor tile a room's chosen flooring uses (null: the room's own). Indexes line up with FLOORS. */
-const FLOOR_TILES = [null, 'floorOak', 'floor/walnut', 'floorChecker', 'floor/terracotta', 'floor/marble', 'floor/library', 'floor/lounge'];
+const FLOOR_TILES = [null, 'floorOak', 'floor/walnut', 'floorChecker', 'floor/terracotta', 'floor/marble', 'floor/library', 'floor/lounge', 'floor/oakPlank', 'floor/ash', 'floor/slate'];
 export const floorTile = (s: State, zone: ZoneId) => FLOOR_TILES[s.floors?.[zone] ?? 0] ?? null;
 
 export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo?: ZoneId) {

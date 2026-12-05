@@ -1,7 +1,7 @@
 import { image, px, rect, ellipse, polygon, line, seeded, selSprite } from '../pixel.mjs';
 import {
   BRASS, BRICK, CERAMIC, CHROME, COFFEE, CREAM, FOLIAGE, GLASS, GLINT, IRON,
-  LEATHER, LIMESTONE, MARBLE, OAK, SHOPFRONT_GREEN as GREEN, VERDIGRIS, WALNUT, WARM_LIGHT,
+  LEATHER, LIMESTONE, MARBLE, OAK, SHOPFRONT_GREEN as GREEN, SLATE, VERDIGRIS, WALNUT, WARM_LIGHT,
 } from './palette.mjs';
 
 export const art = [];
@@ -42,11 +42,11 @@ const herringbone = (name, WOOD, seed) => tile(name, 32, 32, img => {
       if (phase !== 0 && phase !== 4) continue;
       const horizontal = phase === 0;
       const base = random() < 0.22 ? 2 : 3;
-      const grain = 3 + Math.floor(random() * 5);
+      const grain = random() < 0.35 ? 3 + Math.floor(random() * 5) : 99; // only the odd board shows a grain streak
       for (let across = 0; across < 4; across++) {
         for (let along = 0; along < 16; along++) {
           let shade = base;
-          if (across === (horizontal ? 0 : 1) && along > 1 && along < 10) shade++;
+          if (across === (horizontal ? 0 : 1) && along > 2 && along < 7) shade++;
           if (along === 15 || across === 3) shade = base - 1;
           if (across === 2 && along >= grain && along < grain + 4 && base === 3) shade = 2;
           const x = (col * 4 + (horizontal ? along : across)) % 32;
@@ -59,6 +59,30 @@ const herringbone = (name, WOOD, seed) => tile(name, 32, 32, img => {
 });
 herringbone('floorOak', OAK, 921);
 herringbone('floor/walnut', WALNUT, 377);
+
+/** Wide boards in long staggered runs: few seams and a narrow tonal range, so the room reads calm under furniture. */
+const planks = (name, WOOD, seed) => tile(name, 64, 32, img => {
+  const random = seeded(seed);
+  for (let row = 0; row < 4; row++) {
+    const y = row * 8, seam = (row * 37 + 11) % 64;
+    for (let x = 0; x < 64; x++) for (let dy = 0; dy < 8; dy++) px(img, x, y + dy, WOOD[dy === 7 ? 2 : 3]);
+    line(img, seam, y, seam, y + 6, WOOD[2]);
+    // a faint long grain line on some boards
+    if (random() < 0.6) { const gx = (seam + 8 + Math.floor(random() * 20)) % 64; line(img, gx, y + 3, Math.min(63, gx + 10), y + 3, WOOD[2]); }
+  }
+});
+planks('floor/oakPlank', OAK, 140);
+planks('floor/ash', ['#6b5a4e', '#9a8470', '#c2aa8c', '#d6c09f', '#e6d6b8'], 141);
+
+// Honed slate flags in a running bond, cool and quiet.
+tile('floor/slate', 32, 32, img => {
+  const random = seeded(77);
+  rect(img, 0, 0, 32, 32, SLATE[1]);
+  for (let y = 0; y < 32; y += 16) for (let x = (y / 16) * 8; x < 40; x += 16) {
+    const s = random() < 0.35 ? 2 : 3;
+    for (let dy = 0; dy < 15; dy++) for (let dx = 0; dx < 15; dx++) px(img, (x + dx) % 32, y + dy, dy === 0 ? SLATE[4] : SLATE[s]);
+  }
+});
 
 // Square quarry tiles in fired-clay reds, each lit top-left with a dark grout line.
 tile('floor/terracotta', 32, 32, img => {
