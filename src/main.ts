@@ -511,6 +511,8 @@ lobby().then(({ code, name, look, solo }) => {
   $('help-close').onclick = () => toggleHelp(false);
   $('settings-btn').onclick = () => toggleSettings();
   initSettings(() => toggleSettings(false));
+  // a fresh page load is the menu; solo saves on pagehide, and dropping ?room= keeps the invite from re-picking multiplayer
+  $('main-menu').onclick = () => location.assign(location.pathname);
   $('reset-btn').onclick = () => {
     if (confirm(`Reset this café${solo ? '' : ' for everyone'}? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.`)) send({ t: 'reset' });
   };

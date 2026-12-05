@@ -309,7 +309,7 @@ export function targets(s: State, pid: string): Target[] {
   }
 
   const front = s.guests.find((g) => g.st === 'queue' && g.path.length === 0 && sameSpot(g, QUEUE(0)));
-  if (!h && front) add(REGISTER, 'Take order', () => takeOrder(s, front));
+  if (front) add(REGISTER, 'Take order', () => takeOrder(s, front));
   if (cup) {
     const d = drinkFor(cup);
     const g = d && s.guests.filter((g) => g.st === 'wait' && g.drink === d).sort((a, b) => a.id - b.id)[0];

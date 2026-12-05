@@ -44,7 +44,10 @@ const g = c.guests[0];
 g.seed = [...Array(999).keys()].find((n) => !togo(n))!; // one who stays
 assert.ok(Math.hypot(g.x - QUEUE(0).x, g.y - QUEUE(0).y) < 0.15, 'guest reached the register');
 p.x = REGISTER.x + 0.6; p.y = 3.5;
+p.held = { k: 'cup', parts: ['espresso'] }; // full hands don't stop you taking an order
 use('Take order');
+assert.deepEqual(p.held, { k: 'cup', parts: ['espresso'] }, 'still holding the cup');
+p.held = null;
 g.drink = 'latte';
 run(c, 3);
 assert.ok(Math.hypot(g.x - PICKUP_SPOT(0).x, g.y - PICKUP_SPOT(0).y) < 0.15, 'guest waits at the pickup counter');
