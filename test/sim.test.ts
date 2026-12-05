@@ -193,6 +193,26 @@ assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
 }
 console.log('menu ok');
 
+// ── picking something up with full hands stashes what you hold in the next free hotbar slot ──
+{
+  const s = newState();
+  join(s, 'q', 'Q', {});
+  const q = s.players.q;
+  q.zone = 'cafe';
+  const r = STATIONS.find((x) => x.kind === 'cups')!.r;
+  q.x = r.x + r.w / 2; q.y = 2.4;
+  q.held = { k: 'grounds' };
+  assert.equal(target(s, 'q')?.label, 'Grab a cup (stash in slot 2)');
+  act(s, 'q', { t: 'use' }, fx());
+  assert.deepEqual(q.held, { k: 'cup', parts: [] });
+  assert.deepEqual(q.bag?.[1], { k: 'grounds' });
+  act(s, 'q', { t: 'use' }, fx()); // next free slot is 3
+  assert.deepEqual(q.bag?.[2], { k: 'cup', parts: [] });
+  act(s, 'q', { t: 'use' }, fx());
+  assert.equal(target(s, 'q'), null, 'hotbar full: nothing to offer');
+}
+console.log('stash ok');
+
 // ── phase 5: themed rooms ──
 const z = newState();
 join(z, 'p1', 'Ana', {});

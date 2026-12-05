@@ -7,7 +7,8 @@ import { CAFE_DOOR_X, FRONT_Y, STRAY_SPOTS } from './townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
 export const MAX_PLAYERS = 2;
-export const SLOTS = 4;
+import { SLOTS } from './cafe.ts';
+export { SLOTS };
 const GUEST_SPEED = 1.8;
 
 /** Side effects the room should broadcast after a tick or action. */

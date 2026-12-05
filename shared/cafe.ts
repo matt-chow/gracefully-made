@@ -340,7 +340,26 @@ export function targets(s: State, pid: string): Target[] {
 }
 
 /** The action E would perform (the nearest actionable target). */
-export const target = (s: State, pid: string) => targets(s, pid).find((t) => !t.label.startsWith('…')) ?? targets(s, pid)[0] ?? null;
+export const SLOTS = 4;
+
+export function target(s: State, pid: string): Target | null {
+  const all = targets(s, pid);
+  return all.find((t) => !t.label.startsWith('…')) ?? stashAndPick(s, pid) ?? all[0] ?? null;
+}
+
+const PICKUPS = /^(Grab a cup|Take (cup|ground coffee)|Pick up )/;
+/** Hands full but there's something to pick up: tuck what you hold into the next free hotbar slot, then take it. */
+function stashAndPick(s: State, pid: string): Target | null {
+  const p = s.players[pid], held = p?.held;
+  if (!held) return null;
+  const bag = p.bag ?? [];
+  const free = [...Array(SLOTS).keys()].find((i) => i !== (p.slot ?? 0) && !bag[i]);
+  if (free === undefined) return null;
+  p.held = null; // look around as if empty-handed; the closures below capture that
+  const t = targets(s, pid).find((x) => PICKUPS.test(x.label));
+  p.held = held;
+  return t ? { ...t, label: `${t.label} (stash in slot ${free + 1})`, run: () => { (p.bag ??= Array(SLOTS).fill(null))[free] = p.held; p.held = null; return t.run(); } } : null;
+}
 
 const sameSpot = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 0.15;
 
