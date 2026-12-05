@@ -130,7 +130,6 @@ const TEA = ['#4a2418', '#8a4a22', '#c27a3a'];
 const FOG = ['#7d6f78', '#b3a6a4', '#e0d6c8'];
 const CHAI = ['#7a4426', '#b27448', '#dca474'];
 const CHOC = ['#2a1418', '#4e2a24', '#7a4630'];
-const BERRY = ['#5a1a36', '#a0305a', '#d86a8a'];
 const CARAMEL = ['#7a4a1e', '#c4823a', '#ecb86a'];
 /** A paper-sleeve band in the drink's colour, so similar mugs tell apart at 16px. */
 function sleeve(s, r, y = 15) {
@@ -186,13 +185,6 @@ function tallGlass(s, fill, top) {
   rect(s, 12, 15, 2, 1, STEEL[2]);
   rect(s, 8, 10, 16, 3, top);
   px(s, 9, 10, GLINT);
-}
-function smoothie(s) {
-  tallGlass(s, BERRY, BERRY[2]);
-  line(s, 17, 11, 20, 4, CARS[2][2]);
-  ellipse(s, 11, 9, 2, 2, '#3d2a5c');
-  px(s, 10, 8, '#9c82c8');
-  ellipse(s, 21, 10, 2, 2, BERRY[1]);
 }
 function icedCaramel(s) {
   tallGlass(s, CARAMEL, CERAMIC[1]);
@@ -2109,12 +2101,12 @@ const iconNames = [
   'beans', 'grounds', 'portafilter', 'milk', 'steamedMilk', 'emptyCup', 'espresso', 'latte',
   'matcha', 'iced', 'espressoTin', 'mug', 'dirtyMug', 'dirtyDishes', 'chocolate', 'pastry',
   'syrup', 'cups', 'sponge', 'mop', 'americano', 'cappuccino', 'mocha', 'earlGrey', 'londonFog',
-  'chaiLatte', 'smoothie', 'icedCaramel',
+  'chaiLatte', 'icedCaramel',
 ];
 const iconDrawers = {
   beans, grounds, portafilter, milk, steamedMilk, emptyCup, espresso, latte, matcha, iced,
   espressoTin, mug: (s) => mug(s, CERAMIC), dirtyMug, dirtyDishes, chocolate, pastry, syrup,
-  cups, sponge, mop, americano, cappuccino, mocha, earlGrey, londonFog, chaiLatte, smoothie, icedCaramel,
+  cups, sponge, mop, americano, cappuccino, mocha, earlGrey, londonFog, chaiLatte, icedCaramel,
 };
 const icons = atlas('icons', 160, 192);
 Object.entries(iconDrawers).forEach(([name, draw], i) => {

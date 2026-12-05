@@ -27,7 +27,6 @@ export function steps(s: State, k: string) {
   );
   else out.push('Grab an empty cup from the <b>Cups</b> shelf.');
   if (parts.includes('tea')) out.push('Brew Earl Grey into the empty cup at the <b>Tea kettle</b>, then take it back when it’s steeped.');
-  if (parts.includes('fruit')) out.push('Blend berries into the empty cup at the <b>Blender</b>, then take it back when it’s smooth.');
   for (const a of parts.filter((p) => p in ADDONS)) {
     const key = keys.includes(a) ? `press <kbd>⇧${keys.indexOf(a) + 1}</kbd> to add` : 'add';
     const use = ADDONS[a].use;

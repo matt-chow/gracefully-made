@@ -149,7 +149,7 @@ run(d, 90);
 assert.ok(d.revenue > rev, 'barista served someone on their own');
 assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
 
-// ── the tea & smoothie menu: kettle and blender each brew into an empty cup ──
+// ── the newer menu: the kettle brews Earl Grey into an empty cup ──
 {
   const s = newState();
   join(s, 'q', 'Q', {});
@@ -160,18 +160,14 @@ assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
   go('cups'); press('Grab a cup');
   go('kettle');
   assert.equal(target(s, 'q')?.label, '…Not on the menu yet');
-  s.drinks.push('tea', 'londonFog', 'smoothie', 'icedCaramel', 'chai');
+  s.drinks.push('tea', 'londonFog', 'icedCaramel', 'chai');
   press('Brew Earl Grey into cup'); run(s, 4.2); press('Take cup');
   assert.equal(drinkFor((q.held as any).parts), 'tea');
   go('steamer'); press('Steam milk into cup'); run(s, 3.2); press('Take cup');
   go('assembly');
   act(s, 'q', { t: 'addon', k: 'vanilla' }, fx());
   assert.equal(drinkFor((q.held as any).parts), 'londonFog');
-  q.held = { k: 'cup', parts: [] };
-  go('blender'); press('Blend berries into cup'); run(s, 4.2); press('Take cup');
-  go('assembly'); act(s, 'q', { t: 'addon', k: 'ice' }, fx());
-  assert.equal(drinkFor((q.held as any).parts), 'smoothie');
-  assert.deepEqual([s.inv.tea, s.inv.fruit, s.inv.syrup], [7, 5, 5]);
+  assert.deepEqual([s.inv.tea, s.inv.syrup], [7, 5]);
   // a barista can make every recipe, new machines included
   for (const k of Object.keys(DRINKS)) {
     const b = newState();
@@ -190,6 +186,7 @@ assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
   delete old.inv.tea; delete old.st.kettle;
   const up = loadState(old);
   assert.equal(up.inv.tea, 8); assert.ok(up.st.kettle);
+  assert.deepEqual(loadState({ drinks: ['espresso', 'smoothie'] }).drinks, ['espresso'], 'retired recipes drop out of old saves');
 }
 console.log('menu ok');
 

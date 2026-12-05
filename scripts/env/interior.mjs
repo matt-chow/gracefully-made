@@ -714,20 +714,6 @@ prop('teaKettle', 22, 26, img => {
   rect(img, 17, 15, 3, 2, BRASS[3]);
 }, [11, 23, 9, 2]);
 
-prop('blender', 16, 30, img => {
-  // glass jug of berries on a cream motor base
-  rect(img, 3, 21, 10, 7, CERAMIC[1]);
-  rect(img, 3, 21, 10, 1, CERAMIC[3]);
-  rect(img, 4, 24, 2, 2, CHROME[0]);
-  px(img, 10, 24, '#d86a8a');
-  polygon(img, [[3, 5], [13, 5], [12, 20], [4, 20]], GLASS[3]);
-  polygon(img, [[4, 11], [12, 11], [12, 19], [5, 19]], '#a0305a');
-  rect(img, 5, 11, 7, 2, '#d86a8a');
-  line(img, 4, 6, 5, 18, GLASS[4]);
-  rect(img, 2, 3, 12, 2, IRON[2]);
-  rect(img, 6, 1, 4, 2, IRON[3]);
-}, [8, 28, 7, 2]);
-
 prop('tipJar', 12, 16, img => {
   jar(img, 1, 2, 10, 12, GLASS);
   rect(img, 4, 2, 4, 1, BRASS[0]);

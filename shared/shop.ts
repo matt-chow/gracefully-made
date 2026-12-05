@@ -11,7 +11,6 @@ export const SUPPLIES: Record<Supply, { name: string; qty: number; price: number
   cups: { name: 'Cups', qty: 20, price: 5, low: 6 },
   tea: { name: 'Earl Grey tea', qty: 10, price: 6, low: 3 },
   chai: { name: 'Chai concentrate', qty: 6, price: 7, low: 2 },
-  fruit: { name: 'Frozen berries', qty: 6, price: 8, low: 2 },
 };
 export const DELIVERY_SECS = 25;
 

@@ -18,7 +18,6 @@ export const DRINKS: Record<string, Drink> = {
   tea: { name: 'Earl Grey', parts: ['tea'], price: 4, unlock: 80, color: '#9a5a2a' },
   chai: { name: 'Chai Latte', parts: ['chai', 'milk'], price: 6, unlock: 180, color: '#c98f5a' },
   londonFog: { name: 'London Fog', parts: ['tea', 'milk', 'vanilla'], price: 7, unlock: 320, color: '#cbb59a' },
-  smoothie: { name: 'Berry Smoothie', parts: ['fruit', 'ice'], price: 7, unlock: 500, color: '#b0405e' },
   icedCaramel: { name: 'Iced Caramel Latte', parts: ['espresso', 'milk', 'caramel', 'ice'], price: 8, unlock: 800, color: '#c48a4a' },
 };
 
@@ -34,7 +33,7 @@ export const ADDONS: Record<string, { name: string; use?: Supply }> = {
   caramel: { name: 'Caramel', use: 'syrup' },
 };
 
-export const PART_NAMES: Record<string, string> = { espresso: 'Espresso', milk: 'Steamed milk', foam: 'Foam', tea: 'Earl Grey', fruit: 'Blended berries', ...Object.fromEntries(Object.entries(ADDONS).map(([k, a]) => [k, a.name])) };
+export const PART_NAMES: Record<string, string> = { espresso: 'Espresso', milk: 'Steamed milk', foam: 'Foam', tea: 'Earl Grey', ...Object.fromEntries(Object.entries(ADDONS).map(([k, a]) => [k, a.name])) };
 
 const S = (x: number, w: number): Rect => ({ x, y: 1, w, h: 0.9 });
 export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
@@ -47,11 +46,10 @@ export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
   { kind: 'sink', r: S(13.6, 1.6), name: 'Sink' },
   { kind: 'dishReturn', r: S(15.6, 1.4), name: 'Dish return' },
   { kind: 'kettle', r: S(17.3, 0.8), name: 'Tea kettle' },
-  { kind: 'blender', r: S(18.3, 0.8), name: 'Blender' },
 ];
 export const COUNTER: Rect = { x: 1, y: 4, w: 10.6, h: 0.9 };
 /** The back counter runs the machines sit on; solid end to end, gaps included. */
-export const BACK: Rect[] = [{ x: 1, y: 1, w: 10.6, h: 0.9 }, { x: 13.4, y: 1, w: 5.9, h: 0.9 }];
+export const BACK: Rect[] = [{ x: 1, y: 1, w: 10.6, h: 0.9 }, { x: 13.4, y: 1, w: 4.9, h: 0.9 }];
 export const REGISTER: Rect = { x: 2, y: 4, w: 1.2, h: 0.9 };
 export const TABLET: Rect = { x: 10.3, y: 4, w: 0.9, h: 0.9 };
 export const TABLET_LABEL = 'Use tablet (shop & staff)';
@@ -67,7 +65,6 @@ export const PICKUP_SPOT = (i: number) => ({ x: 5.2 + (i % 5) * 0.75, y: 5.6 + M
 /** Cups set down on the counter sit between the register and the recipe book. */
 const SHELF = { x0: 3.6, x1: 8.4, max: 8 };
 /** …and a few more on the free stretch of back counter past the assembly bar. */
-const SUPPLY_NAMES: Partial<Record<Supply, string>> = { tea: 'tea', fruit: 'berries' };
 export const BACK_SPOTS = [9.7, 10.2, 10.7, 11.2];
 export const DISH_RETURN_SPOT = { x: 16.3, y: 2.4 };
 
@@ -287,16 +284,13 @@ export function targets(s: State, pid: string): Target[] {
         if (h) add(r, `Toss ${heldName(h).toLowerCase()}`, () => { p.held = null; });
         break;
       case 'kettle':
-      case 'blender': {
-        // each brews one thing into an empty cup: Earl Grey from the tea tin, or berries whizzed up with the blender
-        const [part, supply, verb] = kind === 'kettle' ? ['tea', 'tea', 'Brew Earl Grey'] as const : ['fruit', 'fruit', 'Blend berries'] as const;
-        if (busy) add(r, kind === 'kettle' ? '…Brewing' : '…Blending');
+        // brews Earl Grey into an empty cup
+        if (busy) add(r, '…Brewing');
         else if (st.cup) add(r, h ? null : 'Take cup', () => { p.held = { k: 'cup', parts: st.cup! }; st.cup = null; });
-        else if (!s.drinks.some((d) => DRINKS[d].parts.includes(part))) add(r, cup ? '…Not on the menu yet' : null);
-        else if (cup && !cup.length) add(r, s.inv[supply] > 0 ? `${verb} into cup` : `…Out of ${SUPPLY_NAMES[supply]}`, () => { if (s.inv[supply] > 0) { s.inv[supply]--; st.cup = cup; p.held = null; start(st, 4); } });
+        else if (!s.drinks.some((d) => DRINKS[d].parts.includes('tea'))) add(r, cup ? '…Not on the menu yet' : null);
+        else if (cup && !cup.length) add(r, s.inv.tea > 0 ? 'Brew Earl Grey into cup' : '…Out of tea', () => { if (s.inv.tea > 0) { s.inv.tea--; st.cup = cup; p.held = null; start(st, 4); } });
         else if (cup) add(r, '…Needs an empty cup');
         break;
-      }
       case 'sink':
         if (h?.k === 'mugs') add(r, 'Drop mugs in sink', () => { st.n += h.n; p.held = null; });
         else if (busy) add(r, '…Washing');

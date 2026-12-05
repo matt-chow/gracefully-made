@@ -1,4 +1,5 @@
 // Game state shared by the CafeRoom Durable Object (authoritative) and the client (renders it).
+import { DRINKS } from './cafe.ts';
 
 export type Dir = 0 | 1 | 2 | 3; // down, left, right, up
 export type ZoneId = 'street' | 'cafe' | 'library' | 'boardgame' | 'lounge' | 'gym';
@@ -24,8 +25,8 @@ export interface Player {
 /** A cup's `parts` are the ingredients added so far, in any order (see DRINKS). */
 export type Held = { k: 'cup'; parts: string[] } | { k: 'grounds' } | { k: 'mugs'; n: number };
 
-export type Supply = 'beans' | 'milk' | 'syrup' | 'matcha' | 'cups' | 'tea' | 'chai' | 'fruit';
-export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn' | 'kettle' | 'blender';
+export type Supply = 'beans' | 'milk' | 'syrup' | 'matcha' | 'cups' | 'tea' | 'chai';
+export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn' | 'kettle';
 
 /** One shape for every station: a timer, an optional cup sitting in it, and a counter. */
 export interface Station { t: number; dur: number; cup: string[] | null; n: number; ready: boolean }
@@ -91,11 +92,11 @@ export interface State {
 }
 
 const station = (): Station => ({ t: 0, dur: 0, cup: null, n: 0, ready: false });
-const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn', 'kettle', 'blender'];
+const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn', 'kettle'];
 
 export const newState = (): State => ({
   v: 1, time: 0, money: 30, revenue: 0, players: {},
-  inv: { beans: 20, milk: 15, syrup: 6, matcha: 6, cups: 20, tea: 8, chai: 6, fruit: 6 },
+  inv: { beans: 20, milk: 15, syrup: 6, matcha: 6, cups: 20, tea: 8, chai: 6 },
   drinks: ['espresso', 'latte'],
   upgrades: [],
   st: Object.fromEntries(KINDS.map((k) => [k, station()])) as Record<StationKind, Station>,
@@ -115,7 +116,8 @@ export const newState = (): State => ({
 export const loadState = (raw: Partial<State> | null): State => {
   const d = newState();
   // supplies and stations added since the save was made start fresh; everything else keeps its saved value
-  return { ...d, ...raw, inv: { ...d.inv, ...raw?.inv }, st: { ...d.st, ...raw?.st } };
+  // and recipes since taken off the menu are dropped
+  return { ...d, ...raw, inv: { ...d.inv, ...raw?.inv }, st: { ...d.st, ...raw?.st }, drinks: (raw?.drinks ?? d.drinks).filter((k) => Object.hasOwn(DRINKS, k)) };
 };
 
 /** Storefront options (the street renderer recolours the café front, awnings and patio to match). */

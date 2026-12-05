@@ -95,18 +95,17 @@ function recipe(s: State, drink: string): Job[] | null {
   const parts = DRINKS[drink].parts;
   const need: Partial<Record<Supply, number>> = { cups: 1 };
   for (const p of parts) {
-    const use = ({ espresso: 'beans', milk: 'milk', tea: 'tea', fruit: 'fruit' } as Record<string, Supply>)[p] ?? ADDONS[p]?.use;
+    const use = ({ espresso: 'beans', milk: 'milk', tea: 'tea' } as Record<string, Supply>)[p] ?? ADDONS[p]?.use;
     if (use) need[use] = (need[use] ?? 0) + 1;
   }
   if (Object.entries(need).some(([k, n]) => s.inv[k as Supply] < n!)) return null;
   for (const [k, n] of Object.entries(need)) s.inv[k as Supply] -= n!;
   const jobs: Job[] = [{ k: 'carry', ...at('cups'), secs: 1 }];
   if (parts.includes('tea')) jobs.push({ k: 'carry', ...at('kettle'), secs: 4, part: 'tea' });
-  if (parts.includes('fruit')) jobs.push({ k: 'carry', ...at('blender'), secs: 4, part: 'fruit' });
   if (parts.includes('espresso')) jobs.push({ k: 'carry', ...at('grinder'), secs: 3 }, { k: 'carry', ...at('espresso'), secs: 5, part: 'espresso' });
   if (parts.includes('milk')) jobs.push({ k: 'carry', ...at('steamer'), secs: 3, part: 'milk' });
   if (parts.includes('foam')) jobs.push({ k: 'carry', ...at('steamer'), secs: 2.5, part: 'foam' });
-  const extras = parts.filter((p) => !['espresso', 'milk', 'foam', 'tea', 'fruit'].includes(p));
+  const extras = parts.filter((p) => !['espresso', 'milk', 'foam', 'tea'].includes(p));
   if (extras.length) jobs.push({ k: 'carry', ...at('assembly'), secs: 2 + extras.length, part: extras.join(',') });
   jobs.push({ k: 'serve', ...BEHIND_PICKUP, secs: 0.5, drink });
   return jobs;
