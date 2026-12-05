@@ -5,7 +5,7 @@ import { HAIRS, PANTS, SHIRTS, SKINS, type Dir, type Held, type Look } from '../
 import type { Ctx } from './draw.ts';
 
 type Rect4 = [number, number, number, number];
-interface Atlas { img: HTMLImageElement; map: { sprites: Record<string, Rect4>; origin?: [number, number]; hand?: [number, number][][] } | null }
+interface Atlas { img: HTMLImageElement; map: { sprites: Record<string, Rect4>; anchors?: Record<string, [number, number]>; origin?: [number, number]; hand?: [number, number][][] } | null }
 
 // Node tests import the client modules too; there the atlases simply never become ready.
 function load(name: string): Atlas {
@@ -15,9 +15,28 @@ function load(name: string): Atlas {
   fetch(`/assets/${name}.json`).then((r) => r.json()).then((m) => (a.map = m), () => {});
   return a;
 }
-const A = { icons: load('icons'), chars: load('chars'), tiles: load('tiles'), props: load('props') };
+const A = { icons: load('icons'), chars: load('chars'), tiles: load('tiles'), props: load('props'), env: load('env') };
 const ready = (a: Atlas) => !!a.map && a.img.complete && a.img.naturalWidth > 0;
 export const iconsReady = () => ready(A.icons);
+export const envReady = () => ready(A.env);
+
+/** v2 environment sprite `name` with its ground anchor at (x, y); `flip` mirrors it about the anchor. */
+export function env(c: Ctx, name: string, x: number, y: number, flip = false) {
+  const r = A.env.map?.sprites[name];
+  if (!r || !ready(A.env)) return false;
+  const [ax, ay] = A.env.map!.anchors?.[name] ?? [r[2] >> 1, r[3]];
+  if (!flip) return spr(c, A.env, name, x - ax, y - ay);
+  c.save();
+  c.translate(Math.round(x), 0);
+  c.scale(-1, 1);
+  spr(c, A.env, name, -ax, y - ay);
+  c.restore();
+  return true;
+}
+/** Size of env sprite `name` (0×0 until loaded or if missing). */
+export const envSize = (name: string) => { const r = A.env.map?.sprites[name]; return r ? { w: r[2], h: r[3] } : { w: 0, h: 0 }; };
+/** env sprite `name` with its top-left at (x, y) (ground tiles and decals). */
+export const envTL = (c: Ctx, name: string, x: number, y: number) => spr(c, A.env, name, x, y);
 
 /** Draws atlas sprite `name` with its top-left at (x, y), optionally scaled to w×h. */
 function spr(c: Ctx, a: Atlas, name: string, x: number, y: number, w?: number, h?: number) {
