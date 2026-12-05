@@ -3296,7 +3296,7 @@ function envAtlas(list, width = 1024) {
   const base = (name) => list.find((e) => e.name === name.slice(0, -5) || e.name === name.slice(0, -5) + '/0');
   sorted.forEach(({ name, img, anchor }, i) => {
     place(entry, name, img, ...spots[i]);
-    entry.metadata.anchors[name] = anchor ?? (name.endsWith('@glow') && base(name)?.anchor) ?? [img.w >> 1, img.h];
+    entry.metadata.anchors[name] = anchor ?? (name.endsWith('@glow') ? base(name)?.anchor : null) ?? [img.w >> 1, img.h];
   });
   return entry;
 }

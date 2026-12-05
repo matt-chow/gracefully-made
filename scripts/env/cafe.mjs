@@ -324,9 +324,8 @@ function fascia(s, glow) {
         const x = left + i * stride + col * scale;
         const y = 135 + row * scale;
         rect(s, x, y, scale, scale, row < 4 ? CREAM[3] : CREAM[2]);
-        if (lamps.some(lamp => Math.abs(x + 1 - (lamp + 4)) < 12 + row)) {
-          rect(glow, x, y, scale, scale, row < 3 ? WARM[3] : WARM[2]);
-        }
+        const near = lamps.some(lamp => Math.abs(x + 1 - (lamp + 4)) < 12 + row);
+        rect(glow, x, y, scale, scale, near ? (row < 3 ? WARM[4] : WARM[3]) : row < 3 ? WARM[3] : WARM[2]);
       }
     });
   }
