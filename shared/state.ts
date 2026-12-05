@@ -81,6 +81,8 @@ export interface State {
   autoRestock: boolean;
   /** Storefront look, shared by everyone: indexes into FACADE's option lists. */
   facade: { paint: number; awning: number; patio: number };
+  /** Floor picked per indoor room: index into FLOORS (missing = the room's own floor). */
+  floors: Partial<Record<ZoneId, number>>;
   workers: Worker[];
   spawnT: number;
   nextId: number;
@@ -105,7 +107,7 @@ export const newState = (): State => ({
     { id: 4, kind: 'table', x: 15.5, y: 8.4, zone: 'cafe' },
     { id: 5, kind: 'plant', x: 18, y: 1.3, zone: 'cafe' },
   ],
-  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [], facade: { paint: 0, awning: 0, patio: 0 },
+  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [], facade: { paint: 0, awning: 0, patio: 0 }, floors: {},
   spawnT: 5, nextId: 10,
 });
 
@@ -118,6 +120,8 @@ export const FACADE = {
   awning: ['Red stripe', 'Green stripe', 'Navy stripe', 'Mustard stripe'],
   patio: ['Bistro sets', 'Benches & flowers'],
 };
+/** Flooring anyone can lay in any indoor room; 0 keeps the room's own. The client maps each to a floor tile. */
+export const FLOORS = ['Room default', 'Oak herringbone', 'Walnut herringbone', 'Green & cream tile', 'Terracotta tile', 'Marble', 'Library boards', 'Lounge carpet'];
 /** Emotes anyone can pop over their head (Z X C F); relayed, never saved. */
 export const EMOTES = ['👋', '❤️', '😄', '☕'];
 export const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];
@@ -171,6 +175,7 @@ export type ClientMsg =
   | { t: 'slot'; i: number }
   | { t: 'sit'; key: string | null }
   | { t: 'facade'; k: keyof typeof FACADE; v: number }
+  | { t: 'floor'; zone: ZoneId; v: number }
   | { t: 'emote'; k: string };
 
 export type ServerMsg =

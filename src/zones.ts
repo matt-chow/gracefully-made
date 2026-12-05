@@ -25,10 +25,14 @@ const DRESS: Record<Themed, [string, number, number][]> = {
   gym: [['gymSign', 12, -2.1], ['pullUpBar', 20.6, -0.9]],
 };
 
+/** The floor tile a room's chosen flooring uses (null: the room's own). Indexes line up with FLOORS. */
+const FLOOR_TILES = [null, 'floorOak', 'floor/walnut', 'floorChecker', 'floor/terracotta', 'floor/marble', 'floor/library', 'floor/lounge'];
+export const floorTile = (s: State, zone: ZoneId) => FLOOR_TILES[s.floors?.[zone] ?? 0] ?? null;
+
 export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo?: ZoneId) {
   const th = THEMES[zone], wall = WALL_H * T;
   if (envFill(c, `backWall/${zone}`, 0, T - wall, W, wall)) { // v2 shell
-    envFill(c, `floor/${zone}`, T, T, W - 2 * T, H - 2 * T);
+    envFill(c, floorTile(s, zone) ?? `floor/${zone}`, T, T, W - 2 * T, H - 2 * T);
     for (const [k, x, y] of DRESS[zone]) env(c, k, x * T, y * T);
     for (const x of [0, W - T]) envFill(c, `wallTop/${zone}`, x, T - wall, T, H + wall - T);
     for (const f of FIXTURES[zone]) if (f.flat) drawFixture(c, f, t);

@@ -361,5 +361,14 @@ console.log('decor ok');
   const old = JSON.parse(JSON.stringify(s));
   delete old.facade;
   assert.deepEqual(loadState(old).facade, { paint: 0, awning: 0, patio: 0 });
+  // flooring: any indoor room, never the street, only listed options
+  act(s, 'p', { t: 'floor', zone: 'cafe', v: 4 }, fx());
+  act(s, 'p', { t: 'floor', zone: 'gym', v: 2 }, fx());
+  act(s, 'p', { t: 'floor', zone: 'street', v: 1 }, fx());
+  act(s, 'p', { t: 'floor', zone: 'constructor' as any, v: 1 }, fx());
+  act(s, 'p', { t: 'floor', zone: 'cafe', v: 99 }, fx());
+  assert.deepEqual(s.floors, { cafe: 4, gym: 2 });
+  delete old.floors;
+  assert.deepEqual(loadState(old).floors, {});
 }
 console.log('facade ok');

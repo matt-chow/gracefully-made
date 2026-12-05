@@ -34,8 +34,8 @@ function panel(img, x, y, w, h, wood) {
   line(img, x + w - 3, y + 3, x + w - 3, y + h - 4, wood[1]);
 }
 
-tile('floorOak', 32, 32, img => {
-  const random = seeded(921);
+const herringbone = (name, WOOD, seed) => tile(name, 32, 32, img => {
+  const random = seeded(seed);
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const phase = (row + col) % 8;
@@ -51,10 +51,40 @@ tile('floorOak', 32, 32, img => {
           if (across === 2 && along >= grain && along < grain + 4 && base === 3) shade = 2;
           const x = (col * 4 + (horizontal ? along : across)) % 32;
           const y = (row * 4 + (horizontal ? across : along)) % 32;
-          px(img, x, y, OAK[shade]);
+          px(img, x, y, WOOD[shade]);
         }
       }
     }
+  }
+});
+herringbone('floorOak', OAK, 921);
+herringbone('floor/walnut', WALNUT, 377);
+
+// Square quarry tiles in fired-clay reds, each lit top-left with a dark grout line.
+tile('floor/terracotta', 32, 32, img => {
+  const random = seeded(55);
+  rect(img, 0, 0, 32, 32, BRICK[1]);
+  for (let y = 0; y < 32; y += 16) for (let x = 0; x < 32; x += 16) {
+    const s = random() < 0.3 ? 2 : 3;
+    rect(img, x, y, 15, 15, BRICK[s]);
+    line(img, x, y, x + 14, y, BRICK[s + 1]);
+    line(img, x, y + 1, x, y + 13, BRICK[s + 1]);
+    line(img, x + 1, y + 14, x + 14, y + 14, BRICK[s - 1]);
+    line(img, x + 14, y + 1, x + 14, y + 13, BRICK[s - 1]);
+    for (let i = 0; i < 3; i++) px(img, x + 3 + Math.floor(random() * 9), y + 3 + Math.floor(random() * 9), BRICK[s - 1]);
+  }
+});
+
+// Pale marble set on the diagonal with small slate keystones.
+tile('floor/marble', 32, 32, img => {
+  rect(img, 0, 0, 32, 32, MARBLE[3]);
+  for (let y = 0; y < 32; y += 16) for (let x = 0; x < 32; x += 16) {
+    line(img, x, y + 15, x + 15, y + 15, MARBLE[1]);
+    line(img, x + 15, y, x + 15, y + 14, MARBLE[1]);
+    line(img, x + 2, y + 9, x + 8, y + 3, MARBLE[2]); // vein
+    line(img, x + 8, y + 3, x + 11, y + 5, MARBLE[2]);
+    rect(img, x + 14, y + 14, 2, 2, LIMESTONE[0]);
+    px(img, x + 14, y + 14, LIMESTONE[1]);
   }
 });
 

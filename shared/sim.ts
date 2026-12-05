@@ -1,7 +1,7 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
 import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
-import { cleanLook, cleanName, FACADE, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
+import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
 import { CAFE_DOOR_X, FRONT_Y, STRAY_SPOTS } from './townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
@@ -162,6 +162,11 @@ function shop(s: State, m: ClientMsg): string | undefined {
     if (!opts || !Number.isInteger(m.v) || m.v < 0 || m.v >= opts.length) return;
     s.facade = { ...s.facade, [m.k]: m.v };
     return `Storefront: ${opts[m.v]}`;
+  }
+  if (m.t === 'floor') {
+    if (m.zone === 'street' || !Object.hasOwn(ZONES, m.zone) || !Number.isInteger(m.v) || m.v < 0 || m.v >= FLOORS.length) return;
+    s.floors = { ...s.floors, [m.zone]: m.v };
+    return `Floor: ${FLOORS[m.v]}`;
   }
   if (m.t === 'auto') {
     s.autoRestock = m.on === true;
