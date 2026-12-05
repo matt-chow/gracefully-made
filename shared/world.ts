@@ -1,6 +1,6 @@
 // Zone layouts in tile units. Shared so client collision and server range checks agree.
 import type { Dir, ZoneId } from './state.ts';
-import { CAFE_DOOR_X, doorRect, FRONT_Y, STREET_H, STREET_SOLIDS, STREET_W } from './townMap.ts';
+import { CAFE_DOOR_X, doorRect, DOORS, FRONT_Y, STREET_H, STREET_SOLIDS, STREET_W } from './townMap.ts';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Exit { r: Rect; to: ZoneId; spawn: { x: number; y: number }; dir: Dir }
@@ -69,7 +69,7 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('studyPod', 2, 2.6, 1.8, 1.1), F('studyPod', 2, 12.8, 1.8, 1.1), F('studyPod', 19.4, 12.8, 1.8, 1.1),
     F('vending', 18.6, 1.5, 1.2, 0.7), F('whiteboard', 7, 12.6, 1.6, 0.4), F('whiteboard', 14.6, 12.6, 1.6, 0.4),
     F('beanbag', 19.4, 4.4, 0.9, 0.8), F('beanbag', 20.6, 5.2, 0.9, 0.8),
-    F('monstera', 10.4, 13.8, 0.8, 0.8), F('plantStand', 12.4, 13.8, 1.2, 0.6), F('cactus', 1.6, 6, 0.6, 0.6), F('planterBox', 4, 1.6, 2, 0.6), F('planterBox', 14.4, 1.6, 2, 0.6),
+    F('monstera', 9.4, 13.8, 0.8, 0.8), F('plantStand', 14, 13.8, 1.2, 0.6), F('cactus', 1.6, 6, 0.6, 0.6), F('planterBox', 4, 1.6, 2, 0.6), F('planterBox', 14.4, 1.6, 2, 0.6),
   ],
   gym: [
     F('crashMat', 1.5, 1.5, 3.6, 1.8, true), F('crashMat', 5.3, 1.5, 3.6, 1.8, true), F('crashMat', 9.1, 1.5, 3.6, 1.8, true),
@@ -96,7 +96,16 @@ export const ZONES: Record<ZoneId, Zone> = {
   lounge: room('lounge'),
   gym: room('gym'),
 };
-ZONES.cafe.exits.push({ r: { x: 11, y: 14.65, w: 2, h: 0.6 }, to: 'street', spawn: { x: CAFE_DOOR_X, y: FRONT_Y + 0.9 }, dir: 0 });
+/** The front door in the middle of a room's bottom wall, out to the pavement. */
+const FRONT_DOOR: Rect = { x: 11, y: 14.65, w: 2, h: 0.6 };
+ZONES.cafe.exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x: CAFE_DOOR_X, y: FRONT_Y + 0.9 }, dir: 0 });
+/** Rooms with their own street door besides the café's: once unlocked, walk straight in from the pavement. */
+export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge'];
+for (const z of STREET_ENTRANCES) {
+  const x = DOORS.find((d) => d.zone === z)!.x;
+  ZONES[z].exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x, y: FRONT_Y + 0.9 }, dir: 0 });
+  ZONES.street.exits.push({ r: doorRect(x), to: z, spawn: { x: 12, y: 13.9 }, dir: 3 });
+}
 
 // Every way between floors is a pair of exits: a stairwell (same x up and down) or a side door (the themed room's
 // door is in its wall facing the café, at the same height as the café's).

@@ -217,10 +217,10 @@ function update(dt: number) {
     }
     // the other shopfronts are rooms of the café: say how to get in rather than walking through a wall
     const door = me.zone === 'street' && DOORS.find((d) => d.zone !== 'cafe' && inRect(doorRect(d.x), me.x, me.y, 0.15));
-    if (door && dy < 0 && performance.now() - doorToast > 4000) {
+    if (door && dy < 0 && !(unlocked(S!, door.zone) && zone.exits.some((e) => e.to === door.zone)) && performance.now() - doorToast > 4000) {
       doorToast = performance.now();
       const z = door.zone as Themed;
-      toast(unlocked(S!, z) ? `${THEMED[z].name}: come in through the café` : `${THEMED[z].name} is closed. Unlock it for $${THEMED[z].price} at its door inside the café`);
+      toast(unlocked(S!, z) ? `${THEMED[z].name}: come in through the café` : `${THEMED[z].name} is closed. Unlock it for $${THEMED[z].price} inside the café`);
     }
   }
 

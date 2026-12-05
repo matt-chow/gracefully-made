@@ -201,6 +201,13 @@ for (const id of ['library', 'boardgame'] as const) {
   assert.ok(!newState().furniture.some((f) => f.zone === from && z.solids.some((r) => inRect(r, f.x, f.y, 1))), 'nothing tucked behind the stairs');
 }
 assert.equal(ZONES.cafe.exits.filter((e) => e.to in STAIRS).length, 1, 'one staircase in the café');
+// the gym and the lounge open straight onto the street, both ways, with a clear walk to the door
+for (const id of ['gym', 'lounge'] as const) {
+  const out = ZONES[id].exits.find((e) => e.to === 'street')!, inn = ZONES.street.exits.find((e) => e.to === id)!;
+  assert.ok(out && inn, id + ' has a street door');
+  assert.ok(!blocked(ZONES[id], ZONES[id].solids, out.r.x + out.r.w / 2, out.r.y + 0.1) && !blocked(ZONES[id], ZONES[id].solids, inn.spawn.x, inn.spawn.y), id + ' doorway is clear');
+  assert.ok(!inRect(out.r, inn.spawn.x, inn.spawn.y) && !inRect(inn.r, out.spawn.x, out.spawn.y), 'arriving never re-triggers the door');
+}
 // old saves: furniture where the stairs now stand gets moved somewhere free
 const old = newState();
 old.furniture.push({ id: 99, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' });

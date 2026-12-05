@@ -1,7 +1,7 @@
 // Room shells, doorways and set dressing for every indoor room, plus the themed rooms' rotating regulars.
 import { DOOR, OUTSIDE, unlocked } from '../shared/cafe.ts';
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
-import { below, FIXTURES, H as HH, pathLen, STAIRS, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
+import { below, FIXTURES, H as HH, pathLen, STAIRS, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, stringLights, WALL_H, type Drawable } from './scene.ts';
 import { band, CharacterSpriteRenderer, env, envFill, fillTile, prop, propIn } from './sprites.ts';
@@ -33,6 +33,7 @@ export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo
   const th = THEMES[zone], wall = WALL_H * T;
   if (envFill(c, `backWall/${zone}`, 0, T - wall, W, wall)) { // v2 shell
     envFill(c, floorTile(s, zone) ?? `floor/${zone}`, T, T, W - 2 * T, H - 2 * T);
+    if (STREET_ENTRANCES.includes(zone)) env(c, 'doorMat', W / 2, (HH - 1) * T);
     for (const [k, x, y] of DRESS[zone]) env(c, k, x * T, y * T);
     for (const x of [0, W - T]) envFill(c, `wallTop/${zone}`, x, T - wall, T, H + wall - T);
     for (const f of FIXTURES[zone]) if (f.flat) drawFixture(c, f, t);
@@ -54,7 +55,11 @@ export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo
 
 export function zoneProps(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
   const th = THEMES[zone];
-  const front = { y: HH - 0.8, draw: () => { if (!envFill(c, `frontSill/${zone}`, 0, H - 26, W, 26)) { ink(c); box(c, 0, (HH - 1) * T, W, T, 0.6 * T, th.top, th.wall); } } };
+  // rooms with a street door get the café's 2-tile gap in the middle of the sill
+  const spans = STREET_ENTRANCES.includes(zone) ? [[0, W / 2 - T], [W / 2 + T, W]] : [[0, W]];
+  const front = { y: HH - 0.8, draw: () => {
+    for (const [a, b] of spans) if (!envFill(c, `frontSill/${zone}`, a, H - 26, b - a, 26)) { ink(c); box(c, a, (HH - 1) * T, b - a, T, 0.6 * T, th.top, th.wall); }
+  } };
   const extra = zone === 'lounge' ? lounge(c, s, t) : [];
   return [front, ...fixtureProps(c, zone, t), ...extra, ...regulars(c, s, zone, t)];
 }
