@@ -19,7 +19,7 @@ function client(id: string, room = code) {
   ws.addEventListener('message', (e) => msgs.push(JSON.parse(e.data as string)));
   const ready = new Promise((r, rej) => { ws.addEventListener('open', r); setTimeout(() => rej(new Error('timeout opening socket')), 8000); });
   const send = (m: object) => ws.send(JSON.stringify(m));
-  return { ws, next, ready, send, hello: async () => { await ready; send({ t: 'hello', id, name: id, look: {} }); return next('welcome'); } };
+  return { ws, msgs, next, ready, send, hello: async () => { await ready; send({ t: 'hello', id, name: id, look: {} }); return next('welcome'); } };
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -35,6 +35,33 @@ await c.next('full');
 a.send({ t: 'pos', x: 7, y: 8, zone: 'cafe', dir: 2, moving: true });
 const p = await b.next('p');
 assert.equal(p.x, 7);
+
+// emotes relay to the other player (and only known emotes)
+a.send({ t: 'emote', k: 'rm -rf' });
+a.send({ t: 'emote', k: '👋' });
+const em = await b.next('emote');
+assert.deepEqual([em.id, em.k], ['playeraaa', '👋']);
+
+// seating is shared: once a sits, b can't take the same seat; the facade and wall decor sync to both
+const s0 = (await b.next('s')).s;
+const seat = { x: s0.furniture[0].x - 0.65, y: s0.furniture[0].y + 0.5 };
+a.send({ t: 'pos', ...seat, zone: 'cafe', dir: 2, moving: false });
+await wait(300);
+a.send({ t: 'sit', key: '1:0' });
+a.send({ t: 'facade', k: 'awning', v: 2 });
+a.send({ t: 'place', kind: 'framePrint', x: 8, y: 0, zone: 'cafe' });
+await wait(1200);
+b.send({ t: 'pos', ...seat, zone: 'cafe', dir: 2, moving: false });
+await wait(300);
+b.send({ t: 'sit', key: '1:0' });
+await wait(1200);
+b.msgs.length = 0;
+const s1 = (await b.next('s')).s;
+assert.equal(s1.players.playeraaa.seat, '1:0');
+assert.notEqual(s1.players.playerbbb.seat, '1:0');
+assert.equal(s1.facade.awning, 2);
+assert.ok(s1.furniture.some((f: any) => f.kind === 'framePrint' && f.y === 0));
+a.send({ t: 'pos', x: 7, y: 8, zone: 'cafe', dir: 2, moving: true }); // standing up frees the seat
 
 a.ws.close(); b.ws.close();
 await wait(1500);
