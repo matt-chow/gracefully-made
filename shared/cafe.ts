@@ -151,6 +151,10 @@ const NOOK_SEATS = ZONES.cafe.solids.slice(0, 2).flatMap((sofa, i) => [0.55, 1.4
   return { key: `nook:${i * 2 + j}`, x: sofa.x + dx, y: sofa.y + sofa.h + 0.05, mug: { x: table.x + 0.4 + j * 0.6, y: table.y + 0.3 }, dir: 0 as Dir };
 }));
 
+/** Is this seat held by a guest or by a player other than `by`? */
+export const seatTaken = (s: State, key: string, by?: string) =>
+  s.guests.some((g) => g.seat === key) || Object.entries(s.players).some(([id, p]) => id !== by && p.online && p.seat === key);
+
 export function seats(s: State) {
   const out: { key: string; x: number; y: number; mug: { x: number; y: number }; dir?: Dir }[] = [...NOOK_SEATS];
   for (const f of s.furniture) {
@@ -317,7 +321,7 @@ export function serve(s: State, g: State['guests'][number]) {
   s.money += d.price + tip;
   s.revenue += d.price;
   // Find a seat to enjoy it at; with none free they take it to go (no mug left behind).
-  const taken = new Set(s.guests.map((x) => x.seat));
+  const taken = new Set([...s.guests.map((x) => x.seat), ...Object.values(s.players).map((p) => p.seat)]);
   const seat = togo(g.seed) ? undefined : seats(s).find((x) => x.key === g.seat || !taken.has(x.key));
   g.togo = !seat;
   g.seat = seat?.key ?? null;

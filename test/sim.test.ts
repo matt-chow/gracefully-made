@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { furnRect, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seatSpots, STATIONS, target, togo } from '../shared/cafe.ts';
+import { furnRect, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
@@ -295,3 +295,23 @@ console.log('sim ok');
   const { strays: _, ...old } = newState();
   assert.equal(loadState(old as any).strays.length, 0, 'old saves get no strays');
 }
+
+// shared seating: a player can take a free seat nearby, nobody else (player or guest) can take it, moving frees it
+{
+  const s = newState();
+  join(s, 'p1', 'A', {}); join(s, 'p2', 'B', {});
+  const seat = seats(s)[0];
+  for (const id of ['p1', 'p2']) act(s, id, { t: 'pos', x: seat.x + 0.5, y: seat.y, zone: 'cafe', dir: 0, moving: false }, fx());
+  act(s, 'p1', { t: 'sit', key: seat.key }, fx());
+  assert.equal(s.players.p1.seat, seat.key);
+  assert.deepEqual([s.players.p1.x, s.players.p1.y], [seat.x, seat.y]);
+  act(s, 'p2', { t: 'sit', key: seat.key }, fx());
+  assert.equal(s.players.p2.seat, undefined);
+  assert(seatTaken(s, seat.key));
+  act(s, 'p1', { t: 'pos', x: seat.x, y: seat.y + 1, zone: 'cafe', dir: 0, moving: true }, fx());
+  assert.equal(s.players.p1.seat, null);
+  act(s, 'p2', { t: 'sit', key: 'nope' }, fx());
+  act(s, 'p2', { t: 'sit', key: seat.key }, fx());
+  assert.equal(s.players.p2.seat, seat.key);
+}
+console.log('seating ok');

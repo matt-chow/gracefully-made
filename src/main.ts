@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
-import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
+import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
-import type { Dir, Held, ServerMsg, State, ZoneId } from '../shared/state.ts';
+import { EMOTES, type Dir, type Held, type ServerMsg, type State, type ZoneId } from '../shared/state.ts';
 import { inRect, move, THEMED, type Themed, ZONES } from '../shared/world.ts';
 import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
@@ -37,6 +37,21 @@ if (import.meta.env.DEV) Object.assign(window, { me, state: () => S }); // poke 
 let cameFrom: Dir | null = null;
 type Remote = { x: number; y: number; tx: number; ty: number; zone: ZoneId; dir: Dir; moving: boolean };
 const remotes = new Map<string, Remote>();
+/** Emote bubbles by player id; they float up and fade over 3 s. */
+const emotes = new Map<string, { k: string; at: number }>();
+function emoteBubble(c: CanvasRenderingContext2D, id: string, x: number, y: number) {
+  const e = emotes.get(id), age = e ? (performance.now() - e.at) / 3000 : 1;
+  if (!e || age >= 1) return void emotes.delete(id);
+  c.save();
+  c.globalAlpha = Math.min(1, (1 - age) * 3);
+  c.font = '14px system-ui, sans-serif';
+  c.textAlign = 'center';
+  c.fillText(e.k, x, y - age * 10);
+  c.restore();
+}
+/** Sitting draws seated (and sipping, with a drink in hand); the server says who's in which seat. */
+const sitOpts = (pl: { seat?: string | null; held: Held | null }, moving: boolean) =>
+  pl.seat && !moving ? { sit: true, act: pl.held?.k === 'cup' ? 'drink' as const : null } : null;
 const keys = new Set<string>();
 let send: ReturnType<typeof connect> = () => {};
 
@@ -64,6 +79,7 @@ function onMsg(m: ServerMsg) {
   } else if (m.t === 'p') {
     remote(m.id, m.x, m.y, m.zone, m.dir).moving = m.moving;
   } else if (m.t === 'toast') toast(m.msg);
+  else if (m.t === 'emote') emotes.set(m.id, { k: m.k, at: performance.now() });
   else if (m.t === 'full') {
     $('lobby').classList.remove('hidden');
     $('lobby-err').textContent = 'That café already has two baristas. Try another code.';
@@ -101,6 +117,8 @@ addEventListener('keydown', (e) => {
   if ((k === 't' || k === 'p') && S) tabletOpen() ? closeTablet() : openTablet();
   if (k === 'b' && S) bookOpen() ? closeBook() : openBook(S.drinks.at(-1));
   if (k === 'h' || k === '?') toggleHelp();
+  const emote = EMOTES['zxcf'.indexOf(k)];
+  if (emote && S && !keys.has(k)) { send({ t: 'emote', k: emote }); emotes.set(myId, { k: emote, at: performance.now() }); }
   if (k === 'v' && me.zone === 'street') viewpoint = (viewpoint + 2) % (DOORS.length + 1) - 1;
   if (k === 'o') toggleSettings();
   if (k === 'r' && build && !PICK.includes(build)) rot = (rot + 1) % 4;
@@ -110,6 +128,7 @@ addEventListener('keydown', (e) => {
     const label = target(local(), myId)?.label;
     if (label === TABLET_LABEL) openTablet();
     else if (label === BOOK_LABEL) openBook();
+    else if (me.zone === 'cafe' && !label && trySit()) { /* sat down */ }
     else { syncPos(); send({ t: 'use' }); }
   }
   // Digits pick a hotbar slot; Shift+digit adds an add-on at the assembly bar.
@@ -212,6 +231,17 @@ function update(dt: number) {
   if (sendTimer <= 0) syncPos();
 }
 
+/** E with nothing to use: sit on the nearest free seat within reach. */
+function trySit() {
+  const free = seats(S!).filter((st) => !seatTaken(S!, st.key, myId) && Math.hypot(st.x - me.x, st.y - me.y) < 1.4)
+    .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+  if (!free) return false;
+  syncPos();
+  send({ t: 'sit', key: free.key });
+  Object.assign(me, { x: free.x, y: free.y, dir: free.dir ?? me.dir });
+  return true;
+}
+
 /** Sends our position if it changed; also called right before "use" so the server sees where we're standing. */
 function syncPos() {
   const msg = { t: 'pos' as const, x: +me.x.toFixed(2), y: +me.y.toFixed(2), zone: me.zone, dir: me.dir, moving: me.moving };
@@ -300,14 +330,14 @@ function street(t: number, dpr: number) {
   stepTraffic(s, t);
 
   const actors: Actor[] = walkerActors(t, t);
-  const tags: [string, number, number][] = [];
+  const tags: [string, number, number, string][] = [];
   const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
   for (const [id, r] of remotes) if (r.zone === 'street' && s.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = s.players[p.id];
     if (!pl) continue;
     actors.push({ x: p.x * T, y: p.y * T, draw: (c) => CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }) });
-    tags.push([pl.name, p.x * T, p.y * T - 50]);
+    tags.push([pl.name, p.x * T, p.y * T - 50, p.id]);
   }
   for (const m of s.strays) {
     const sp = STRAY_SPOTS[m.i];
@@ -324,7 +354,7 @@ function street(t: number, dpr: number) {
   ctx.drawImage(sbuf, 0, 0, vw * z, vh * z);
   // name tags at screen resolution so the text stays sharp
   ctx.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z);
-  for (const [name, x, y] of tags) label(ctx, name, x, y);
+  for (const [name, x, y, id] of tags) { label(ctx, name, x, y); emoteBubble(ctx, id, x, y - 12); }
   Object.assign(view, { cx: cam.x, cy: cam.y, zoom: z / dpr });
   toWorld();
 }
@@ -372,7 +402,7 @@ function render(t: number) {
   for (const [id, r] of remotes) if (r.zone === me.zone && S.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = S.players[p.id];
-    if (pl) list.push({ y: p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held, act: me.zone === 'cafe' && !p.moving ? actAt(S!, p.x, p.y) : null }); label(ctx, pl.name, p.x * T, p.y * T - 50); } });
+    if (pl) list.push({ y: p.y, draw: () => { CharacterSpriteRenderer.draw(ctx, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held, act: me.zone === 'cafe' && !p.moving ? actAt(S!, p.x, p.y) : null, ...sitOpts(pl, p.moving) }); label(ctx, pl.name, p.x * T, p.y * T - 50); emoteBubble(ctx, p.id, p.x * T, p.y * T - 62); } });
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();

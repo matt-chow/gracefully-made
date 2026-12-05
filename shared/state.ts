@@ -17,6 +17,8 @@ export interface Player {
   /** Hotbar: `held` is always the active slot; `bag` holds the other slots (bag[slot] stays null). */
   bag?: (Held | null)[];
   slot?: number;
+  /** Seat key (see seats()) while sitting; guests and other players won't take it. */
+  seat?: string | null;
 }
 
 /** A cup's `parts` are the ingredients added so far, in any order (see DRINKS). */
@@ -108,6 +110,8 @@ export const newState = (): State => ({
 /** Saved rooms predate newer fields; top-level defaults fill them in. */
 export const loadState = (raw: Partial<State> | null): State => ({ ...newState(), ...raw });
 
+/** Emotes anyone can pop over their head (Z X C F); relayed, never saved. */
+export const EMOTES = ['👋', '❤️', '😄', '☕'];
 export const SKINS = ['#f6d3b3', '#e8b48c', '#c98d5e', '#9a6440', '#6b4226'];
 export const HAIRS = ['#2b1d16', '#5a3420', '#a0612f', '#e3b25a', '#c94f3b', '#6f6a7a', '#3f6fb3'];
 export const SHIRTS = ['#c8553d', '#3f7f6e', '#e0a43a', '#5b6fb5', '#9b5d9a', '#f2ede1', '#2f3a3f'];
@@ -156,11 +160,14 @@ export type ClientMsg =
   | { t: 'hire'; kind: string }
   | { t: 'upgrade'; k: string }
   | { t: 'reset' }
-  | { t: 'slot'; i: number };
+  | { t: 'slot'; i: number }
+  | { t: 'sit'; key: string | null }
+  | { t: 'emote'; k: string };
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; s: State }
   | { t: 's'; s: State }
   | { t: 'p'; id: string; x: number; y: number; zone: ZoneId; dir: Dir; moving: boolean }
   | { t: 'toast'; msg: string }
+  | { t: 'emote'; id: string; k: string }
   | { t: 'full' };

@@ -1,5 +1,5 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, PICKUP_SPOT, QUEUE, seats, solids, STATIONS, target } from './cafe.ts';
+import { ADDONS, addonsFor, attraction, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, target } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
@@ -16,7 +16,7 @@ export interface Fx { toasts: string[] }
 export function join(s: State, id: string, name: unknown, look: unknown) {
   const p = s.players[id];
   const spawn = { x: CAFE_DOOR_X - 0.6 + Math.random() * 1.2, y: FRONT_Y + 1.5, zone: 'street' as const };
-  if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true });
+  if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true, seat: null });
   else s.players[id] = { name: cleanName(name), look: cleanLook(look), ...spawn, dir: 0, online: true, held: null };
   // Saves from older street layouts (the campus); anyone now inside a wall or off the map comes back out by the café door.
   s.strays = s.strays.filter((m) => m.i < STRAY_SPOTS.length); // mugs left at spots of an older street layout
@@ -119,6 +119,12 @@ export function act(s: State, id: string, m: ClientMsg, fx: Fx) {
     p.y = Math.min(Math.max(m.y, 0), z.h);
     p.zone = m.zone;
     p.dir = m.dir;
+    if (m.moving) p.seat = null;
+  } else if (m.t === 'sit') {
+    if (m.key === null) return void (p.seat = null);
+    const st = typeof m.key === 'string' && p.zone === 'cafe' ? seats(s).find((x) => x.key === m.key) : undefined;
+    if (!st || Math.hypot(st.x - p.x, st.y - p.y) > 1.6 || seatTaken(s, st.key, id)) return;
+    Object.assign(p, { seat: st.key, x: st.x, y: st.y, dir: st.dir ?? p.dir });
   } else if (m.t === 'use') {
     const t = target(s, id);
     const msg = t && !t.label.startsWith('…') ? t.run() : null;
