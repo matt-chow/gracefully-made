@@ -317,7 +317,7 @@ const sbuf = document.createElement('canvas'), sb = sbuf.getContext('2d')!;
 let viewpoint = -1;
 
 function street(t: number, dpr: number) {
-  const s = S!, z = Math.max(1, Math.round(canvas.width / 640) + settings.zoom); // device px per art px
+  const s = S!, z = Math.max(1, Math.round(canvas.width / 900) + settings.zoom); // device px per art px
   const vw = Math.ceil(canvas.width / z), vh = Math.ceil(canvas.height / z);
   if (sbuf.width !== vw || sbuf.height !== vh) Object.assign(sbuf, { width: vw, height: vh });
   const W = ZONES.street.w * T, H = ZONES.street.h * T;
@@ -374,7 +374,7 @@ function render(t: number) {
   lens.on = false;
   const zone = ZONES[me.zone];
   // whole device pixels per world pixel keep the pixel art crisp
-  const zoom = Math.max(1, Math.round(Math.max(1.4, Math.min(cw / (20 * T), ch / (13 * T))) * dpr) + settings.zoom) / dpr;
+  const zoom = Math.max(1, Math.round(Math.max(1.8, Math.min(cw / (15 * T), ch / (9 * T))) * dpr) + settings.zoom) / dpr;
   const vw = cw / zoom, vh = ch / zoom;
   const cam = (p: number, view: number, size: number) => (size * T < view ? (size * T - view) / 2 : Math.min(Math.max(p * T - view / 2, 0), size * T - view));
   const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
