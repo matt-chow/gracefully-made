@@ -115,7 +115,7 @@ const seatFacing = (s: State, key: string) => {
 };
 
 /** v2 sprites for the machines that have one so far. */
-const V2_MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espressoMachine' };
+const V2_MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espressoMachine', kettle: 'teaKettle', blender: 'blender' };
 const MACHINES: Record<string, string> = { cups: 'cupStack', grinder: 'grinder', espresso: 'espresso', steamer: 'steamer', assembly: 'assemblyBar', sink: 'sink', dishReturn: 'dishRack' };
 
 function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: number, d: number, t: number) {
@@ -143,7 +143,7 @@ function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: num
 /** What each machine is working on, shown inside its timer. */
 const STATION_ICON: Record<string, (st: Station) => string> = {
   cups: () => 'emptyCup', grinder: () => 'grounds', espresso: (st) => (st.cup ? 'espresso' : 'portafilter'), steamer: () => 'steamedMilk',
-  assembly: () => 'latte', trash: () => 'dirtyDishes', sink: () => 'mug', dishReturn: () => 'dirtyMug',
+  assembly: () => 'latte', trash: () => 'dirtyDishes', sink: () => 'mug', dishReturn: () => 'dirtyMug', kettle: () => 'earlGrey', blender: () => 'smoothie',
 };
 const JOB_ICON: Record<string, string> = { order: 'cups', wash: 'sponge', sink: 'dirtyMug', mug: 'dirtyMug', stain: 'mop', wipe: 'sponge', serve: 'latte', espresso: 'espresso', milk: 'steamedMilk', carry: 'emptyCup' };
 
@@ -231,13 +231,7 @@ function portafilter(c: Ctx, x: number, y: number) {
 }
 
 export function drawCup(c: Ctx, x: number, y: number, parts: string[]) {
-  ink(c);
-  const d = drinkFor(parts);
-  rr(c, x - 5, y - 12, 10, 12, 2, '#f4ead5');
-  rr(c, x - 5, y - 8, 10, 4, 0, '#a46f44');
-  const fill = d ? DRINKS[d].color : parts.includes('matcha') ? '#8db36a' : parts.includes('espresso') || parts.includes('coldbrew') ? '#4a2a18' : parts.includes('milk') ? '#efe4cc' : null;
-  if (fill) { c.fillStyle = parts.includes('foam') ? '#fffaf0' : fill; c.fillRect(x - 3, y - 11, 6, 2); }
-  if (parts.includes('ice')) { c.fillStyle = '#a9d0de'; c.fillRect(x - 3, y - 14, 3, 3); c.fillRect(x + 1, y - 13, 3, 3); }
+  icon(c, iconFor({ k: 'cup', parts }), x - 8, y - 15, 16); // the same per-drink art as the hotbar
 }
 
 /** 32×32 inventory icon for the hotbar. */

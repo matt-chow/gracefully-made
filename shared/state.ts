@@ -24,8 +24,8 @@ export interface Player {
 /** A cup's `parts` are the ingredients added so far, in any order (see DRINKS). */
 export type Held = { k: 'cup'; parts: string[] } | { k: 'grounds' } | { k: 'mugs'; n: number };
 
-export type Supply = 'beans' | 'milk' | 'syrup' | 'matcha' | 'cups';
-export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn';
+export type Supply = 'beans' | 'milk' | 'syrup' | 'matcha' | 'cups' | 'tea' | 'chai' | 'fruit';
+export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn' | 'kettle' | 'blender';
 
 /** One shape for every station: a timer, an optional cup sitting in it, and a counter. */
 export interface Station { t: number; dur: number; cup: string[] | null; n: number; ready: boolean }
@@ -91,11 +91,11 @@ export interface State {
 }
 
 const station = (): Station => ({ t: 0, dur: 0, cup: null, n: 0, ready: false });
-const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn'];
+const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn', 'kettle', 'blender'];
 
 export const newState = (): State => ({
   v: 1, time: 0, money: 30, revenue: 0, players: {},
-  inv: { beans: 20, milk: 15, syrup: 6, matcha: 6, cups: 20 },
+  inv: { beans: 20, milk: 15, syrup: 6, matcha: 6, cups: 20, tea: 8, chai: 6, fruit: 6 },
   drinks: ['espresso', 'latte'],
   upgrades: [],
   st: Object.fromEntries(KINDS.map((k) => [k, station()])) as Record<StationKind, Station>,
@@ -105,14 +105,18 @@ export const newState = (): State => ({
     { id: 2, kind: 'table', x: 8, y: 10.3, zone: 'cafe' },
     { id: 3, kind: 'table', x: 13, y: 6.5, zone: 'cafe' },
     { id: 4, kind: 'table', x: 15.5, y: 8.4, zone: 'cafe' },
-    { id: 5, kind: 'plant', x: 18, y: 1.3, zone: 'cafe' },
+    { id: 5, kind: 'plant', x: 21.8, y: 6.2, zone: 'cafe' },
   ],
   stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [], facade: { paint: 0, awning: 0, patio: 0 }, floors: {},
   spawnT: 5, nextId: 10,
 });
 
 /** Saved rooms predate newer fields; top-level defaults fill them in. */
-export const loadState = (raw: Partial<State> | null): State => ({ ...newState(), ...raw });
+export const loadState = (raw: Partial<State> | null): State => {
+  const d = newState();
+  // supplies and stations added since the save was made start fresh; everything else keeps its saved value
+  return { ...d, ...raw, inv: { ...d.inv, ...raw?.inv }, st: { ...d.st, ...raw?.st } };
+};
 
 /** Storefront options (the street renderer recolours the café front, awnings and patio to match). */
 export const FACADE = {

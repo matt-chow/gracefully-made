@@ -49,6 +49,8 @@ export function step(s: State, dt: number, fx: Fx) {
     if (k === 'espresso') { if (st.cup) { st.cup.push('espresso'); st.n = 0; } else st.n = 2; } // a shot, or tamping done
     if (k === 'steamer') st.cup?.push(st.cup.includes('milk') ? 'foam' : 'milk');
     if (k === 'sink') { s.inv.cups += st.n; st.n = 0; }
+    if (k === 'kettle') st.cup?.push('tea');
+    if (k === 'blender') st.cup?.push('fruit');
   }
 
   for (const [k, d] of Object.entries(DRINKS))

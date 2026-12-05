@@ -1,14 +1,17 @@
 // Everything bought from the tablet: supply deliveries, furniture, staff and upgrades.
-import { DOOR, FURNITURE, furnRect, seatSpots, solids, surface, unlocked, WALL_BAND } from './cafe.ts';
+import { BACK, DOOR, FURNITURE, furnRect, seatSpots, solids, surface, unlocked, WALL_BAND } from './cafe.ts';
 import type { State, Supply, ZoneId } from './state.ts';
 import { inRect, NOOK, ZONES, type Rect } from './world.ts';
 
 export const SUPPLIES: Record<Supply, { name: string; qty: number; price: number; low: number }> = {
   beans: { name: 'Coffee beans', qty: 10, price: 8, low: 5 },
   milk: { name: 'Milk', qty: 10, price: 6, low: 5 },
-  syrup: { name: 'Chocolate syrup', qty: 6, price: 5, low: 2 },
+  syrup: { name: 'Syrups (choc, vanilla, caramel)', qty: 6, price: 5, low: 2 },
   matcha: { name: 'Matcha powder', qty: 6, price: 8, low: 2 },
   cups: { name: 'Cups', qty: 20, price: 5, low: 6 },
+  tea: { name: 'Earl Grey tea', qty: 10, price: 6, low: 3 },
+  chai: { name: 'Chai concentrate', qty: 6, price: 7, low: 2 },
+  fruit: { name: 'Frozen berries', qty: 6, price: 8, low: 2 },
 };
 export const DELIVERY_SECS = 25;
 
@@ -94,7 +97,8 @@ export function deliveries(s: State, dt: number, toasts: string[]) {
 /** Older saves can have furniture where the stairs now stand: move it somewhere free, or refund it. */
 export function tidyFurniture(s: State) {
   for (const f of [...s.furniture]) {
-    if (FURNITURE[f.kind].floor || (!straddlesNook(f) && !ZONES[f.zone].solids.some((r) => rectsOverlap(r, furnRect(f))))) continue;
+    const fixed = f.zone === 'cafe' ? [...ZONES.cafe.solids, ...BACK] : ZONES[f.zone].solids; // the back counter grew, too
+    if (FURNITURE[f.kind].floor || (!straddlesNook(f) && !fixed.some((r) => rectsOverlap(r, furnRect(f))))) continue;
     s.furniture = s.furniture.filter((x) => x !== f);
     const walk = ZONES[f.zone].walk;
     let spot: { x: number; y: number } | undefined;

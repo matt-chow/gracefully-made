@@ -125,6 +125,83 @@ function iced(s) {
   px(s, 9, 10, GLINT);
 }
 
+// one icon per drink on the menu, so orders, hands and the hotbar all read at a glance
+const TEA = ['#4a2418', '#8a4a22', '#c27a3a'];
+const FOG = ['#7d6f78', '#b3a6a4', '#e0d6c8'];
+const CHAI = ['#7a4426', '#b27448', '#dca474'];
+const CHOC = ['#2a1418', '#4e2a24', '#7a4630'];
+const BERRY = ['#5a1a36', '#a0305a', '#d86a8a'];
+const CARAMEL = ['#7a4a1e', '#c4823a', '#ecb86a'];
+/** A paper-sleeve band in the drink's colour, so similar mugs tell apart at 16px. */
+function sleeve(s, r, y = 15) {
+  rect(s, 8, y, 13, 5, r[1]);
+  rect(s, 8, y, 13, 1, r[2]);
+  rect(s, 18, y + 1, 3, 4, r[0]);
+}
+const americano = (s) => { mug(s, COFFEE); sleeve(s, COFFEE); };
+function cappuccino(s) {
+  mug(s, FOAM);
+  sleeve(s, FOAM);
+  ellipse(s, 14, 8, 6, 3, CERAMIC[2]);
+  ellipse(s, 14, 7, 4, 2, '#fffaf0');
+  for (const [x, y] of [[12, 7], [15, 6], [16, 8], [13, 9]]) px(s, x, y, COFFEE[1]);
+}
+function mocha(s) {
+  mug(s, CHOC);
+  sleeve(s, CHOC);
+  ellipse(s, 14, 7, 6, 3, CERAMIC[2]);
+  ellipse(s, 14, 5, 4, 2, '#fffaf0');
+  px(s, 14, 3, '#fffaf0');
+  line(s, 11, 7, 17, 5, CHOC[2]);
+}
+function earlGrey(s) {
+  mug(s, TEA, true);
+  sleeve(s, TEA, 17);
+  line(s, 18, 11, 23, 7, STEEL[2]);
+  rect(s, 22, 4, 4, 4, PAPER[2]);
+  rect(s, 23, 5, 2, 2, PAPER[1]);
+}
+function londonFog(s) {
+  mug(s, FOG);
+  sleeve(s, ['#3d2a5c', '#6a4a96', '#9c82c8']);
+  line(s, 11, 8, 17, 9, CERAMIC[2]);
+  line(s, 13, 10, 16, 10, CERAMIC[2]);
+  rect(s, 20, 3, 3, 4, '#5a4a6e');
+  px(s, 21, 2, '#9c82c8');
+}
+function chaiLatte(s) {
+  mug(s, CHAI);
+  sleeve(s, CHAI);
+  line(s, 9, 4, 18, 9, WOOD[1]);
+  line(s, 9, 5, 18, 10, WOOD[0]);
+  px(s, 12, 8, '#7a4426');
+  px(s, 15, 9, '#7a4426');
+}
+function tallGlass(s, fill, top) {
+  polygon(s, [[9, 11], [23, 11], [21, 23], [19, 26], [13, 26], [11, 23]], STEEL[2]);
+  polygon(s, [[10, 14], [22, 14], [20, 24], [13, 24]], fill[0]);
+  rect(s, 11, 15, 9, 3, fill[1]);
+  rect(s, 12, 15, 3, 3, STEEL[1]);
+  rect(s, 17, 18, 3, 3, STEEL[1]);
+  rect(s, 12, 15, 2, 1, STEEL[2]);
+  rect(s, 8, 10, 16, 3, top);
+  px(s, 9, 10, GLINT);
+}
+function smoothie(s) {
+  tallGlass(s, BERRY, BERRY[2]);
+  line(s, 17, 11, 20, 4, CARS[2][2]);
+  ellipse(s, 11, 9, 2, 2, '#3d2a5c');
+  px(s, 10, 8, '#9c82c8');
+  ellipse(s, 21, 10, 2, 2, BERRY[1]);
+}
+function icedCaramel(s) {
+  tallGlass(s, CARAMEL, CERAMIC[1]);
+  line(s, 10, 19, 21, 16, CARAMEL[2]);
+  line(s, 11, 22, 20, 20, CARAMEL[2]);
+  line(s, 17, 11, 19, 5, CARS[0][1]);
+  line(s, 19, 5, 22, 5, CARS[0][2]);
+}
+
 function dirtyMug(s) {
   mug(s, COFFEE);
   rect(s, 11, 13, 2, 5, FOAM[0]);
@@ -2031,14 +2108,15 @@ for (const [p, draw] of Object.entries(HATS)) characterStrip('hat/' + p, (state)
 const iconNames = [
   'beans', 'grounds', 'portafilter', 'milk', 'steamedMilk', 'emptyCup', 'espresso', 'latte',
   'matcha', 'iced', 'espressoTin', 'mug', 'dirtyMug', 'dirtyDishes', 'chocolate', 'pastry',
-  'syrup', 'cups', 'sponge', 'mop',
+  'syrup', 'cups', 'sponge', 'mop', 'americano', 'cappuccino', 'mocha', 'earlGrey', 'londonFog',
+  'chaiLatte', 'smoothie', 'icedCaramel',
 ];
 const iconDrawers = {
   beans, grounds, portafilter, milk, steamedMilk, emptyCup, espresso, latte, matcha, iced,
   espressoTin, mug: (s) => mug(s, CERAMIC), dirtyMug, dirtyDishes, chocolate, pastry, syrup,
-  cups, sponge, mop,
+  cups, sponge, mop, americano, cappuccino, mocha, earlGrey, londonFog, chaiLatte, smoothie, icedCaramel,
 };
-const icons = atlas('icons', 160, 128);
+const icons = atlas('icons', 160, 192);
 Object.entries(iconDrawers).forEach(([name, draw], i) => {
   place(icons, name, icon(draw), (i % 5) * 32, Math.floor(i / 5) * 32);
 });

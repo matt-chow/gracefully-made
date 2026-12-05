@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, togo } from '../shared/cafe.ts';
+import { drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
@@ -148,6 +148,50 @@ const rev = d.revenue;
 run(d, 90);
 assert.ok(d.revenue > rev, 'barista served someone on their own');
 assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
+
+// ── the tea & smoothie menu: kettle and blender each brew into an empty cup ──
+{
+  const s = newState();
+  join(s, 'q', 'Q', {});
+  const q = s.players.q;
+  Object.assign(q, { zone: 'cafe' });
+  const go = (kind: string) => { const r = STATIONS.find((x) => x.kind === kind)!.r; q.x = r.x + r.w / 2; q.y = 2.4; };
+  const press = (expect: string) => { assert.equal(target(s, 'q')?.label, expect); act(s, 'q', { t: 'use' }, fx()); };
+  go('cups'); press('Grab a cup');
+  go('kettle');
+  assert.equal(target(s, 'q')?.label, '…Not on the menu yet');
+  s.drinks.push('tea', 'londonFog', 'smoothie', 'icedCaramel', 'chai');
+  press('Brew Earl Grey into cup'); run(s, 4.2); press('Take cup');
+  assert.equal(drinkFor((q.held as any).parts), 'tea');
+  go('steamer'); press('Steam milk into cup'); run(s, 3.2); press('Take cup');
+  go('assembly');
+  act(s, 'q', { t: 'addon', k: 'vanilla' }, fx());
+  assert.equal(drinkFor((q.held as any).parts), 'londonFog');
+  q.held = { k: 'cup', parts: [] };
+  go('blender'); press('Blend berries into cup'); run(s, 4.2); press('Take cup');
+  go('assembly'); act(s, 'q', { t: 'addon', k: 'ice' }, fx());
+  assert.equal(drinkFor((q.held as any).parts), 'smoothie');
+  assert.deepEqual([s.inv.tea, s.inv.fruit, s.inv.syrup], [7, 5, 5]);
+  // a barista can make every recipe, new machines included
+  for (const k of Object.keys(DRINKS)) {
+    const b = newState();
+    b.drinks = [k];
+    b.money = 1000;
+    join(b, 'b', 'B', {});
+    b.players.b.zone = 'street';
+    act(b, 'b', { t: 'hire', kind: 'barista' }, fx());
+    b.spawnT = 0;
+    // every order is this drink, so revenue only comes from making it
+    for (let t = 0; t < 120; t += 0.2) { for (const g of b.guests) if (g.st === 'wait') g.drink = k; step(b, 0.2, fx()); }
+    assert.ok(b.revenue > 0, 'barista made ' + k);
+  }
+  // old saves gain the new supplies and machines
+  const old = JSON.parse(JSON.stringify(newState()));
+  delete old.inv.tea; delete old.st.kettle;
+  const up = loadState(old);
+  assert.equal(up.inv.tea, 8); assert.ok(up.st.kettle);
+}
+console.log('menu ok');
 
 // ── phase 5: themed rooms ──
 const z = newState();

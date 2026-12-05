@@ -105,10 +105,18 @@ export function band(c: Ctx, name: string, x: number, y: number, w: number, h: n
   return true;
 }
 
+const DRINK_ICON: Record<string, string> = {
+  espresso: 'espresso', latte: 'latte', americano: 'americano', cappuccino: 'cappuccino', mocha: 'mocha', matcha: 'matcha', coldbrew: 'iced',
+  tea: 'earlGrey', chai: 'chaiLatte', londonFog: 'londonFog', smoothie: 'smoothie', icedCaramel: 'icedCaramel',
+};
 export function iconFor(h: Held) {
   if (h.k === 'mugs') return 'dirtyMug';
   if (h.k === 'grounds') return 'grounds';
   const p = h.parts, d = drinkFor(p);
+  const own = d && DRINK_ICON[d];
+  if (own) return own;
+  if (p.includes('fruit')) return 'smoothie';
+  if (p.includes('tea')) return 'earlGrey';
   if (p.includes('ice')) return 'iced';
   if (p.includes('matcha')) return 'matcha';
   if (d === 'espresso' || d === 'americano' || (p.includes('espresso') && !p.includes('milk'))) return 'espresso';
