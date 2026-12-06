@@ -16,19 +16,24 @@
     <div class="bar top-left panel">
       <span class="stat" title="Money">💰 <b id="money">0</b></span>
       <span id="extra-stats"></span>
-      <span class="stat room">Room <b id="room-code"></b> <button id="copy-link" class="mini">Copy invite</button></span>
       <span id="status" class="status"></span>
-      <button id="music" class="mini" aria-label="Toggle music">🎵</button>
-      <button id="ambient-btn" class="mini" aria-label="Ambience mode" title="Ambience mode (I)">🌙</button>
-      <button id="shop-btn" class="mini" title="Phone (P)" aria-label="Open phone">📱</button>
-      <button id="book-btn" class="mini" title="Recipe book (B)" aria-label="Recipe book">📖</button>
-      <button id="help-btn" class="mini" title="How to play (H)" aria-label="How to play">❔</button>
-      <button id="settings-btn" class="mini" title="Settings (O)" aria-label="Settings">⚙️</button>
-      <button id="reset-btn" class="mini" title="Reset room progress" aria-label="Reset room progress">🗑️</button>
     </div>
     <div id="hud-right" class="bar top-right panel"></div>
     <div id="prompt" class="prompt hidden"></div>
-    <div id="hotbar" class="hotbar" role="toolbar" aria-label="Inventory"></div>
+    <div id="dock" class="dock">
+      <div class="dock-side">
+        <button id="shop-btn" class="dock-btn" title="Phone (P)" aria-label="Phone">📱<kbd>P</kbd></button>
+        <button id="book-btn" class="dock-btn" title="Recipe book (B)" aria-label="Recipe book">📖<kbd>B</kbd></button>
+        <button id="build-btn" class="dock-btn" title="Furniture (G)" aria-label="Furniture">🛋️<kbd>G</kbd></button>
+      </div>
+      <div id="hotbar" class="hotbar" role="toolbar" aria-label="Inventory"></div>
+      <div class="dock-side">
+        <button id="help-btn" class="dock-btn" title="How to play (H)" aria-label="How to play">❔<kbd>H</kbd></button>
+        <button id="settings-btn" class="dock-btn" title="Settings (O)" aria-label="Settings">⚙️<kbd>O</kbd></button>
+        <button id="music" class="dock-btn" title="Music (M)" aria-label="Toggle music">🎵<kbd>M</kbd></button>
+        <button id="ambient-btn" class="dock-btn" title="Ambience mode (I)" aria-label="Ambience mode">🌙<kbd>I</kbd></button>
+      </div>
+    </div>
     <div id="toasts"></div>
     <div id="book" class="book hidden" role="dialog" aria-label="Recipe book">
       <div id="book-pages" class="pages"></div>
@@ -47,7 +52,11 @@
       <label>Weather <select id="set-weather"><option value="auto">Changes on its own</option><option value="clear">Clear</option><option value="overcast">Overcast</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
       <label>Zoom <input id="set-zoom" type="range" min="-1" max="2" step="1" /></label>
       <label class="row"><input id="set-fade" type="checkbox" /> Fade the HUD after 30 s idle</label>
-      <button id="main-menu" class="btn">Back to main menu</button>
+      <p class="stat room">Room <b id="room-code"></b> <button id="copy-link" class="mini">Copy invite</button></p>
+      <div class="settings-actions">
+        <button id="main-menu" class="btn">Back to main menu</button>
+        <button id="reset-btn" class="btn">Reset café…</button>
+      </div>
     </div>
     <div id="help" class="help panel hidden" role="dialog" aria-label="How to play">
       <div class="help-head"><h2>How to play</h2><button id="help-close" class="mini" aria-label="Close guide">✕</button></div>
@@ -58,10 +67,11 @@
         <li><kbd>E</kbd> / <kbd>Space</kbd> do the action shown at the bottom</li>
         <li><kbd>1</kbd>–<kbd>4</kbd> pick a hotbar slot (stash what you hold, carry up to 4 things)</li>
         <li><kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd> add-ons at the assembly bar</li>
-        <li><kbd>B</kbd> recipe book · <kbd>P</kbd> phone (order furniture &amp; supplies anywhere)</li>
+        <li><kbd>B</kbd> recipe book · <kbd>P</kbd> phone (order supplies anywhere) · <kbd>G</kbd> furniture</li>
+        <li>With the phone open, <kbd>1</kbd>–<kbd>4</kbd> switch its apps</li>
         <li><kbd>R</kbd> rotate furniture while placing it</li>
         <li><kbd>E</kbd> by an empty chair sits down (with a drink in hand you'll sip it) · <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>F</kbd> emotes</li>
-        <li><kbd>V</kbd> look along the street (walk to follow again) · <kbd>O</kbd> settings</li>
+        <li><kbd>V</kbd> look along the street (walk to follow again) · <kbd>O</kbd> settings · <kbd>M</kbd> music</li>
         <li><kbd>I</kbd> ambience mode · <kbd>H</kbd> this guide · <kbd>Esc</kbd> close</li>
       </ul>
       <h3>The loop</h3>
@@ -70,9 +80,9 @@
         <li><b>Make the drink</b> at the stations. The recipe book has every step.</li>
         <li><b>Hand it over</b> at the pickup counter, where guests wait for their drinks. Hands full? Set a cup down on the counter and come back for it.</li>
         <li><b>Tidy up.</b> Carry mugs to the sink, wash them, and scrub spills.</li>
-        <li><b>Grow.</b> Use the tablet to buy supplies, furniture (more guests) and staff, then unlock the floors upstairs and the rooms through the side doors.</li>
+        <li><b>Grow.</b> Use the tablet to buy supplies, furniture (more guests) and staff, then unlock the rooms next door. They connect side by side, so you never have to step outside.</li>
       </ol>
-      <p class="tip">Playing together? Hit <b>Copy invite</b> and send the link. Your café is saved, so come back any time.</p>
+      <p class="tip">Playing together? Open <b>Settings</b> (<kbd>O</kbd>), hit <b>Copy invite</b> and send the link. Your café is saved, so come back any time.</p>
       <p class="tip">While this guide is open, every station in the café is labelled.</p>
     </div>
     <div id="tablet" class="tablet phone hidden" role="dialog" aria-label="Phone">

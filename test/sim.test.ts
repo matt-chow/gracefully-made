@@ -3,10 +3,10 @@ import { COUNTER, drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGIST
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
-import { below, blocked, inRect, R, STAIRS, THEMED, walkPath, ZONES } from '../shared/world.ts';
+import { blocked, inRect, R, ROW, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
-import { STRAY_SPOTS } from '../shared/townMap.ts';
+import { DOORS, FRONT_Y, STRAY_SPOTS } from '../shared/townMap.ts';
 
 const fx = (): Fx => ({ toasts: [] });
 const run = (s: State, secs: number) => { for (let t = 0; t < secs; t += 0.2) step(s, 0.2, fx()); };
@@ -231,7 +231,8 @@ console.log('stash ok');
 const z = newState();
 join(z, 'p1', 'Ana', {});
 const zp = z.players.p1;
-Object.assign(zp, { zone: 'cafe', x: THEMED.library.door.x, y: THEMED.library.door.y });
+// bought at its own street door
+Object.assign(zp, { zone: 'street', x: DOORS.find((d) => d.zone === 'library')!.x, y: FRONT_Y + 0.9 });
 assert.equal(target(z, 'p1')?.label, '…Dark Academia Library: $400 to unlock');
 assert.ok(!canPlace(z, 'plant', 5, 5, 'library'), 'cannot furnish a locked room');
 z.money = 500;
@@ -240,16 +241,16 @@ act(z, 'p1', { t: 'use' }, fx());
 assert.ok(z.upgrades.includes('zone:library') && z.money === 100);
 assert.equal(attraction(z), a0 + THEMED.library.attr);
 assert.ok(canPlace(z, 'plant', 7, 5, 'library'));
-assert.ok(!canPlace(z, 'plant', 20.2, 2.2, 'library'), 'stairwell stays clear');
+assert.ok(!canPlace(z, 'plant', 21.4, 11.6, 'library'), 'side door stays clear');
 act(z, 'p1', { t: 'place', kind: 'plant', x: 7, y: 5, zone: 'library' }, fx());
 assert.equal(z.furniture.at(-1)?.zone, 'library');
-// every themed room has a way in and a way back
-for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) {
-  assert.ok(ZONES[below(id)].exits.some((e) => e.to === id));
-  assert.ok(ZONES[id].exits.some((e) => e.to === below(id)));
-}
-// the boardgame café is unlocked from the top of the library
-Object.assign(zp, { zone: 'library', x: THEMED.boardgame.door.x, y: THEMED.boardgame.door.y });
+// the whole block is one indoor row: every neighbour has a side door each way, and every room a street door
+ROW.slice(1).forEach(({ zone }, i) => {
+  assert.ok(ZONES[ROW[i].zone].exits.some((e) => e.to === zone) && ZONES[zone].exits.some((e) => e.to === ROW[i].zone), `${ROW[i].zone} ⇄ ${zone}`);
+});
+for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) assert.ok(ZONES[id].exits.some((e) => e.to === 'street') && ZONES.street.exits.some((e) => e.to === id), `${id} street door`);
+// the boardgame café can also be bought from the library's side door next to it
+Object.assign(zp, { zone: 'library', x: 21.7, y: 12 });
 assert.equal(target(z, 'p1')?.label, '…Boardgame Café: $700 to unlock');
 // a to-go guest heads straight back out with their drink
 const tg = newState();
@@ -267,20 +268,15 @@ const idleMoney = idle.money;
 for (let t = 0; t < 3600; t += 1) step(idle, 1, fx());
 assert.ok(idle.money >= idleMoney && idle.guests.length < 20, "no penalties, no runaway crowd");
 
-// ── upstairs: café → library → boardgame café, one flight per floor ──
-for (const id of ['library', 'boardgame'] as const) {
-  const { from, x } = STAIRS[id]!, z = ZONES[from], foot = { x, y: 1.6 };
-  assert.ok(!blocked(z, z.solids, foot.x, foot.y), 'the stair opening is reachable');
-  const ex = z.exits.find((e) => e.to === id)!;
-  assert.ok(inRect(ex.r, foot.x, foot.y), 'walking into the opening climbs the stairs');
-  assert.ok(ZONES[id].exits.some((e) => e.to === from && inRect(e.r, x, 1.6)), 'the way down is at the same spot upstairs');
-  const back = ZONES[id].exits.find((e) => e.to === from)!;
-  assert.ok(!inRect(ex.r, back.spawn.x, back.spawn.y) && !blocked(z, z.solids, back.spawn.x, back.spawn.y), 'coming down lands clear of the stairs');
-  assert.ok(!newState().furniture.some((f) => f.zone === from && z.solids.some((r) => inRect(r, f.x, f.y, 1))), 'nothing tucked behind the stairs');
+// ── side doors along the row: walking through lands you clear of furniture and not back in the door ──
+for (const { zone: from } of ROW) for (const e of ZONES[from].exits) {
+  if (e.to === 'street') continue;
+  const to = ZONES[e.to], back = to.exits.find((x) => x.to === from)!;
+  assert.ok(!blocked(to, to.solids, e.spawn.x, e.spawn.y), `${from} → ${e.to} lands clear`);
+  assert.ok(!inRect(back.r, e.spawn.x, e.spawn.y), `${from} → ${e.to} doesn't bounce straight back`);
 }
-assert.equal(ZONES.cafe.exits.filter((e) => e.to in STAIRS).length, 1, 'one staircase in the café');
-// the gym and the lounge open straight onto the street, both ways, with a clear walk to the door
-for (const id of ['gym', 'lounge'] as const) {
+// every room opens straight onto the street, both ways, with a clear walk to the door
+for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) {
   const out = ZONES[id].exits.find((e) => e.to === 'street')!, inn = ZONES.street.exits.find((e) => e.to === id)!;
   assert.ok(out && inn, id + ' has a street door');
   assert.ok(!blocked(ZONES[id], ZONES[id].solids, out.r.x + out.r.w / 2, out.r.y + 0.1) && !blocked(ZONES[id], ZONES[id].solids, inn.spawn.x, inn.spawn.y), id + ' doorway is clear');
@@ -335,7 +331,7 @@ assert.deepEqual([st.stored, st.money, st.furniture.at(-1)?.kind], [[], cash, 'p
 act(st, 'p1', { t: 'place', kind: 'plant', x: 14, y: 11, zone: 'cafe', stored: true }, fx()); // nothing left in storage
 assert.equal(st.furniture.filter((f) => f.kind === 'plant').length, 1);
 assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).fit, 0);
-// Background visitors route round built-in furniture: from the library stairwell to the far reading desk, every
+// Background visitors route round built-in furniture: from the library's back corner to the far reading desk, every
 // sampled point along the way is clear of solids.
 {
   const z = ZONES.library, p = walkPath('library', { x: 20.6, y: 1.6 }, { x: 3.7, y: 11.9 });

@@ -8,25 +8,20 @@ export interface Zone { w: number; h: number; walk: Rect; solids: Rect[]; exits:
 
 export type Themed = 'library' | 'boardgame' | 'lounge' | 'gym';
 
-/** Upstairs rooms, stacked: café → library (1st floor) → boardgame café (2nd). A stairwell is an opening in the back
- *  wall of the room below; the room above has the matching hole in its floor at the same x. Walk into either. */
-export const STAIRS: Partial<Record<Themed, { from: ZoneId; x: number }>> = {
-  library: { from: 'cafe', x: 20.6 },
-  boardgame: { from: 'library', x: 3.4 },
-};
-/** The room a themed room is entered from. */
-export const below = (z: Themed): ZoneId => STAIRS[z]?.from ?? 'cafe';
-/** A stairwell's walk-in strip against the back wall (the same on both floors). */
-export const stairwell = (x: number): Rect => ({ x: x - 1.1, y: 1.3, w: 2.2, h: 0.5 });
+/** The buildings along the street, west → east. Neighbours share a side door (lounge ↔ library through a covered
+ *  passage over the alley), so you can walk the whole block indoors. `doorY` is the door between a room and the next. */
+export const ROW: { zone: ZoneId; doorY?: number }[] = [
+  { zone: 'gym', doorY: 12.4 }, { zone: 'cafe', doorY: 9 }, { zone: 'lounge', doorY: 9 }, { zone: 'library', doorY: 12 }, { zone: 'boardgame' },
+];
 /** Side doorways are 2 tiles tall. */
 export const DOOR_H = 2;
 
-/** Unlockable rooms. `door` is where you stand to enter (in the room below): a side-wall doorway, or a stairwell. */
-export const THEMED: Record<Themed, { name: string; price: number; attr: number; door: { x: number; y: number } }> = {
-  library: { name: 'Dark Academia Library', price: 400, attr: 8, door: { x: 20.6, y: 1.9 } },
-  boardgame: { name: 'Boardgame Café', price: 700, attr: 10, door: { x: 3.4, y: 1.9 } },
-  lounge: { name: 'Overnight Study Lounge', price: 1200, attr: 12, door: { x: 22.9, y: 9 } },
-  gym: { name: 'Rock Climbing Gym', price: 1800, attr: 15, door: { x: 1.1, y: 12.4 } },
+/** Unlockable rooms, bought at any of their doors: the street one or a neighbour's side door. */
+export const THEMED: Record<Themed, { name: string; price: number; attr: number }> = {
+  library: { name: 'Dark Academia Library', price: 400, attr: 8 },
+  boardgame: { name: 'Boardgame Café', price: 700, attr: 10 },
+  lounge: { name: 'Overnight Study Lounge', price: 1200, attr: 12 },
+  gym: { name: 'Rock Climbing Gym', price: 1800, attr: 15 },
 };
 
 /** Every indoor room is the same size, so floors line up. */
@@ -47,10 +42,10 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('floorLamp', 18.5, 11.4, 0.6, 0.6), F('monstera', 21.8, 13.9, 0.8, 0.8), F('fiddleFig', 21.6, 3.8, 1, 0.9), F('plantStand', 18.2, 4.6, 1.2, 0.6),
   ],
   library: [
-    F('libraryRug', 9, 11, 6, 2.4, true),
+    F('libraryRug', 9, 9.8, 6, 2.4, true),
     F('readingDesk', 3, 6.5, 2.6, 1), F('readingDesk', 3, 10.5, 2.6, 1), F('readingDesk', 15.5, 6.5, 2.6, 1), F('readingDesk', 15.5, 10.5, 2.6, 1),
     F('fireplace', 11, 1.4, 2, 0.7), F('armchair', 9.4, 3.4, 0.9, 0.8), F('armchair', 13.7, 3.4, 0.9, 0.8),
-    F('chesterfield', 10.6, 11.3, 2.8, 0.9), F('coffeeTable', 11.3, 13.3, 1.4, 0.7),
+    F('chesterfield', 10.6, 10.1, 2.8, 0.9), F('coffeeTable', 11.3, 12.1, 1.4, 0.7),
     F('shelf', 8, 7.6, 1.4, 0.6), F('shelf', 14.6, 7.6, 1.4, 0.6), F('bookCart', 20, 8.6, 1.2, 0.6),
     F('cardCatalog', 7, 13.8, 1.2, 0.6), F('globe', 20, 13.8, 0.7, 0.6), F('plant', 1.6, 13.8, 0.8, 0.8), F('fiddleFig', 21.4, 4.4, 1, 0.9),
     F('plantStand', 6.6, 2.4, 1.2, 0.6),
@@ -62,7 +57,7 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('gameShelf', 7, 1.4, 1.5, 0.6), F('gameShelf', 8.8, 1.4, 1.5, 0.6), F('gameShelf', 14.2, 1.4, 1.5, 0.6), F('gameShelf', 16, 1.4, 1.5, 0.6),
     F('arcade', 19.8, 1.5, 0.9, 0.7), F('arcade', 21.2, 1.5, 0.9, 0.7),
     F('beanbag', 1.8, 12.8, 0.9, 0.8), F('beanbag', 3.2, 13.6, 0.9, 0.8), F('beanbag', 20.2, 13.4, 0.9, 0.8), F('floorCushion', 21.5, 12.6, 0.8, 0.8),
-    F('monstera', 21.7, 5.2, 0.8, 0.8), F('plant', 1.6, 6.2, 0.8, 0.8), F('plantStand', 11, 13.8, 1.2, 0.6), F('catBed', 6.4, 13.8, 0.9, 0.7),
+    F('monstera', 21.7, 5.2, 0.8, 0.8), F('plant', 1.6, 6.2, 0.8, 0.8), F('plantStand', 13.6, 13.8, 1.2, 0.6), F('catBed', 6.4, 13.8, 0.9, 0.7),
   ],
   lounge: [
     F('belt', 6, 6, 12, 2.8),
@@ -83,7 +78,7 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
 const room = (zone: ZoneId): Zone => ({ w: W, h: H, walk: WALK, solids: FIXTURES[zone].filter((f) => !f.flat), exits: [] });
 
 export const ZONES: Record<ZoneId, Zone> = {
-  // Main street (layout: townMap.ts). Only the café's door leads in; the other rooms are reached through the café.
+  // Main street (layout: townMap.ts).
   street: {
     w: STREET_W, h: STREET_H,
     walk: { x: 0.4, y: 0.4, w: STREET_W - 0.8, h: STREET_H - 0.8 },
@@ -100,28 +95,19 @@ export const ZONES: Record<ZoneId, Zone> = {
 const FRONT_DOOR: Rect = { x: 11, y: 14.65, w: 2, h: 0.6 };
 ZONES.cafe.exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x: CAFE_DOOR_X, y: FRONT_Y + 0.9 }, dir: 0 });
 /** Rooms with their own street door besides the café's: once unlocked, walk straight in from the pavement. */
-export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge'];
+export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge', 'library', 'boardgame'];
 for (const z of STREET_ENTRANCES) {
   const x = DOORS.find((d) => d.zone === z)!.x;
   ZONES[z].exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x, y: FRONT_Y + 0.9 }, dir: 0 });
   ZONES.street.exits.push({ r: doorRect(x), to: z, spawn: { x: 12, y: 13.9 }, dir: 3 });
 }
 
-// Every way between floors is a pair of exits: a stairwell (same x up and down) or a side door (the themed room's
-// door is in its wall facing the café, at the same height as the café's).
-for (const [id, z] of Object.entries(THEMED) as [Themed, (typeof THEMED)[Themed]][]) {
-  const st = STAIRS[id], from = below(id);
-  if (st) {
-    const r = stairwell(st.x);
-    ZONES[from].exits.push({ r, to: id, spawn: { x: st.x, y: 2.7 }, dir: 0 });
-    ZONES[id].exits.push({ r, to: from, spawn: { x: st.x, y: 2.7 }, dir: 0 });
-    continue;
-  }
-  const left = z.door.x < W / 2, y = z.door.y - DOOR_H / 2;
-  const near = { x: 0.7, y, w: 0.8, h: DOOR_H }, far = { x: W - 1.5, y, w: 0.8, h: DOOR_H };
-  ZONES[from].exits.push({ r: left ? near : far, to: id, spawn: { x: left ? W - 2.3 : 2.3, y: z.door.y }, dir: left ? 1 : 2 });
-  ZONES[id].exits.push({ r: left ? far : near, to: from, spawn: { x: left ? 2.3 : W - 2.3, y: z.door.y }, dir: left ? 2 : 1 });
-}
+// Neighbours along the row: a door in the west room's east wall and the east room's west wall, at the same height.
+ROW.slice(0, -1).forEach(({ zone: a, doorY: y }, i) => {
+  const b = ROW[i + 1].zone, top = y! - DOOR_H / 2;
+  ZONES[a].exits.push({ r: { x: W - 1.5, y: top, w: 0.8, h: DOOR_H }, to: b, spawn: { x: 2.3, y: y! }, dir: 2 });
+  ZONES[b].exits.push({ r: { x: 0.7, y: top, w: 0.8, h: DOOR_H }, to: a, spawn: { x: W - 2.3, y: y! }, dir: 1 });
+});
 
 export const R = 0.3; // character collision radius
 

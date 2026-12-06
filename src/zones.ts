@@ -1,7 +1,7 @@
 // Room shells, doorways and set dressing for every indoor room, plus the themed rooms' rotating regulars.
 import { DOOR, OUTSIDE, unlocked } from '../shared/cafe.ts';
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
-import { below, FIXTURES, H as HH, pathLen, STAIRS, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
+import { FIXTURES, H as HH, pathLen, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { rng, stringLights, WALL_H, type Drawable } from './scene.ts';
 import { christmas } from './settings.ts';
@@ -105,7 +105,7 @@ function flames(c: Ctx, x: number, y: number, t: number) {
   ink(c);
 }
 
-// ───────── doorways: stair openings, stairwell holes and side doors ─────────
+// ───────── doorways: side doors to the neighbouring buildings ─────────
 
 const nameOf = (z: ZoneId) => (z === 'cafe' ? 'Café' : THEMED[z as Themed].name);
 
@@ -113,13 +113,8 @@ const nameOf = (z: ZoneId) => (z === 'cafe' ? 'Café' : THEMED[z as Themed].name
 export function doorways(c: Ctx, s: State, zone: ZoneId, t: number, wallH: number, hide?: ZoneId) {
   for (const e of ZONES[zone].exits) {
     if (e.to === 'street' || e.to === hide) continue;
-    const up = STAIRS[e.to as Themed]?.from === zone; // a staircase climbing out of this room
-    const down = STAIRS[zone as Themed]?.from === e.to; // the stairwell back down
-    const room = e.to !== 'cafe' && below(e.to as Themed) === zone ? (e.to as Themed) : null; // only the way in is locked
-    const open = !room || unlocked(s, room);
-    if (up) stairsUp(c, e, open, room!, wallH, t);
-    else if (down) stairsDown(c, e, wallH, t);
-    else sideDoor(c, e, open, room, room ?? (zone as Themed), t);
+    const room = e.to in THEMED ? (e.to as Themed) : null;
+    sideDoor(c, e, !room || unlocked(s, room), room, room ?? (zone as Themed), t);
   }
 }
 
@@ -130,47 +125,6 @@ function arrow(c: Ctx, x: number, y: number, up: boolean, t: number) {
   else { c.moveTo(x - 12, y - 6 + b); c.lineTo(x, y + 8 + b); c.lineTo(x + 12, y - 6 + b); }
   c.closePath();
   c.fillStyle = '#ffd98a'; c.fill(); c.stroke();
-}
-
-/** A wide archway in the back wall with steps running off into the dark. Both floors of a stairwell use it. */
-function archway(c: Ctx, e: Exit, wallH: number, down = false) {
-  const x = e.r.x * T, w = e.r.w * T, top = (1 - wallH + 0.3) * T, h = T - top;
-  ink(c);
-  if (env(c, down ? 'stairsDown' : 'stairsUp', x + w / 2, T)) return { x, w, top: T - 112, h: 0, cx: x + w / 2 }; // v2: its own lit arch
-  if (!propIn(c, 'stairwellUp', x - 6, top - 6, w + 12, h + 6)) {
-    rr(c, x - 6, top - 6, w + 12, h + 6, 6, '#6b4a33'); // frame
-    rr(c, x, top, w, h, 4, '#241a1c');
-    for (let i = 0; i < 5; i++) { // treads
-      const k = i / 5;
-      c.fillStyle = `rgb(${150 - k * 70},${110 - k * 55},${75 - k * 40})`;
-      c.fillRect(x + 6 + k * 10, T - 8 - i * (h / 6), w - 12 - k * 20, h / 9);
-    }
-  }
-  return { x, w, top, h, cx: x + w / 2 };
-}
-
-/** The stairwell up, roped off with a price while locked. */
-function stairsUp(c: Ctx, e: Exit, open: boolean, room: Themed, wallH: number, t: number) {
-  const { x, w, top, h, cx } = archway(c, e, wallH);
-  if (open) { c.fillStyle = `rgba(255,217,138,${0.18 + 0.08 * Math.sin(t * 2)})`; c.fillRect(x, top, w, h); }
-  else {
-    c.strokeStyle = '#a8323a'; c.lineWidth = 4;
-    c.beginPath(); c.moveTo(x + 2, T - 14); c.quadraticCurveTo(cx, T - 2, x + w - 2, T - 14); c.stroke();
-    ink(c);
-    for (const px of [x + 2, x + w - 2]) rr(c, px - 3, T - 24, 6, 22, 2, '#e0a43a');
-  }
-  arrow(c, cx, top - 18, true, t);
-  label(c, `▲ Upstairs: ${THEMED[room].name}`, cx, top - 36, '#f4ead5');
-  if (!open) label(c, `$${THEMED[room].price} to unlock`, cx, top - 22 - 28, '#e9dcc0');
-}
-
-/** The stairwell back down: the same archway, its steps leading down out of sight. */
-function stairsDown(c: Ctx, e: Exit, wallH: number, t: number) {
-  const { x, w, top, h, cx } = archway(c, e, wallH, true);
-  c.fillStyle = 'rgba(255,217,138,.12)'; c.fillRect(x, top, w, h);
-  ink(c);
-  arrow(c, cx, top - 18, false, t);
-  label(c, `▼ Downstairs: ${nameOf(e.to)}`, cx, top - 36, '#f4ead5');
 }
 
 /** A tall framed doorway through a side wall, dressed for `door`'s room; padlocked with a price while locked. */
@@ -289,7 +243,7 @@ const sofaSeats = (x: number, y: number, act: Act = 'chat'): Spot[] => [{ x: x +
 const SPOTS: Record<Themed, Spot[]> = {
   library: [
     ...deskSeats(3, 6.5), ...deskSeats(3, 10.5), ...deskSeats(15.5, 6.5), ...deskSeats(15.5, 10.5),
-    { x: 11.3, y: 12.25, dir: 0, act: 'read', sit: true }, { x: 12.7, y: 12.25, dir: 0, act: 'read', sit: true },
+    { x: 11.3, y: 11.05, dir: 0, act: 'read', sit: true }, { x: 12.7, y: 11.05, dir: 0, act: 'read', sit: true },
     { x: 9.85, y: 4.25, dir: 0, act: 'read', sit: true }, { x: 14.15, y: 4.25, dir: 0, act: 'read', sit: true },
     { x: 8.7, y: 8.6, dir: 3, act: 'browse' }, { x: 15.3, y: 8.6, dir: 3, act: 'browse' },
   ],
@@ -319,9 +273,9 @@ function lookOf(key: string, n: number) {
 
 const WALK_SPEED = 1.6; // tiles/s, a little slower than café guests
 
-/** Where people come in: the room's doorway or stairwell to the floor below, nudged onto the walkable floor. */
+/** Where people come in: through the café if it's next door (cafeWalkers shows that leg), else the street door. */
 function doorPoint(zone: Themed): Pt {
-  const z = ZONES[zone], w = z.walk, r = z.exits.find((e) => e.to === below(zone))!.r;
+  const z = ZONES[zone], w = z.walk, r = (z.exits.find((e) => e.to === 'cafe') ?? z.exits.find((e) => e.to === 'street')!).r;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi - 0.3, Math.max(lo + 0.3, v));
   return { x: clamp(r.x + r.w / 2, w.x, w.x + w.w), y: clamp(r.y + r.h / 2, w.y, w.y + w.h) };
 }
@@ -354,8 +308,8 @@ const browses = (lap: number, k: number) => hash(lap, k + 99) % 100 <= 70;
 export function cafeWalkers(c: Ctx, s: State, t: number): Drawable[] {
   const now = smoothTime(s, t), out: Drawable[] = [];
   for (const zone of Object.keys(THEMED) as Themed[]) {
-    if (below(zone) !== 'cafe' || !unlocked(s, zone)) continue;
-    const r = ZONES.cafe.exits.find((e) => e.to === zone)!.r, w = ZONES.cafe.walk;
+    const r = ZONES.cafe.exits.find((e) => e.to === zone)?.r, w = ZONES.cafe.walk;
+    if (!r || !unlocked(s, zone)) continue;
     const to = { x: Math.min(w.x + w.w - 0.3, Math.max(w.x + 0.3, r.x + r.w / 2)), y: Math.min(w.y + w.h - 0.3, Math.max(w.y + 0.3, r.y + r.h / 2)) };
     const path = [OUTSIDE, ...walkPath('cafe', DOOR, to)], leg = pathLen(path) / WALK_SPEED;
     const walker = (look: Look, d: number, inbound: boolean, seed: number) => {
@@ -473,7 +427,6 @@ function vines(c: Ctx, x0: number, x1: number, y: number, seed: number) {
 const DECOR: Record<Themed, Decor> = {
   library: {
     wall(c, t) {
-      // the archway up to the boardgame café is at x≈3.4; keep the wall clear there
       bookcase(c, 4.9 * T); nightWindow(c, 8 * T);
       rr(c, 10.5 * T, -1.8 * T, 3 * T, 2.3 * T, 2, '#5a4a3e'); // chimney breast with a painting
       rr(c, 11.1 * T, -1.5 * T, 1.8 * T, 1.1 * T, 2, '#c9a25a'); rr(c, 11.25 * T, -1.4 * T, 1.5 * T, 0.9 * T, 0, '#3f6b5a');

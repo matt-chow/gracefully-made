@@ -1,7 +1,7 @@
 // Café rules + layout. `target()` is the single source of truth for "what does E do here":
 // the client shows its label, the server runs it.
 import type { Dir, Held, State, StationKind, Supply, ZoneId } from './state.ts';
-import { below, distToRect, THEMED, W, ZONES, type Rect, type Themed } from './world.ts';
+import { distToRect, THEMED, W, ZONES, type Rect, type Themed } from './world.ts';
 import { HANGBOARD, STRAY_SPOTS, strayRect } from './townMap.ts';
 
 export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
@@ -235,10 +235,10 @@ export function targets(s: State, pid: string): Target[] {
     const d = distToRect(r, p.x, p.y);
     if (label && d <= REACH) out.push({ label, x: r.x + r.w / 2, y: r.y, run, d });
   };
-  for (const [z, room] of Object.entries(THEMED) as [Themed, (typeof THEMED)[Themed]][]) {
-    if (unlocked(s, z) || below(z) !== p.zone) continue;
-    const door = { x: room.door.x - 0.5, y: room.door.y - 0.5, w: 1, h: 1 };
-    add(door, s.money >= room.price ? `Unlock ${room.name} ($${room.price})` : `…${room.name}: $${room.price} to unlock`, () => {
+  for (const e of ZONES[p.zone].exits) {
+    const z = e.to as Themed, room = THEMED[z];
+    if (!room || unlocked(s, z)) continue;
+    add(e.r, s.money >= room.price ? `Unlock ${room.name} ($${room.price})` : `…${room.name}: $${room.price} to unlock`, () => {
       if (s.money < room.price) return;
       s.money -= room.price;
       s.upgrades.push(`zone:${z}`);

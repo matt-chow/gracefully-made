@@ -10,6 +10,13 @@ let tab = 'supplies';
 export const tabletOpen = () => !$('tablet').classList.contains('hidden');
 export const closeTablet = () => $('tablet').classList.add('hidden');
 export const openTablet = () => $('tablet').classList.remove('hidden');
+export const TABS = ['supplies', 'decor', 'staff', 'menu'];
+export const tabNow = () => tab;
+export function showTab(t: string) {
+  tab = t;
+  for (const x of document.querySelectorAll<HTMLElement>('[data-tab]')) x.classList.toggle('on', x.dataset.tab === t);
+  $('tablet-body').dataset.html = '';
+}
 
 const fmt = (secs: number) => `${Math.ceil(secs)}s`;
 
@@ -68,9 +75,7 @@ export function initTablet(send: (m: ClientMsg) => void, build: (kind: string) =
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab],[data-act]');
     if (!b) return;
     if (b.dataset.tab) {
-      tab = b.dataset.tab;
-      for (const x of document.querySelectorAll('[data-tab]')) x.classList.toggle('on', x === b);
-      $('tablet-body').dataset.html = '';
+      showTab(b.dataset.tab);
       return;
     }
     const arg = b.dataset.arg!;

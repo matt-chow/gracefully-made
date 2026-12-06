@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
-import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, DRINKS, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
+import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
 import { EMOTES, type Dir, type ClientMsg, type Held, type ServerMsg, type State, type ZoneId } from '../shared/state.ts';
-import { inRect, move, THEMED, type Themed, ZONES } from '../shared/world.ts';
+import { inRect, move, ZONES } from '../shared/world.ts';
 import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
 import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
@@ -14,12 +14,12 @@ import { connect } from './net.ts';
 import { connectSolo } from './solo.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
 import { stepTraffic, walkerActors } from './campusTraffic.ts';
-import { doorRect, DOORS, HANGBOARD, STRAY_SPOTS } from '../shared/townMap.ts';
+import { DOORS, HANGBOARD, STRAY_SPOTS } from '../shared/townMap.ts';
 import { drawScene, stepSky, type Actor } from './town/render.ts';
 import { hourNow, phaseAt, seasonNow, settings, weatherNow } from './settings.ts';
 import { initSettings } from './settingsPanel.ts';
 import { carActors, stepCars } from './town/traffic.ts';
-import { closeTablet, initTablet, openTablet, renderTablet, tabletOpen } from './tablet.ts';
+import { closeTablet, initTablet, openTablet, renderTablet, showTab, TABS, tabletOpen, tabNow } from './tablet.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 /** Only touch the DOM when the HUD text actually changes (called every frame). */
@@ -64,14 +64,15 @@ export function toast(msg: string) {
   setTimeout(() => d.remove(), 3300);
 }
 
-// dev screenshots only: ?zone=library starts you in that room (read now; the lobby rewrites the URL)
-const DEV_ZONE = import.meta.env.DEV ? new URLSearchParams(location.search).get('zone') as ZoneId | null : null;
+// dev screenshots only: ?zone=library[&x=..&y=..] starts you in that room (read now; the lobby rewrites the URL)
+const DEV_Q = new URLSearchParams(location.search);
+const DEV_ZONE = import.meta.env.DEV ? DEV_Q.get('zone') as ZoneId | null : null;
 function onMsg(m: ServerMsg) {
   if (m.t === 'welcome') {
     S = m.s;
     const p = S.players[myId];
     Object.assign(me, { x: p.x, y: p.y, zone: p.zone, dir: p.dir });
-    if (DEV_ZONE && ZONES[DEV_ZONE]) Object.assign(me, { zone: DEV_ZONE, x: 12, y: 2.7, dir: 3 });
+    if (DEV_ZONE && ZONES[DEV_ZONE]) Object.assign(me, { zone: DEV_ZONE, x: +(DEV_Q.get('x') ?? 12), y: +(DEV_Q.get('y') ?? 2.7), dir: 3 });
     $('hud').classList.remove('hidden');
     if (!localStorage.getItem('gm.help')) { toggleHelp(true); localStorage.setItem('gm.help', '1'); }
   } else if (m.t === 's') {
@@ -104,6 +105,9 @@ const helpOpen = () => !$('help').classList.contains('hidden');
 const toggleHelp = (on = !helpOpen()) => $('help').classList.toggle('hidden', !on);
 const settingsOpen = () => !$('settings').classList.contains('hidden');
 const toggleSettings = (on = !settingsOpen()) => $('settings').classList.toggle('hidden', !on);
+const showMusic = () => $('music').classList.toggle('off', !musicOn());
+/** G: the phone's furniture app; pressing it again closes the phone. */
+const toggleBuild = () => { if (tabletOpen() && tabNow() === 'decor') return closeTablet(); showTab('decor'); openTablet(); };
 addEventListener('pointerdown', wake);
 
 addEventListener('keydown', (e) => {
@@ -122,6 +126,8 @@ addEventListener('keydown', (e) => {
   if (emote && S && !keys.has(k)) { send({ t: 'emote', k: emote }); emotes.set(myId, { k: emote, at: performance.now() }); }
   if (k === 'v' && me.zone === 'street') viewpoint = (viewpoint + 2) % (DOORS.length + 1) - 1;
   if (k === 'o') toggleSettings();
+  if (k === 'm') { toggleMusic(); showMusic(); }
+  if (k === 'g' && S) toggleBuild();
   if (k === 'r' && build && !PICK.includes(build) && !FURNITURE[kindOf(build)].anchor) rot = (rot + 1) % 4;
   if (k === 'alt') e.preventDefault(); // held for fine placement; don't let it focus the browser menu
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
@@ -135,6 +141,8 @@ addEventListener('keydown', (e) => {
   }
   // Digits pick a hotbar slot; Shift+digit adds an add-on at the assembly bar.
   const n = +(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0);
+  // with the phone open, 1–4 switch its apps instead of the hotbar
+  if (n && !e.shiftKey && tabletOpen()) { if (TABS[n - 1]) showTab(TABS[n - 1]); return; }
   const addon = S && n && e.shiftKey ? addonsFor(S)[n - 1] : undefined;
   if (addon) send({ t: 'addon', k: addon });
   else if (S && n && !e.shiftKey && n <= SLOTS) send({ t: 'slot', i: n - 1 });
@@ -147,7 +155,6 @@ const SPEED = 4.2;
 let lastSent = '';
 let sendTimer = 0;
 let fade = 0; // black fade after walking through a door
-let doorToast = 0;
 /** Which build cells take the piece's top-left corner; recomputed when the state or piece changes. */
 let fit: { s: unknown; key: string; cells: [number, number, boolean][] } = { s: null, key: '', cells: [] };
 /** Quarter turns for the piece being placed; R turns it. */
@@ -216,13 +223,6 @@ function update(dt: number) {
       cameFrom = exit.dir;
       fade = 1;
     }
-    // the other shopfronts are rooms of the café: say how to get in rather than walking through a wall
-    const door = me.zone === 'street' && DOORS.find((d) => d.zone !== 'cafe' && inRect(doorRect(d.x), me.x, me.y, 0.15));
-    if (door && dy < 0 && !(unlocked(S!, door.zone) && zone.exits.some((e) => e.to === door.zone)) && performance.now() - doorToast > 4000) {
-      doorToast = performance.now();
-      const z = door.zone as Themed;
-      toast(unlocked(S!, z) ? `${THEMED[z].name}: come in through the café` : `${THEMED[z].name} is closed. Unlock it for $${THEMED[z].price} inside the café`);
-    }
   }
 
   for (const r of remotes.values()) {
@@ -261,14 +261,18 @@ function local(): State {
   return { ...S!, players: { ...S!.players, [myId]: { ...S!.players[myId], x: me.x, y: me.y, zone: me.zone } } };
 }
 
+const LOW = 3;
+const SUPPLY_ICON = { beans: '☕', milk: '🥛', choc: '🍫', vanilla: '🍦', caramel: '🍮', matcha: '🍵', tea: '🍃', chai: '🍂', cups: '🥤' };
 function hud() {
   if (!S) return;
   html('money', `$${Math.floor(S.money)}`);
   const inv = S.inv;
-  html('extra-stats', `${S.test ? '<span class="stat" title="Test room: endless money and stock">🧪 Test</span>' : ''}<span class="stat" title="Attraction">✨ ${attraction(S)}</span><span class="stat" title="Cleanliness">🧽 ${Math.round(cleanliness(S) * 100)}%</span>`);
+  const clean = Math.round(cleanliness(S) * 100);
+  html('extra-stats', `${S.test ? '<span class="stat" title="Test room: endless money and stock">🧪 Test</span>' : ''}<span class="stat" title="Rating (attraction)">✨ ${attraction(S)}</span>${clean < 80 ? `<span class="stat warn" title="Cleanliness: wash mugs and scrub spills">🧽 ${clean}%</span>` : ''}`);
   const h = hourNow(), clock = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-  html('hud-right', `<span class="stat" title="Local time (O for settings)">${settings.paused ? '⏸' : '🕒'} ${clock}</span><span class="stat">☕ ${inv.beans} 🥛 ${inv.milk} 🍫 ${inv.choc} 🍦 ${inv.vanilla} 🍮 ${inv.caramel} 🍵 ${inv.matcha} 🍃 ${inv.tea} 🍂 ${inv.chai} 🥤 ${inv.cups}</span>`
-    + `<span class="stat menu" title="Unlocked recipes">${S.drinks.map((d) => `${DRINKS[d].name} $${DRINKS[d].price}`).join(' · ')}</span>`);
+  const low = Object.entries(SUPPLY_ICON).filter(([k]) => inv[k as keyof typeof inv] < LOW).map(([k, i]) => `${i} ${inv[k as keyof typeof inv]}`);
+  html('hud-right', `<span class="stat" title="Local time (O for settings)">${settings.paused ? '⏸' : '🕒'} ${clock}</span>`
+    + (low.length ? `<span class="stat warn" title="Running low: restock on the phone (P)">low: ${low.join(' ')}</span>` : ''));
   const s = local();
   const t = target(s, myId);
   const held = S.players[myId]?.held;
@@ -499,10 +503,9 @@ lobby().then(({ code, name, look, solo }) => {
   $('copy-link').onclick = () => navigator.clipboard.writeText(location.href).then(() => toast('Invite link copied!'));
   initTablet((m) => send(m), (kind) => (build = kind));
   startAudio();
-  const music = $('music');
-  const showMusic = () => music.classList.toggle('off', !musicOn());
   showMusic();
-  music.onclick = () => { toggleMusic(); showMusic(); };
+  $('music').onclick = () => { toggleMusic(); showMusic(); };
+  $('build-btn').onclick = toggleBuild;
   $('ambient-btn').onclick = (e) => { e.stopPropagation(); ambientOn = true; };
   $('shop-btn').onclick = () => (tabletOpen() ? closeTablet() : openTablet());
   initBook();

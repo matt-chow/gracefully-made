@@ -64,9 +64,10 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 #hud.ambient { opacity: 0; }
 #hud > * { pointer-events: auto; }
 .bar { position: absolute; top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.top-left { left: 10px; padding: 6px 12px; max-width: calc(100vw - 20px); }
-.top-right { right: 10px; top: 64px; flex-direction: column; align-items: flex-end; }
-@media (min-width: 900px) { .top-right { top: 10px; flex-direction: row; } }
+.top-left { left: 10px; max-width: calc(100vw - 20px); }
+.top-left, .top-right { padding: 4px 12px; }
+.top-right { right: 10px; }
+.top-right:empty { display: none; }
 .stat { font-size: 15px; white-space: nowrap; }
 .status { font-size: 13px; color: #8f3a26; }
 .prompt {
@@ -80,7 +81,7 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 @keyframes toast { 0% { opacity: 0; transform: translateY(-6px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } #hud { transition: none; } }
 .prompt .held { opacity: .75; margin-right: 10px; }
-.stat.menu { font-size: 12px; white-space: normal; max-width: 46vw; text-align: right; }
+.stat.warn { color: #f7cf71; }
 
 /* Tablet */
 .tablet { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
@@ -141,8 +142,21 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .help ol { margin: 4px 0; padding-left: 20px; }
 .help .tip { background: var(--cream-2); border-radius: 6px; padding: 4px 8px; }
 
+/* Bottom dock: round menu buttons (key badge on each) either side of the hotbar */
+.dock { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 20px); }
+.dock-side { display: flex; gap: 8px; }
+.dock-btn { position: relative; width: 46px; height: 46px; border-radius: 50%; padding: 0; font-size: 21px; line-height: 1;
+  background: #3d4a63; border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); transition: transform .12s ease; }
+.dock-btn:hover { transform: translateY(-3px) rotate(-6deg); }
+.dock-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--ink); }
+.dock-btn kbd { position: absolute; right: -5px; bottom: -5px; min-width: 18px; padding: 0 3px; border-radius: 6px;
+  background: var(--gold); color: var(--ink); border: 2px solid var(--ink); font: 700 11px/14px Fredoka, system-ui, sans-serif; }
+.dock-btn.off { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .dock-btn { transition: none; } }
+.settings-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
 /* Hotbar */
-.hotbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 6px; }
+.hotbar { display: flex; gap: 6px; }
 .slot { position: relative; width: 60px; height: 60px; padding: 0; display: grid; place-items: center; background: var(--cream-2); border: 3px solid var(--ink); border-radius: 8px; box-shadow: 0 3px 0 var(--ink); }
 .slot.on { background: #fffaf0; outline: 3px solid var(--gold); outline-offset: 1px; }
 .slot canvas { width: 48px; height: 48px; image-rendering: pixelated; }
