@@ -198,7 +198,7 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .vs-room b { font-size: 26px; letter-spacing: 4px; color: var(--brick); }
 .vs-room small { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; opacity: .8; }
 .vs-cols { display: grid; grid-template-columns: 220px 1fr; gap: 18px; margin-top: 6px; }
-.vs-cols h3 { margin: 0 0 6px; font-size: 16px; }
+.vs-cols h2 { margin: 0 0 6px; font-size: 16px; }
 .vs-racers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .vs-racers li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #fffaf0; border: 2px solid var(--ink); border-radius: 8px; font-weight: 600; }
 .vs-racers li.empty { opacity: .55; border-style: dashed; font-weight: 400; }
@@ -223,7 +223,7 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .vs-tickets { position: absolute; left: 10px; top: 10px; width: 230px; padding: 8px; display: grid; gap: 6px; }
 .vs-tickets h4, .vs-standings h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: .8; }
 .vs-ticket { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; padding: 3px 6px; background: rgba(15, 14, 28, .35); border-radius: 4px; }
-.vs-ticket:first-of-type { box-shadow: inset 3px 0 0 #f7cf71; }
+.vs-ticket:first-of-type { outline: 2px solid #f7cf71; outline-offset: -2px; }
 .vs-ticket canvas { width: 40px; height: 40px; image-rendering: pixelated; }
 .vs-ticket b { font-size: 15px; display: block; line-height: 1.1; }
 .vs-ticket small { font-size: 12px; opacity: .8; }
@@ -235,7 +235,7 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .vs-hint ol { margin: 2px 0 0; padding-left: 18px; }
 .vs-standings { position: absolute; right: 10px; top: 10px; width: 220px; padding: 8px; display: grid; gap: 4px; }
 .vs-row { display: grid; grid-template-columns: 26px 1fr auto auto; gap: 6px; align-items: center; font-size: 14px; padding: 2px 4px; border-radius: 6px; }
-.vs-row.me { background: rgba(247, 207, 113, .16); box-shadow: inset 3px 0 0 #f7cf71; }
+.vs-row.me { background: rgba(247, 207, 113, .16); }
 .vs-row .pl { font-weight: 700; }
 .vs-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vs-row .away { opacity: .6; font-size: 11px; }
