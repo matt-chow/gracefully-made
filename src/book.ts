@@ -1,5 +1,5 @@
 // The recipe book on the counter: a two-page spread per turn, one drink per page, steps derived from DRINKS.
-import { addonAt, addonsFor, ADDONS, DRINKS } from '../shared/cafe.ts';
+import { addonAt, addonsFor, ADDONS, DRINKS, HOTKEYS, STATIONS } from '../shared/cafe.ts';
 import { SUPPLIES } from '../shared/shop.ts';
 import type { State } from '../shared/state.ts';
 import { drawCup } from './cafeView.ts';
@@ -17,7 +17,7 @@ export function openBook(drink?: string) {
 }
 export const turn = (d: number) => { spread = Math.max(0, Math.min(Math.ceil(PAGES / 2) - 1, spread + d)); };
 
-/** Station-by-station steps for a drink; add-on hotkeys match the assembly bar once they're unlocked. */
+/** Station-by-station steps for a drink; add-on hotkeys (Shift+N at that station) show once they're unlocked. */
 export function steps(s: State, k: string) {
   const parts = DRINKS[k].parts, keys = addonsFor(s), out: string[] = [];
   if (parts.includes('espresso')) out.push(
@@ -26,11 +26,11 @@ export function steps(s: State, k: string) {
     'Grab an empty cup from the <b>Cups</b> shelf and pull a shot into it. Take the cup back when it’s ready.',
   );
   else out.push('Grab an empty cup from the <b>Cups</b> shelf.');
-  if (parts.includes('tea')) out.push('Brew Earl Grey into the empty cup at the <b>Tea kettle</b>, then take it back when it’s steeped.');
+  if (parts.includes('tea')) out.push('Brew Earl Grey into the empty cup at the <b>Tea kettle</b> (<kbd>⇧2</kbd>), then take it back when it’s steeped.');
   for (const a of parts.filter((p) => p in ADDONS)) {
-    const key = keys.includes(a) ? `press <kbd>⇧${keys.indexOf(a) + 1}</kbd> to add` : 'add';
+    const at = addonAt(a)!, key = keys.includes(a) ? `press <kbd>⇧${HOTKEYS[at]!.indexOf(a) + 1}</kbd> to add` : 'add';
     const use = ADDONS[a].use;
-    out.push(`At the <b>${addonAt(a) === 'syrup' ? 'Syrup rack' : 'Assembly bar'}</b>, ${key} ${ADDONS[a].name.toLowerCase()}${use ? ` <small>(uses ${SUPPLIES[use].name.toLowerCase()})</small>` : ''}.`);
+    out.push(`At the <b>${STATIONS.find((x) => x.kind === at)!.name}</b>, ${key} ${ADDONS[a].name.toLowerCase()}${use ? ` <small>(uses ${SUPPLIES[use].name.toLowerCase()})</small>` : ''}.`);
   }
   if (parts.includes('milk')) out.push('Steam milk into the cup at the <b>Milk steamer</b>.');
   if (parts.includes('foam')) out.push('Pop it back on the steamer to froth foam on top.');

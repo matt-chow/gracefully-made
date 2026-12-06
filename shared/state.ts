@@ -26,7 +26,7 @@ export interface Player {
 export type Held = { k: 'cup'; parts: string[] } | { k: 'grounds' } | { k: 'mugs'; n: number };
 
 export type Supply = 'beans' | 'milk' | 'choc' | 'vanilla' | 'caramel' | 'matcha' | 'cups' | 'tea' | 'chai';
-export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'assembly' | 'trash' | 'sink' | 'dishReturn' | 'kettle' | 'syrup';
+export type StationKind = 'cups' | 'grinder' | 'espresso' | 'steamer' | 'fridge' | 'trash' | 'sink' | 'dishReturn' | 'kettle' | 'syrup';
 
 /** One shape for every station: a timer, an optional cup sitting in it, and a counter. */
 export interface Station { t: number; dur: number; cup: string[] | null; n: number; ready: boolean }
@@ -99,7 +99,7 @@ export interface State {
 export interface Bench { tickets: { id: number; drink: string; at: number }[]; done: { id: number; drink: string; t: number }[]; discards: number }
 
 const station = (): Station => ({ t: 0, dur: 0, cup: null, n: 0, ready: false });
-const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn', 'kettle', 'syrup'];
+const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'fridge', 'trash', 'sink', 'dishReturn', 'kettle', 'syrup'];
 
 export const newState = (): State => ({
   v: 1, time: 0, money: 30, revenue: 0, players: {},

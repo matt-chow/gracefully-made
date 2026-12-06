@@ -1,6 +1,6 @@
 // Barista VS client: one screen for the lobby, the race and the podium. Online it renders what the VsRoom sends;
 // practice runs the very same shared/vs.ts rules locally. Everything drawn here is cosmetic: the server decides.
-import { addonsFor, DRINKS, heldName, PICKUP, PICKUP_SPOT, target } from '../shared/cafe.ts';
+import { DRINKS, hotkey, heldName, PICKUP, PICKUP_SPOT, target } from '../shared/cafe.ts';
 import { SLOTS } from '../shared/sim.ts';
 import type { Dir, Held, Look, State } from '../shared/state.ts';
 import { move } from '../shared/world.ts';
@@ -229,7 +229,7 @@ function onKey(e: KeyboardEvent) {
   if (!keys.has(k) && (k === 'e' || k === ' ')) { e.preventDefault(); act({ t: 'use', r: 0, q: 0 }); }
   const n = +(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0);
   const bar = myRacer()?.cafe;
-  const addon = bar && n && e.shiftKey ? addonsFor(bar)[n - 1] : undefined;
+  const addon = bar && n && e.shiftKey ? hotkey(me, n) : undefined;
   if (addon) act({ t: 'addon', k: addon, r: 0, q: 0 });
   else if (n && !e.shiftKey && n <= SLOTS) act({ t: 'slot', i: n - 1 });
   keys.add(k);

@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { addonsFor, attraction, BOOK, BOOK_LABEL, unlocked, cleanliness, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
+import { attraction, hotkey, BOOK, BOOK_LABEL, unlocked, cleanliness, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
@@ -141,12 +141,12 @@ addEventListener('keydown', (e) => {
     else if (me.zone === 'cafe' && !label && trySit()) { /* sat down */ }
     else { syncPos(); send({ t: 'use' }); }
   }
-  // Digits pick a hotbar slot; Shift+digit adds an add-on at the assembly bar.
+  // Digits pick a hotbar slot; Shift+digit picks from the station you're at (kettle, mini fridge, syrup rack).
   const n = +(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0);
   // with the phone open, 1–4 switch its apps instead of the hotbar
   if (n && !e.shiftKey && tabletOpen()) { if (TABS[n - 1]) showTab(TABS[n - 1]); return; }
-  const addon = S && n && e.shiftKey ? addonsFor(S)[n - 1] : undefined;
-  if (addon) send({ t: 'addon', k: addon });
+  const addon = S && n && e.shiftKey && me.zone === 'cafe' ? hotkey(me, n) : undefined;
+  if (addon) { syncPos(); send({ t: 'addon', k: addon }); }
   else if (S && n && !e.shiftKey && n <= SLOTS) send({ t: 'slot', i: n - 1 });
   keys.add(k);
 });

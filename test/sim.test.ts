@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { COUNTER, drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, targets, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
-import { attraction, BOOK_LABEL, DRINKS } from '../shared/cafe.ts';
+import { ADDONS, attraction, BACK_SPOTS, BOOK_LABEL, DRINKS, hotkey } from '../shared/cafe.ts';
 import { blocked, inRect, R, ROW, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
@@ -81,7 +81,7 @@ assert.ok(g.seat, 'served guests go find a seat');
 run(c, 8);
 c.counter = []; c.inv.cups++; // put the spare empty cup back
 
-// the back counter is solid end to end, with spots to park cups past the assembly bar
+// the back counter is solid end to end, with spots to park cups past the syrup rack
 assert.ok(blocked(ZONES.cafe, solids(c, 'cafe'), 10.5, 1.5) && blocked(ZONES.cafe, solids(c, 'cafe'), 12.9, 1.4) === false, 'gaps between machines are counter, not floor');
 p.held = { k: 'cup', parts: ['espresso'] }; p.x = 10.9; p.y = 2.3;
 use('Set down cup');
@@ -97,13 +97,22 @@ p.held = { k: 'grounds' }; p.x = 11.2; p.y = 2.4;
 use('Toss ground coffee');
 assert.equal(p.held, null);
 assert.ok(!blocked(ZONES.cafe, solids(c, 'cafe'), 12, 2.5), 'the barista lane past the bin stays open');
-const kettle = STATIONS.find((x) => x.kind === 'kettle')!.r, bar = STATIONS.find((x) => x.kind === 'assembly')!.r;
-assert.ok(kettle.x - (bar.x + bar.w) < 0.5, 'the kettle sits next to the assembly bar');
+// the drink run reads left to right in the order you make things, with no machine overlapping the next
+const run_ = ['cups', 'grinder', 'espresso', 'steamer', 'kettle', 'fridge', 'syrup'].map((k) => STATIONS.find((x) => x.kind === k)!.r);
+assert.ok(run_.every((r, i) => !i || r.x >= run_[i - 1].x + run_[i - 1].w), 'cups → grinder → espresso → steamer → kettle → fridge → syrup');
+assert.ok(BACK_SPOTS.every((x) => x - 0.2 >= run_[6].x + run_[6].w), 'cup spots sit past the syrup rack');
+// Shift+N is per station, by position on it
+const near = (k: string) => { const r = STATIONS.find((x) => x.kind === k)!.r; return { x: r.x + r.w / 2, y: 2.3 }; };
+assert.deepEqual([1, 2, 3].map((n) => hotkey(near('kettle'), n)), ['water', 'tea', 'chai']);
+assert.deepEqual([1, 2, 3].map((n) => hotkey(near('fridge'), n)), ['ice', 'coldbrew', 'matcha']);
+assert.deepEqual([1, 2, 3].map((n) => hotkey(near('syrup'), n)), ['choc', 'vanilla', 'caramel']);
+assert.equal(hotkey(near('grinder'), 1), undefined);
+assert.equal(ADDONS.coldbrew.name, 'Cold brew concentrate');
 
 // addon validation: wrong station / locked addon is ignored
 p.held = { k: 'cup', parts: ['espresso'] };
-act(c, 'p1', { t: 'addon', k: 'water' }, fx()); // not at the bar
-at('assembly');
+act(c, 'p1', { t: 'addon', k: 'water' }, fx()); // not at the kettle
+at('kettle');
 act(c, 'p1', { t: 'addon', k: 'water' }, fx()); // americano still locked
 assert.deepEqual(p.held.parts, ['espresso']);
 c.revenue = 40; run(c, 0.2);
@@ -172,10 +181,13 @@ assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
   go('kettle');
   assert.ok(targets(s, 'q').some((t) => t.label === '…Not on the menu yet'));
   s.drinks.push('tea', 'londonFog', 'icedCaramel', 'chai');
-  press('Brew Earl Grey into cup'); run(s, 4.2); press('Take cup');
+  press('[2] Earl Grey  [3] Chai'); run(s, 4.2); press('Take cup'); // E brews; ⇧2 does too
+  assert.equal(drinkFor((q.held as any).parts), 'tea');
+  q.held = { k: 'cup', parts: [] }; s.inv.tea++;
+  act(s, 'q', { t: 'addon', k: 'tea' }, fx()); run(s, 4.2); press('Take cup');
   assert.equal(drinkFor((q.held as any).parts), 'tea');
   go('steamer'); press('Steam milk into cup'); run(s, 3.2); press('Take cup');
-  go('assembly');
+  go('fridge');
   act(s, 'q', { t: 'addon', k: 'vanilla' }, fx());
   assert.equal(drinkFor((q.held as any).parts), null, 'syrups only go in at the syrup rack');
   go('syrup');
@@ -298,7 +310,7 @@ assert.equal(target(bk, 'p1')?.label, BOOK_LABEL);
 assert.match(steps(bk, 'latte').join(' '), /Grinder.*Espresso machine.*Milk steamer.*Pickup/);
 assert.ok(!steps(bk, 'coldbrew').join(' ').includes('Grinder'), 'cold brew has no espresso step');
 bk.drinks = Object.keys(DRINKS);
-assert.ok(steps(bk, 'mocha').join(' ').includes('press <kbd>⇧2</kbd> to add chocolate'), 'hotkeys match the assembly bar');
+assert.ok(steps(bk, 'mocha').join(' ').includes('At the <b>Syrup rack</b>, press <kbd>⇧1</kbd> to add chocolate'), 'hotkeys match the syrup rack');
 // ── hotbar: stash what you hold, swap back later ──
 const hb = newState();
 join(hb, 'p1', 'Ana', {});

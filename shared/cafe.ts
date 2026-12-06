@@ -1,6 +1,6 @@
 // Café rules + layout. `target()` is the single source of truth for "what does E do here":
 // the client shows its label, the server runs it.
-import type { Dir, Held, State, StationKind, Supply, ZoneId } from './state.ts';
+import type { Dir, Held, Player, State, StationKind, Supply, ZoneId } from './state.ts';
 import { distToRect, THEMED, W, ZONES, type Rect, type Themed } from './world.ts';
 import { HANGBOARD, STRAY_SPOTS, strayRect } from './townMap.ts';
 
@@ -21,16 +21,23 @@ export const DRINKS: Record<string, Drink> = {
   icedCaramel: { name: 'Iced Caramel Latte', parts: ['espresso', 'milk', 'caramel', 'ice'], price: 8, unlock: 800, color: '#c48a4a' },
 };
 
-/** Finishing touches; `use` is the supply it costs, `at` the station it's added at (default: the assembly bar). */
-export const ADDONS: Record<string, { name: string; use?: Supply; at?: StationKind }> = {
+/** Finishing touches; `use` is the supply it costs. Where each goes in is set by HOTKEYS. */
+export const ADDONS: Record<string, { name: string; use?: Supply }> = {
   water: { name: 'Hot water' },
-  choc: { name: 'Chocolate', use: 'choc', at: 'syrup' },
+  choc: { name: 'Chocolate', use: 'choc' },
   matcha: { name: 'Matcha', use: 'matcha' },
-  coldbrew: { name: 'Cold brew', use: 'beans' },
+  coldbrew: { name: 'Cold brew concentrate', use: 'beans' },
   ice: { name: 'Ice' },
   chai: { name: 'Chai', use: 'chai' },
-  vanilla: { name: 'Vanilla', use: 'vanilla', at: 'syrup' },
-  caramel: { name: 'Caramel', use: 'caramel', at: 'syrup' },
+  vanilla: { name: 'Vanilla', use: 'vanilla' },
+  caramel: { name: 'Caramel', use: 'caramel' },
+};
+/** Shift+N at each station, left to right as things sit on it, so a key always means the same thing there.
+ *  'tea' is the kettle's Earl Grey brew (E works too), not an add-on. */
+export const HOTKEYS: Partial<Record<StationKind, string[]>> = {
+  kettle: ['water', 'tea', 'chai'],
+  fridge: ['ice', 'coldbrew', 'matcha'],
+  syrup: ['choc', 'vanilla', 'caramel'],
 };
 
 export const PART_NAMES: Record<string, string> = { espresso: 'Espresso', milk: 'Steamed milk', foam: 'Foam', tea: 'Earl Grey', ...Object.fromEntries(Object.entries(ADDONS).map(([k, a]) => [k, a.name])) };
@@ -41,9 +48,9 @@ export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
   { kind: 'grinder', r: S(2.6, 1), name: 'Grinder' },
   { kind: 'espresso', r: S(4, 1.6), name: 'Espresso machine' },
   { kind: 'steamer', r: S(6, 1), name: 'Milk steamer' },
-  { kind: 'assembly', r: S(7.4, 1.8), name: 'Assembly bar' },
-  { kind: 'kettle', r: S(9.4, 0.8), name: 'Tea kettle' },
-  { kind: 'syrup', r: S(10.4, 1), name: 'Syrup rack' }, // with the drink-making run, not over by the dishes
+  { kind: 'kettle', r: S(7.4, 0.8), name: 'Tea kettle' },
+  { kind: 'fridge', r: S(8.4, 1.1), name: 'Mini fridge' },
+  { kind: 'syrup', r: S(9.7, 1), name: 'Syrup rack' }, // with the drink-making run, not over by the dishes
   { kind: 'trash', r: { x: 13.8, y: 13.6, w: 0.7, h: 0.7 }, name: 'Bin' }, // out front by the door, so anyone can reach it
   { kind: 'trash', r: { x: 11.7, y: 1.1, w: 0.7, h: 0.7 }, name: 'Bin' }, // and one at the end of the back counter for the baristas
   { kind: 'sink', r: S(13.6, 1.6), name: 'Sink' },
@@ -66,8 +73,8 @@ export const PICKUP: Rect = { x: 4.8, y: 4, w: 3.8, h: 0.9 };
 export const PICKUP_SPOT = (i: number) => ({ x: 5.2 + (i % 5) * 0.75, y: 5.6 + Math.floor(i / 5) * 0.7 });
 /** Cups set down on the counter sit between the register and the recipe book. */
 const SHELF = { x0: 3.6, x1: 8.4, max: 8 };
-/** …and a few more on the free stretch of back counter past the kettle. */
-export const BACK_SPOTS = [10.4, 10.85, 11.3];
+/** …and a couple more on the free stretch of back counter past the syrup rack. */
+export const BACK_SPOTS = [10.95, 11.4];
 export const DISH_RETURN_SPOT = { x: 16.3, y: 2.4 };
 
 /** `anchor` pieces hang on the back wall or stand on a table top (drawn from the env atlas `sprite`); they never block walking. */
@@ -212,8 +219,21 @@ export function attraction(s: State) {
 export const drinkFor = (parts: string[]) =>
   Object.keys(DRINKS).find((k) => DRINKS[k].parts.length === parts.length && DRINKS[k].parts.every((p) => parts.includes(p))) ?? null;
 
-/** Add-ons that some unlocked drink actually uses, in hotkey order. */
-export const addonAt = (a: string): StationKind => ADDONS[a].at ?? 'assembly';
+/** The station an add-on (or 'tea') goes in at; undefined for anything else. */
+export const addonAt = (a: string) => (Object.keys(HOTKEYS) as StationKind[]).find((k) => HOTKEYS[k]!.includes(a));
+/** What Shift+N means standing at `p`: the Nth thing on the nearest station that has hotkeys. */
+export function hotkey(p: { x: number; y: number }, n: number) {
+  const d = (r: Rect) => distToRect(r, p.x, p.y);
+  const near = STATIONS.filter((x) => HOTKEYS[x.kind] && d(x.r) <= REACH).sort((a, b) => d(a.r) - d(b.r))[0];
+  return near && HOTKEYS[near.kind]![n - 1];
+}
+/** Earl Grey: the kettle brews it into an empty cup. */
+export function brew(s: State, p: Player) {
+  const st = s.st.kettle, cup = p.held?.k === 'cup' ? p.held.parts : null;
+  if (st.t > 0 || st.cup || !cup || cup.length || s.inv.tea <= 0 || !s.drinks.some((d) => DRINKS[d].parts.includes('tea'))) return;
+  s.inv.tea--; st.cup = cup; p.held = null; start(st, 4);
+}
+/** Add-ons that some unlocked drink actually uses. */
 export const addonsFor = (s: State) => Object.keys(ADDONS).filter((a) => s.drinks.some((d) => DRINKS[d].parts.includes(a)));
 
 export const heldName = (h: Held | null) =>
@@ -280,25 +300,22 @@ export function targets(s: State, pid: string): Target[] {
         else if (cup && !cup.includes('foam') && s.drinks.some((d) => DRINKS[d].parts.includes('foam'))) add(r, 'Froth foam on top', () => { st.cup = cup; p.held = null; start(st, 2.5); });
         break;
       }
-      case 'assembly':
+      case 'kettle':
+      case 'fridge':
       case 'syrup': {
-        // hotkeys count across both stations, so Shift+N always means the same add-on
-        const all = addonsFor(s), here = all.filter((a) => addonAt(a) === kind && !cup?.includes(a));
-        const out = (a: string) => { const u = ADDONS[a].use; return u && s.inv[u] <= 0 ? ' (out)' : ''; };
-        if (cup) add(r, here.map((a) => `[${all.indexOf(a) + 1}] ${ADDONS[a].name}${out(a)}`).join('  ') || null);
+        if (busy) { add(r, '…Brewing'); break; }
+        if (st.cup) { add(r, h ? null : 'Take cup', () => { p.held = { k: 'cup', parts: st.cup! }; st.cup = null; }); break; }
+        const keys = HOTKEYS[kind]!, on = addonsFor(s), teaOn = s.drinks.some((d) => DRINKS[d].parts.includes('tea'));
+        const tea = (a: string) => a === 'tea';
+        const here = keys.filter((a) => (tea(a) ? teaOn && cup?.length === 0 : on.includes(a) && !cup?.includes(a)));
+        const out = (a: string) => { const u = tea(a) ? 'tea' : ADDONS[a].use; return u && s.inv[u] <= 0 ? ' (out)' : ''; };
+        const label = here.map((a) => `[${keys.indexOf(a) + 1}] ${tea(a) ? 'Earl Grey' : ADDONS[a].name}${out(a)}`).join('  ');
+        if (cup) add(r, label || (kind !== 'kettle' ? null : teaOn ? '…Needs an empty cup' : '…Not on the menu yet'), () => brew(s, p)); // E brews tea when it's offered
         else if (kind === 'syrup' && here.length) add(r, '…' + here.map((a) => `${ADDONS[a].name} ${s.inv[ADDONS[a].use!]}`).join(' · '));
         break;
       }
       case 'trash':
         if (h) add(r, `Toss ${heldName(h).toLowerCase()}`, () => { if (s.vs && h.k === 'cup') s.vs.discards++; p.held = null; });
-        break;
-      case 'kettle':
-        // brews Earl Grey into an empty cup
-        if (busy) add(r, '…Brewing');
-        else if (st.cup) add(r, h ? null : 'Take cup', () => { p.held = { k: 'cup', parts: st.cup! }; st.cup = null; });
-        else if (!s.drinks.some((d) => DRINKS[d].parts.includes('tea'))) add(r, cup ? '…Not on the menu yet' : null);
-        else if (cup && !cup.length) add(r, s.inv.tea > 0 ? 'Brew Earl Grey into cup' : '…Out of tea', () => { if (s.inv.tea > 0) { s.inv.tea--; st.cup = cup; p.held = null; start(st, 4); } });
-        else if (cup) add(r, '…Needs an empty cup');
         break;
       case 'sink':
         if (h?.k === 'mugs') add(r, 'Drop mugs in sink', () => { st.n += h.n; p.held = null; });

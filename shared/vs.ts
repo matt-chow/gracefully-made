@@ -64,9 +64,9 @@ export function measure(drink: string): number {
     use('espresso', 'Load portafilter'); use('espresso', 'Tamp the grounds');
     use('cups', 'Grab a cup'); use('espresso', 'Pull shot into cup'); use('espresso', 'Take cup');
   } else use('cups', 'Grab a cup');
-  if (parts.includes('tea')) { use('kettle', 'Brew Earl Grey into cup'); use('kettle', 'Take cup'); }
+  if (parts.includes('tea')) { go('kettle'); cafeAct(s, 'bot', { t: 'addon', k: 'tea' }, { toasts: [] }); wait(TAP); use('kettle', 'Take cup'); }
   for (const a of parts.filter((x) => x in ADDONS)) {
-    go(addonAt(a));
+    go(addonAt(a)!);
     cafeAct(s, 'bot', { t: 'addon', k: a }, { toasts: [] });
     wait(TAP);
   }

@@ -106,7 +106,7 @@ function recipe(s: State, drink: string): Job[] | null {
   if (parts.includes('milk')) jobs.push({ k: 'carry', ...at('steamer'), secs: 3, part: 'milk' });
   if (parts.includes('foam')) jobs.push({ k: 'carry', ...at('steamer'), secs: 2.5, part: 'foam' });
   const extras = parts.filter((p) => !['espresso', 'milk', 'foam', 'tea'].includes(p));
-  for (const where of ['syrup', 'assembly'] as const) {
+  for (const where of ['kettle', 'fridge', 'syrup'] as const) {
     const here = extras.filter((p) => addonAt(p) === where);
     if (here.length) jobs.push({ k: 'carry', ...at(where), secs: 2 + here.length, part: here.join(',') });
   }
