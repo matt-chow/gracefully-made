@@ -4,7 +4,7 @@ import { canPlace } from '../shared/shop.ts';
 import { SLOTS } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
 import { EMOTES, type Dir, type ClientMsg, type Held, type ServerMsg, type State, type ZoneId } from '../shared/state.ts';
-import { inRect, move, ZONES } from '../shared/world.ts';
+import { inRect, move, towards, ZONES } from '../shared/world.ts';
 import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
 import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
@@ -459,8 +459,51 @@ function render(t: number) {
 }
 
 /** Ambience vignette and the door fade, over either renderer. */
+const ROOM_NAME: Record<ZoneId, string> = { street: 'Street', cafe: 'Café', library: 'Library', boardgame: 'Boardgame', lounge: 'Lounge', gym: 'Gym' };
+/** A pin at the screen edge for every teammate out of sight: it points at them, or at the door that leads to their room. */
+function teammatePins() {
+  const dpr = devicePixelRatio || 1, W = canvas.width, H = canvas.height;
+  // keep clear of the HUD: money/clock up top, dock along the bottom
+  const box = { l: 28 * dpr, r: W - 28 * dpr, t: 84 * dpr, b: H - 104 * dpr };
+  const mx = W / 2, my = H / 2;
+  for (const [id, r] of remotes) {
+    const pl = S!.players[id];
+    if (!pl?.online) continue;
+    const p = towards(me.zone, r.zone, r.x, r.y);
+    const sx = (p.x * T - view.cx) * view.zoom * dpr, sy = ((p.y - (r.zone === me.zone ? 0.8 : 0)) * T - view.cy) * view.zoom * dpr;
+    const inside = sx >= box.l && sx <= box.r && sy >= box.t && sy <= box.b;
+    if (inside && r.zone === me.zone) continue; // in view: their name tag is enough
+    // slide the pin from the centre toward them until it meets the box
+    const dx = sx - mx, dy = sy - my;
+    const k = inside ? 1 : Math.min(dx > 0 ? (box.r - mx) / dx : dx < 0 ? (box.l - mx) / dx : Infinity, dy > 0 ? (box.b - my) / dy : dy < 0 ? (box.t - my) / dy : Infinity);
+    const x = Math.round(mx + dx * k), y = Math.round(my + dy * k), a = inside ? Math.PI / 2 : Math.atan2(dy, dx);
+    const u = 2 * dpr, rad = 9 * u;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#1f1d2e';
+    ctx.beginPath(); ctx.arc(0, 0, rad + u, 0, 7); ctx.fill();
+    ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(rad + 7 * u, 0); ctx.lineTo(rad - u, -5 * u); ctx.lineTo(rad - u, 5 * u); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = pl.look.shirt;
+    ctx.beginPath(); ctx.arc(0, 0, rad - u, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f5ead2';
+    ctx.font = `700 ${7 * u}px Fredoka, system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText((pl.name.trim()[0] ?? '?').toUpperCase(), 0, u / 2);
+    const tag = r.zone === me.zone ? pl.name : `${pl.name} · ${ROOM_NAME[r.zone]}`;
+    ctx.font = `600 ${6 * u}px Fredoka, system-ui, sans-serif`;
+    const tw = ctx.measureText(tag).width + 8 * u, ty = (y > H / 2 ? -1 : 1) * (rad + 9 * u);
+    const tx = Math.min(W - 6 * u - x - tw / 2, Math.max(6 * u - x + tw / 2, 0)); // slide the tag back on screen near an edge
+    ctx.fillStyle = 'rgba(31, 29, 46, .88)';
+    ctx.beginPath(); ctx.roundRect(tx - tw / 2, ty - 5 * u, tw, 10 * u, 3 * u); ctx.fill();
+    ctx.fillStyle = '#f5ead2';
+    ctx.fillText(tag, tx, ty + u / 2);
+    ctx.restore();
+  }
+}
+
 function overlays() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!ambientNow) teammatePins();
   if (ambientNow) {
     const g = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.3, canvas.width / 2, canvas.height / 2, canvas.height * 0.9);
     g.addColorStop(0, 'rgba(20,12,16,0)');

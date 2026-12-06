@@ -453,3 +453,14 @@ console.log('decor ok');
   assert.deepEqual(loadState(old).floors, {});
 }
 console.log('facade ok');
+
+{ // teammate pointer: straight at them in the same room, else at the door that leads their way
+  const { towards } = await import('../shared/world.ts');
+  assert.deepEqual(towards('cafe', 'cafe', 3, 4), { x: 3, y: 4 });
+  const toLib = towards('cafe', 'lounge', 0, 0), toGym = towards('cafe', 'gym', 0, 0);
+  assert.ok(toLib.x > ZONES.cafe.w / 2 && toGym.x < ZONES.cafe.w / 2, 'east rooms point east, west rooms west');
+  assert.ok(towards('library', 'street', 0, 0).y > 14, 'the street is out the front door');
+  assert.ok(Math.abs(towards('street', 'gym', 0, 0).x - DOORS.find((d) => d.zone === 'gym')!.x) < 1.5, 'from the street, the room’s own door');
+  for (const z of Object.keys(ZONES) as (keyof typeof ZONES)[]) for (const w of Object.keys(ZONES) as (keyof typeof ZONES)[]) assert.ok(Number.isFinite(towards(z, w, 1, 1).x));
+}
+console.log('pointer ok');
