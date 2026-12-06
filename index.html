@@ -104,11 +104,29 @@
     <div class="card panel">
       <h1>Gracefully Made</h1>
       <p class="sub">a cozy café to run together</p>
+      <button id="back-menu" class="btn back menu-back">← Main menu</button>
       <div class="modes">
         <button id="mode-solo" class="btn primary">Singleplayer<small>your own café, saved on this device</small></button>
         <button id="mode-multi" class="btn">Multiplayer<small>run a café with friends, up to 5</small></button>
         <button id="mode-vs" class="btn">Barista VS<small>a timed coffee race for 2–4, or practise solo</small></button>
       </div>
+      <section class="cafe-select multi-only" aria-labelledby="servers-h">
+        <h2 id="servers-h">Choose a café</h2>
+        <ul id="servers" aria-live="polite"></ul>
+        <p id="servers-empty" class="servers-empty">No cafés yet. Open one below, or join a friend's with their code.</p>
+        <div class="new-cafe">
+          <span>New café for</span>
+          <div class="chips" id="cap" role="group" aria-label="Seats in a new café"></div>
+          <span>baristas</span>
+          <button id="create" class="btn primary">Open a new café</button>
+        </div>
+        <div class="join-code">
+          <label for="code">Have a code?</label>
+          <input id="code" placeholder="CODE" maxlength="6" autocomplete="off" />
+          <button id="join" class="btn">Join</button>
+        </div>
+      </section>
+      <h2 class="barista-h multi-only">Your barista</h2>
       <div class="lobby-grid">
         <canvas id="preview" width="160" height="160"></canvas>
         <div class="custom">
@@ -122,24 +140,9 @@
         </div>
       </div>
       <div class="actions solo-only">
-        <button id="back-solo" class="btn back">Back</button>
         <button id="play-solo" class="btn primary">Open my café</button>
       </div>
-      <section class="servers multi-only" aria-labelledby="servers-h">
-        <h2 id="servers-h">Your servers</h2>
-        <ul id="servers"></ul>
-        <p id="servers-empty" class="servers-empty">Cafés you open or join show up here, so you can hop back in.</p>
-      </section>
-      <div class="row cap-row multi-only"><span>New café seats</span><div class="chips" id="cap" role="group" aria-label="Baristas in a new café"></div></div>
-      <div class="actions multi-only">
-        <button id="back-multi" class="btn back">Back</button>
-        <button id="create" class="btn primary">Open a new café</button>
-        <span class="or">or</span>
-        <input id="code" placeholder="CODE" maxlength="6" autocomplete="off" />
-        <button id="join" class="btn">Join</button>
-      </div>
       <div class="actions vs-only">
-        <button id="back-vs" class="btn back">Back</button>
         <button id="vs-practice" class="btn">Practice</button>
         <button id="vs-host" class="btn primary">Host a match</button>
         <span class="or">or</span>

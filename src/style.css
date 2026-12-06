@@ -50,24 +50,31 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 #code { flex: 0 0 90px; text-transform: uppercase; text-align: center; letter-spacing: 2px; }
 .or { opacity: .8; }
-.servers { margin-top: 14px; }
-.servers h2 { font-size: 16px; margin: 0 0 6px; }
-#servers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 168px; overflow-y: auto; }
+#lobby { overflow-y: auto; place-items: safe center; }
+.menu-back { padding: 4px 12px; font-size: 14px; margin-bottom: 12px; }
+.cafe-select h2, .barista-h { font-size: 18px; margin: 0 0 8px; }
+.barista-h { margin-top: 18px; }
+#servers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 236px; overflow-y: auto; }
 #servers li { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fffaf0; }
 .server-code { letter-spacing: 2px; min-width: 4.5em; }
-.server-meta { flex: 1; font-size: 13px; opacity: .85; }
-#servers li.on .live { color: var(--moss); font-weight: 600; }
+.seats { min-width: 3.2em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: var(--cream-2); }
+#servers li.on .seats { background: var(--moss); color: var(--cream); }
+#servers li.full .seats { background: var(--brick); color: var(--cream); }
+.when { flex: 1; font-size: 13px; opacity: .85; }
 .server-join { padding: 3px 12px; }
 .server-forget { border: 0; background: none; font: inherit; cursor: pointer; padding: 2px 6px; opacity: .7; }
 .server-forget:hover, .server-forget:focus-visible { opacity: 1; }
 .servers-empty { margin: 0; font-size: 13px; opacity: .85; }
-.cap-row > span { width: auto; }
+.new-cafe, .join-code { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-weight: 600; }
+.new-cafe .chips button { font-size: 15px; padding: 2px 10px; }
+.new-cafe #create { margin-left: auto; }
+.join-code #code { flex: 0 0 96px; }
 .err { color: var(--brick); min-height: 1.2em; margin: 8px 0 0; font-weight: 600; }
 .modes { display: grid; gap: 10px; }
 .modes .btn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 10px 14px; font-size: 18px; }
 .modes small { font-size: 13px; font-weight: 400; opacity: .85; }
 /* the card shows the mode picker until a mode is chosen, then the customizer with that mode's buttons */
-#lobby .card:not([data-mode]) :is(.lobby-grid, .actions, .servers, .cap-row), #lobby .card[data-mode] .modes,
+#lobby .card:not([data-mode]) :is(.lobby-grid, .actions, .multi-only, .menu-back), #lobby .card[data-mode] .modes,
 #lobby .card[data-mode="solo"] .multi-only, #lobby .card[data-mode="multi"] .solo-only,
 #lobby .card:not([data-mode="vs"]) .vs-only, #lobby .card[data-mode="vs"] :is(.solo-only, .multi-only) { display: none; }
 @media (max-width: 520px) { .lobby-grid { grid-template-columns: 1fr; justify-items: center; } }

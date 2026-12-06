@@ -11,7 +11,7 @@ function stored<T>(k: string, d: T): T {
 }
 
 /** Multiplayer cafés this device has been in, newest first. Local only: no accounts. */
-const ROOMS = 'gm.rooms', ROOMS_KEPT = 12;
+const ROOMS = 'gm.rooms', ROOMS_KEPT = 20;
 type Room = { code: string; at: number };
 const rooms = (): Room[] => stored<Room[]>(ROOMS, []).filter((r) => ROOM_RE.test(r?.code ?? ''));
 export function rememberRoom(code: string) {
@@ -28,15 +28,23 @@ function renderServers(join: (code: string) => void) {
   $('servers-empty').hidden = all.length > 0;
   list.replaceChildren(...all.map(({ code, at }) => {
     const li = document.createElement('li');
-    li.innerHTML = '<b class="server-code"></b><span class="server-meta"><span class="live">checking…</span> · <span class="when"></span></span><button class="btn server-join">Join</button><button class="server-forget" aria-label="Forget this café" title="Forget">✕</button>';
+    li.innerHTML = '<b class="server-code"></b><span class="seats" title="baristas in now / seats">…</span><span class="when"></span><button class="btn server-join">Join</button><button class="server-forget" aria-label="Forget this café" title="Forget">✕</button>';
     li.querySelector('b')!.textContent = code;
     li.querySelector('.when')!.textContent = `joined ${ago(Date.now() - at)}`;
     li.querySelector<HTMLButtonElement>('.server-join')!.onclick = () => join(code);
     li.querySelector<HTMLButtonElement>('.server-forget')!.onclick = () => { localStorage.setItem(ROOMS, JSON.stringify(rooms().filter((r) => r.code !== code))); renderServers(join); };
-    const live = li.querySelector<HTMLElement>('.live')!;
+    const seats = li.querySelector<HTMLElement>('.seats')!, btn = li.querySelector<HTMLButtonElement>('.server-join')!;
     fetch(`/ws/${code}?info`).then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((i: { online: number; cap: number }) => { live.textContent = `${i.online}/${i.cap} online`; li.classList.toggle('on', i.online > 0); })
-      .catch(() => (live.textContent = 'unreachable'));
+      .then((i: { online: number; cap: number }) => {
+        const full = i.online >= i.cap;
+        seats.textContent = `${i.online}/${i.cap}`;
+        seats.setAttribute('aria-label', `${i.online} of ${i.cap} baristas in`);
+        li.classList.toggle('on', i.online > 0 && !full);
+        li.classList.toggle('full', full);
+        btn.disabled = full;
+        btn.textContent = full ? 'Full' : 'Join';
+      })
+      .catch(() => (seats.textContent = '?'));
     return li;
   }));
 }
@@ -66,7 +74,7 @@ export function lobby(): Promise<{ code: string; name: string; look: Look; solo:
   }));
   capChips();
   $('mode-vs').onclick = () => pick('vs');
-  $('back-solo').onclick = $('back-multi').onclick = $('back-vs').onclick = () => pick();
+  $('back-menu').onclick = () => { pick(); history.replaceState(null, '', location.pathname); };
 
   const opts: Record<string, readonly (string | number)[]> = { skin: SKINS, hair: HAIRS, shirt: SHIRTS, pants: PANTS, style: HAIR_STYLES.map((_, i) => i), fit: FITS.map((_, i) => i) };
   const names: Record<string, string[]> = { style: HAIR_STYLES, fit: FITS };
