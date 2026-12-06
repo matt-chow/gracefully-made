@@ -6,7 +6,7 @@
     "dev": "vite",
     "dev:worker": "wrangler dev",
     "build": "tsc -p tsconfig.json && tsc -p worker/tsconfig.json && tsc -p campus/tsconfig.json && vite build",
-    "test": "node test/sim.test.ts && node test/campus.test.ts",
+    "test": "node test/sim.test.ts && node test/campus.test.ts && node test/vs.test.ts --quiet",
     "campus": "node campus/cli.ts",
     "deploy": "npm run build && wrangler deploy",
     "assets": "node scripts/generate-pixel-assets.mjs"

@@ -89,7 +89,12 @@ export interface State {
   nextId: number;
   /** The `TEST` room: endless money and stock for trying things out. */
   test?: boolean;
+  /** Barista VS: this State is one racer's bar (see shared/vs.ts). Tickets stand in for guests. */
+  vs?: Bench;
 }
+
+/** A VS bar's order rail: open tickets (oldest first), what was served off them, and cups binned. */
+export interface Bench { tickets: { id: number; drink: string; at: number }[]; done: { id: number; drink: string; t: number }[]; discards: number }
 
 const station = (): Station => ({ t: 0, dur: 0, cup: null, n: 0, ready: false });
 const KINDS: StationKind[] = ['cups', 'grinder', 'espresso', 'steamer', 'assembly', 'trash', 'sink', 'dishReturn', 'kettle', 'syrup'];

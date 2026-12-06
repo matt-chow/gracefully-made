@@ -147,7 +147,7 @@ const TOGO: Record<Persona, number> = { student: 15, office: 55, builder: 65, nu
 /** Grabbing a coffee and heading straight back out. */
 export const togo = (seed: number) => Math.floor(seed / 131) % 100 < TOGO[persona(seed)];
 
-export const hasStation = (s: State, k: StationKind) => k !== 'dishReturn' || s.upgrades.includes('dishReturn');
+export const hasStation = (s: State, k: StationKind) => (k !== 'dishReturn' || s.upgrades.includes('dishReturn')) && !(s.vs && k === 'sink'); // VS bars do no dishes
 type Placed = { kind: string; x: number; y: number; rot?: number };
 export const furnRect = (f: Placed): Rect => {
   const d = FURNITURE[f.kind], odd = !d.anchor && (f.rot ?? 0) % 2 === 1;
@@ -253,7 +253,7 @@ export function targets(s: State, pid: string): Target[] {
   const cup = h?.k === 'cup' ? h.parts : null;
 
   for (const { kind, r } of STATIONS) {
-    if (!hasStation(s, kind)) continue;
+    if (!hasStation(s, kind) || (s.vs && r.y > 5)) continue; // a VS bar ends at its counter: no front bin
     const st = s.st[kind];
     const busy = st.t > 0;
     switch (kind) {
@@ -290,7 +290,7 @@ export function targets(s: State, pid: string): Target[] {
         break;
       }
       case 'trash':
-        if (h) add(r, `Toss ${heldName(h).toLowerCase()}`, () => { p.held = null; });
+        if (h) add(r, `Toss ${heldName(h).toLowerCase()}`, () => { if (s.vs && h.k === 'cup') s.vs.discards++; p.held = null; });
         break;
       case 'kettle':
         // brews Earl Grey into an empty cup
@@ -310,7 +310,15 @@ export function targets(s: State, pid: string): Target[] {
 
   const front = s.guests.find((g) => g.st === 'queue' && g.path.length === 0 && sameSpot(g, QUEUE(0)));
   if (front) add(REGISTER, 'Take order', () => takeOrder(s, front));
-  if (cup) {
+  if (cup && s.vs) {
+    const v = s.vs, d = drinkFor(cup), tk = d && v.tickets.find((x) => x.drink === d); // oldest matching ticket
+    add(PICKUP, tk ? `Serve ${DRINKS[d!].name}` : `…No ticket wants ${cupName(cup).toLowerCase()}: bin it and remake`, () => {
+      if (!tk) return;
+      v.tickets = v.tickets.filter((x) => x !== tk);
+      v.done.push({ id: tk.id, drink: d!, t: s.time });
+      p.held = null;
+    });
+  } else if (cup) {
     const d = drinkFor(cup);
     const g = d && s.guests.filter((g) => g.st === 'wait' && g.drink === d).sort((a, b) => a.id - b.id)[0];
     add(PICKUP, g ? `Hand over ${DRINKS[d!].name}` : '…Nobody ordered this', () => { if (g) { p.held = null; return serve(s, g); } });
@@ -335,7 +343,7 @@ export function targets(s: State, pid: string): Target[] {
     s.inv[b.item] += b.qty;
     s.boxes = s.boxes.filter((x) => x !== b);
   });
-  add(TABLET, TABLET_LABEL); // client opens the tablet panel; nothing to do server-side
+  if (!s.vs) add(TABLET, TABLET_LABEL); // client opens the tablet panel; nothing to do server-side
   add(BOOK, BOOK_LABEL); // likewise the recipe book
   for (const st of s.stains) if (!h) add({ x: st.x, y: st.y, w: 0, h: 0 }, 'Scrub stain', () => { s.stains = s.stains.filter((x) => x !== st); });
 

@@ -41,17 +41,7 @@ export function step(s: State, dt: number, fx: Fx) {
     s.money = 999_999;
     for (const k of Object.keys(s.inv) as Supply[]) s.inv[k] = Math.max(s.inv[k], 99);
   }
-
-  for (const k of Object.keys(s.st) as StationKind[]) {
-    const st = s.st[k];
-    if (st.t <= 0 || (st.t -= dt) > 0) continue;
-    st.t = 0;
-    if (k === 'grinder') st.ready = true;
-    if (k === 'espresso') { if (st.cup) { st.cup.push('espresso'); st.n = 0; } else st.n = 2; } // a shot, or tamping done
-    if (k === 'steamer') st.cup?.push(st.cup.includes('milk') ? 'foam' : 'milk');
-    if (k === 'sink') { s.inv.cups += st.n; st.n = 0; }
-    if (k === 'kettle') st.cup?.push('tea');
-  }
+  stepStations(s, dt);
 
   for (const [k, d] of Object.entries(DRINKS))
     if (s.revenue >= d.unlock && !s.drinks.includes(k)) {
@@ -67,6 +57,20 @@ export function step(s: State, dt: number, fx: Fx) {
     s.spawnT = Math.max(6, 45 / (1 + attraction(s) / 15));
     if (s.guests.length < seats(s).length + 3 && s.guests.filter((g) => g.st === 'queue').length < 6)
       s.guests.push({ id: s.nextId++, seed: Math.floor(Math.random() * 1e6), x: OUTSIDE.x, y: OUTSIDE.y, path: [DOOR], st: 'queue', drink: null, seat: null, t: 0 });
+  }
+}
+
+/** Machine timers: grinding, shots, steaming, brewing and washing each finish on their own. */
+export function stepStations(s: State, dt: number) {
+  for (const k of Object.keys(s.st) as StationKind[]) {
+    const st = s.st[k];
+    if (st.t <= 0 || (st.t -= dt) > 0) continue;
+    st.t = 0;
+    if (k === 'grinder') st.ready = true;
+    if (k === 'espresso') { if (st.cup) { st.cup.push('espresso'); st.n = 0; } else st.n = 2; } // a shot, or tamping done
+    if (k === 'steamer') st.cup?.push(st.cup.includes('milk') ? 'foam' : 'milk');
+    if (k === 'sink') { s.inv.cups += st.n; st.n = 0; }
+    if (k === 'kettle') st.cup?.push('tea');
   }
 }
 
