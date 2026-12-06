@@ -781,6 +781,51 @@ prop('christmasTree', 40, 68, img => {
   rect(img, 19, 5, 3, 3, WARM_LIGHT[4]);
 }, [20, 64, 13, 3]);
 
+prop('crtTv', 88, 66, img => {
+  polygon(img, [[5, 3], [82, 3], [85, 6], [85, 54], [82, 57],
+    [5, 57], [2, 54], [2, 6]], WALNUT[1]);
+  polygon(img, [[5, 3], [82, 3], [85, 6], [2, 6]], WALNUT[3]);
+  line(img, 5, 3, 81, 3, WALNUT[4]);
+  line(img, 5, 5, 34, 5, OAK[2]);
+  line(img, 42, 5, 76, 5, OAK[2]);
+  rect(img, 4, 7, 79, 48, WALNUT[2]);
+  line(img, 3, 7, 3, 53, WALNUT[3]);
+  line(img, 84, 8, 84, 54, WALNUT[0]);
+  line(img, 6, 56, 81, 56, WALNUT[0]);
+  line(img, 7, 54, 32, 54, WALNUT[3]);
+  line(img, 38, 54, 78, 54, WALNUT[3]);
+
+  rect(img, 6, 7, 56, 46, IRON[0]);
+  rect(img, 7, 8, 54, 44, GREEN[0]);
+  line(img, 12, 9, 18, 9, GREEN[1]);
+  line(img, 12, 9, 9, 12, GREEN[1]);
+  px(img, 9, 13, GREEN[1]);
+
+  rect(img, 64, 8, 19, 44, WALNUT[0]);
+  rect(img, 65, 9, 17, 42, IRON[1]);
+  line(img, 65, 9, 81, 9, IRON[2]);
+  for (const y of [17, 29]) {
+    ellipse(img, 73, y + 1, 5, 5, IRON[0]);
+    ellipse(img, 73, y, 4, 4, BRASS[1]);
+    ellipse(img, 72, y - 1, 3, 3, BRASS[2]);
+    line(img, 72, y - 2, 73, y - 1, CREAM[3]);
+    px(img, 70, y - 2, GLINT);
+  }
+  for (let y = 37; y <= 49; y += 3) {
+    line(img, 68, y, 79, y, IRON[0]);
+    if (y < 49) line(img, 68, y + 1, 79, y + 1, IRON[2]);
+  }
+
+  rect(img, 0, 58, 88, 4, WALNUT[2]);
+  line(img, 0, 58, 87, 58, WALNUT[4]);
+  line(img, 0, 61, 87, 61, WALNUT[0]);
+  for (const x of [12, 74]) {
+    rect(img, x, 62, 5, 2, IRON[1]);
+    rect(img, x, 62, 2, 4, IRON[2]);
+    px(img, x, 63, IRON[3]);
+  }
+}, undefined, [44, 66]);
+
 prop('tipJar', 12, 16, img => {
   jar(img, 1, 2, 10, 12, GLASS);
   rect(img, 4, 2, 4, 1, BRASS[0]);

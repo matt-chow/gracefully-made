@@ -380,10 +380,7 @@ function bubble(c: CanvasRenderingContext2D, id: string, x: number, y: number) {
 }
 
 /** A chunky CRT on the back wall over each bar: served, weighted score, rank and lead. */
-function drawTv(c: CanvasRenderingContext2D, s: VsState, id: string, t: number) {
-  const lines = standings(s), me_ = lines.find((l) => l.id === id);
-  const x = 9.15 * T, y = -2.55 * T, w = 2.7 * T, h = 1.95 * T;
-  // shelf bracket and cabinet
+function drawTvBody(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   c.fillStyle = '#3b2c26';
   c.fillRect(x + 10, y + h, w - 20, 5);
   c.fillStyle = '#1f1720';
@@ -394,7 +391,16 @@ function drawTv(c: CanvasRenderingContext2D, s: VsState, id: string, t: number) 
   c.fillRect(x + w - 15, y + 6, 10, h - 12); // dial panel
   c.fillStyle = '#d9c7a8';
   c.beginPath(); c.arc(x + w - 10, y + 14, 3, 0, 7); c.arc(x + w - 10, y + 26, 3, 0, 7); c.fill();
-  const sx = x + 6, sy = y + 6, sw = w - 26, sh = h - 12;
+}
+
+function drawTv(c: CanvasRenderingContext2D, s: VsState, id: string, t: number) {
+  const lines = standings(s), me_ = lines.find((l) => l.id === id);
+  const x = 9.15 * T, y = -2.55 * T, w = 2.7 * T, h = 1.95 * T;
+  // the baked crtTv sprite (screen glass at 7,8 54×44); the procedural cabinet below is only the fallback before the atlas loads
+  const X0 = Math.round(x) - 1, Y0 = Math.round(y) - 3;
+  const baked = env(c, 'crtTv', X0 + 44, Y0 + 66);
+  const sx = baked ? X0 + 7 : x + 6, sy = baked ? Y0 + 8 : y + 6, sw = baked ? 54 : w - 26, sh = baked ? 44 : h - 12;
+  if (!baked) drawTvBody(c, x, y, w, h);
   let k = tv.get(id);
   if (!k) tv.set(id, k = { served: me_?.served ?? 0, pts: me_?.points ?? 0, glow: 0, seen: me_?.served ?? 0 });
   const served = me_?.served ?? 0, pts = me_?.points ?? 0;
