@@ -249,9 +249,9 @@ ROW.slice(1).forEach(({ zone }, i) => {
   assert.ok(ZONES[ROW[i].zone].exits.some((e) => e.to === zone) && ZONES[zone].exits.some((e) => e.to === ROW[i].zone), `${ROW[i].zone} ⇄ ${zone}`);
 });
 for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) assert.ok(ZONES[id].exits.some((e) => e.to === 'street') && ZONES.street.exits.some((e) => e.to === id), `${id} street door`);
-// the boardgame café can also be bought from the library's side door next to it
+// the study lounge can also be bought from the library's side door next to it
 Object.assign(zp, { zone: 'library', x: 21.7, y: 12 });
-assert.equal(target(z, 'p1')?.label, '…Boardgame Café: $700 to unlock');
+assert.equal(target(z, 'p1')?.label, '…Overnight Study Lounge: $1200 to unlock');
 // a to-go guest heads straight back out with their drink
 const tg = newState();
 tg.furniture = [];

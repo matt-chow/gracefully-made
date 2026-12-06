@@ -61,7 +61,7 @@ function bakeStreet(g: C2) {
     const name = c === 'r' ? `asphalt/${h % 7 < 4 ? 0 : h % 7 < 5 ? 1 : h % 7 < 6 ? 2 : 3}`
       : c === 's' ? `sidewalk/${x % 2 ? (h % 9 === 0 ? 2 : 1) : 0}`
       : c === 'p' ? `pavers/${h % 2}` : c === 'a' ? `cobble/${h % 5 === 0 ? 2 : h % 2}`
-      : c === 'g' ? `grass/${h % 6 === 0 ? 2 : h % 2}` : c === 'f' ? 'soil' : '';
+      : c === 'g' || c === 'B' ? `grass/${h % 6 === 0 ? 2 : h % 2}` : c === 'f' ? 'soil' : '';
     if (name) envTL(g, name, px, py);
     else { g.fillStyle = VOID; g.fillRect(px, py, T, T); }
   }

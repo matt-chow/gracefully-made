@@ -8,10 +8,10 @@ export interface Zone { w: number; h: number; walk: Rect; solids: Rect[]; exits:
 
 export type Themed = 'library' | 'boardgame' | 'lounge' | 'gym';
 
-/** The buildings along the street, west → east. Neighbours share a side door (lounge ↔ library through a covered
+/** The buildings along the street, west → east. Neighbours share a side door (library ↔ lounge through a covered
  *  passage over the alley), so you can walk the whole block indoors. `doorY` is the door between a room and the next. */
 export const ROW: { zone: ZoneId; doorY?: number }[] = [
-  { zone: 'gym', doorY: 12.4 }, { zone: 'cafe', doorY: 9 }, { zone: 'lounge', doorY: 9 }, { zone: 'library', doorY: 12 }, { zone: 'boardgame' },
+  { zone: 'gym', doorY: 12.4 }, { zone: 'boardgame', doorY: 12.4 }, { zone: 'cafe', doorY: 9 }, { zone: 'library', doorY: 12 }, { zone: 'lounge' },
 ];
 /** Side doorways are 2 tiles tall. */
 export const DOOR_H = 2;
@@ -56,7 +56,7 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     GAME('jengaTable', 4.6, 9), GAME('puzzleTable', 9, 9), GAME('goTable', 13.4, 9), GAME('gameTable', 17.8, 9),
     F('gameShelf', 7, 1.4, 1.5, 0.6), F('gameShelf', 8.8, 1.4, 1.5, 0.6), F('gameShelf', 14.2, 1.4, 1.5, 0.6), F('gameShelf', 16, 1.4, 1.5, 0.6),
     F('arcade', 19.8, 1.5, 0.9, 0.7), F('arcade', 21.2, 1.5, 0.9, 0.7),
-    F('beanbag', 1.8, 12.8, 0.9, 0.8), F('beanbag', 3.2, 13.6, 0.9, 0.8), F('beanbag', 20.2, 13.4, 0.9, 0.8), F('floorCushion', 21.5, 12.6, 0.8, 0.8),
+    F('beanbag', 1.8, 12.8, 0.9, 0.8), F('beanbag', 3.2, 13.6, 0.9, 0.8), F('beanbag', 20.2, 13.4, 0.9, 0.8), F('floorCushion', 18.9, 12.4, 0.8, 0.8),
     F('monstera', 21.7, 5.2, 0.8, 0.8), F('plant', 1.6, 6.2, 0.8, 0.8), F('plantStand', 13.6, 13.8, 1.2, 0.6), F('catBed', 6.4, 13.8, 0.9, 0.7),
   ],
   lounge: [
