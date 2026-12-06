@@ -121,7 +121,9 @@ export function blocked(zone: Zone, solids: Rect[], x: number, y: number) {
 }
 
 // Axis-separated so players slide along walls instead of sticking.
+// Whatever you already overlap (the sofa you sat on, furniture placed on top of you) never traps you: you can always step off it.
 export function move(zone: Zone, solids: Rect[], x: number, y: number, dx: number, dy: number) {
+  solids = solids.filter((s) => !inRect(s, x, y, R));
   if (!blocked(zone, solids, x + dx, y)) x += dx;
   if (!blocked(zone, solids, x, y + dy)) y += dy;
   return { x, y };

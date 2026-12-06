@@ -477,3 +477,18 @@ console.log('pointer ok');
   assert.equal(reset(s).cap, 4, 'a reset keeps the room size');
 }
 console.log('cap ok');
+
+{ // standing up: every seat lets you walk off it, including the window nook's sofas
+  const { move } = await import('../shared/world.ts');
+  const s = newState();
+  s.furniture.push({ id: 90, kind: 'sofa', x: 6, y: 9, zone: 'cafe' } as never, { id: 91, kind: 'armchair', x: 10, y: 9, zone: 'cafe' } as never);
+  const sol = solids(s, 'cafe');
+  for (const st of seats(s)) {
+    const moved = [[0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]].some(([dx, dy]) => { const m = move(ZONES.cafe, sol, st.x, st.y, dx, dy); return m.x !== st.x || m.y !== st.y; });
+    assert.ok(moved, `stuck on seat ${st.key}`);
+  }
+  // still solid from outside: walking into the sofa from the floor stops at its edge
+  const r = sol.find((x) => x.k === 'sofa')!;
+  assert.equal(move(ZONES.cafe, sol, r.x + r.w / 2, r.y + r.h + 0.6, 0, -0.5).y, r.y + r.h + 0.6);
+}
+console.log('stand up ok');
