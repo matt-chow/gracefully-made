@@ -180,7 +180,7 @@ function onState(s: VsState) {
 
 function recordRun(s: VsState) {
   const line = standings(s).find((l) => l.id === myId);
-  if (!line) return;
+  if (!line || (s.practice && !s.untimed && s.left > 0.05)) return; // a timed run ended early isn't comparable: no record
   const mode: RunMode = !s.practice ? 'vs' : s.untimed ? 'training' : 'practice';
   const secs = s.untimed ? s.clock : s.cfg.mins * 60;
   const { rec, beat } = addRun(loadRecords(), runFrom(line, mode, s.cfg, secs, s.roster.length, s.practice && !s.untimed ? runCode ?? undefined : undefined));
@@ -664,7 +664,7 @@ function podiumUi(s: VsState) {
   const win = round.winners;
   html('vs-podium-title', s.practice ? (s.untimed ? 'Training done' : 'Time!') : win.length > 1 ? 'A shared win!' : win.includes(myId) ? 'You win!' : `${names(win)} wins!`);
   const sw = seriesWinners(s);
-  html('vs-podium-sub', s.practice ? `${lines[0].served} served in ${s.untimed ? mmss(s.clock) : `${s.cfg.mins} min`}`
+  html('vs-podium-sub', s.practice ? `${lines[0].served} served in ${s.untimed ? mmss(s.clock) : s.left > 0.05 ? `${mmss(s.cfg.mins * 60 - s.left)} (ended early, not recorded)` : `${s.cfg.mins} min`}`
     : s.cfg.bestOf === 1 ? '' : over ? `Series over: ${names(sw)} ${sw.length > 1 ? 'share it' : 'takes it'} (${s.roster.map((id) => `${esc(s.racers[id].name)} ${+s.pts[id].toFixed(2)}`).join(' · ')})`
     : `Round ${s.round} of ${s.cfg.bestOf} · ${s.roster.map((id) => `${esc(s.racers[id].name)} ${+s.pts[id].toFixed(2)}`).join(' · ')}`);
   // awards: informational only, they never change the result
