@@ -2,8 +2,11 @@ import { DurableObject } from 'cloudflare:workers';
 import { act, join, MAX_PLAYERS, reset, step, type Fx } from '../shared/sim.ts';
 import { EMOTES, loadState, ROOM_RE, type ClientMsg, type ServerMsg, type State } from '../shared/state.ts';
 import { tidyFurniture } from '../shared/shop.ts';
+import { VsRoom } from './vsRoom.ts';
 
-interface Env { CAFE_ROOM: DurableObjectNamespace<CafeRoom> }
+export { VsRoom };
+
+interface Env { CAFE_ROOM: DurableObjectNamespace<CafeRoom>; VS_ROOM: DurableObjectNamespace<VsRoom> }
 
 const TICK_MS = 200;
 const SAVE_EVERY = 25; // ticks (~5s)
@@ -11,10 +14,12 @@ const ID_RE = /^[a-z0-9]{6,24}$/i;
 
 export default {
   async fetch(req: Request, env: Env) {
-    const m = new URL(req.url).pathname.match(/^\/ws\/([A-Za-z0-9]+)$/);
-    const code = m?.[1].toUpperCase();
+    // /ws/CODE is a co-op café, /ws/vs/CODE a Barista VS room: separate namespaces, so the same code never collides
+    const m = new URL(req.url).pathname.match(/^\/ws\/(vs\/)?([A-Za-z0-9]+)$/);
+    const code = m?.[2].toUpperCase();
     if (!code || !ROOM_RE.test(code)) return new Response('Not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected websocket', { status: 426 });
+    if (m![1]) return env.VS_ROOM.get(env.VS_ROOM.idFromName(code)).fetch(req);
     return env.CAFE_ROOM.get(env.CAFE_ROOM.idFromName(code)).fetch(req);
   },
 } satisfies ExportedHandler<Env>;

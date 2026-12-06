@@ -10,18 +10,21 @@ function stored<T>(k: string, d: T): T {
 }
 
 /** Shows the lobby until the player creates or joins a room. */
-export function lobby(): Promise<{ code: string; name: string; look: Look; solo: boolean }> {
+export function lobby(): Promise<{ code: string; name: string; look: Look; solo: boolean; vs: boolean }> {
   const look: Look = { ...randomLook(), fit: 0, ...stored('gm.look', {}) };
   const name = $<HTMLInputElement>('name');
   const code = $<HTMLInputElement>('code');
   name.value = stored('gm.name', '');
-  const fromUrl = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+  const q = new URLSearchParams(location.search);
+  const fromUrl = q.get('room')?.toUpperCase() ?? '', vsUrl = q.get('vs')?.toUpperCase() ?? '';
   const card = $('lobby').querySelector<HTMLElement>('.card')!;
-  const pick = (m?: 'solo' | 'multi') => { if (m) card.dataset.mode = m; else delete card.dataset.mode; $('lobby-err').textContent = ''; };
+  const pick = (m?: 'solo' | 'multi' | 'vs') => { if (m) card.dataset.mode = m; else delete card.dataset.mode; $('lobby-err').textContent = ''; };
   if (ROOM_RE.test(fromUrl)) { code.value = fromUrl; pick('multi'); } // invite links skip the mode picker
+  if (ROOM_RE.test(vsUrl)) { $<HTMLInputElement>('vs-code').value = vsUrl; pick('vs'); }
   $('mode-solo').onclick = () => pick('solo');
   $('mode-multi').onclick = () => pick('multi');
-  $('back-solo').onclick = $('back-multi').onclick = () => pick();
+  $('mode-vs').onclick = () => pick('vs');
+  $('back-solo').onclick = $('back-multi').onclick = $('back-vs').onclick = () => pick();
 
   const opts: Record<string, readonly (string | number)[]> = { skin: SKINS, hair: HAIRS, shirt: SHIRTS, pants: PANTS, style: HAIR_STYLES.map((_, i) => i), fit: FITS.map((_, i) => i) };
   const names: Record<string, string[]> = { style: HAIR_STYLES, fit: FITS };
@@ -57,18 +60,23 @@ export function lobby(): Promise<{ code: string; name: string; look: Look; solo:
   raf = requestAnimationFrame(preview);
 
   return new Promise((done) => {
-    const go = (c: string, solo = false) => {
+    const go = (c: string, solo = false, vs = false) => {
       if (!solo && !ROOM_RE.test(c)) { $('lobby-err').textContent = 'Room codes are 4–6 letters or numbers.'; return; }
       localStorage.setItem('gm.look', JSON.stringify(look));
       localStorage.setItem('gm.name', JSON.stringify(name.value));
       cancelAnimationFrame(raf);
       $('lobby').classList.add('hidden');
-      history.replaceState(null, '', solo ? location.pathname : `?room=${c}`);
-      done({ code: c, name: name.value, look, solo });
+      history.replaceState(null, '', solo ? location.pathname : `?${vs ? 'vs' : 'room'}=${c}`);
+      done({ code: c, name: name.value, look, solo, vs });
     };
     $('play-solo').onclick = () => go('SOLO', true);
     $('create').onclick = () => go(newCode());
     $('join').onclick = () => go(code.value.trim().toUpperCase());
     code.onkeydown = (e) => { if (e.key === 'Enter') go(code.value.trim().toUpperCase()); };
+    const vsCode = $<HTMLInputElement>('vs-code');
+    $('vs-practice').onclick = () => go('PRACTICE', true, true);
+    $('vs-host').onclick = () => go(newCode(), false, true);
+    $('vs-join').onclick = () => go(vsCode.value.trim().toUpperCase(), false, true);
+    vsCode.onkeydown = (e) => { if (e.key === 'Enter') go(vsCode.value.trim().toUpperCase(), false, true); };
   });
 }

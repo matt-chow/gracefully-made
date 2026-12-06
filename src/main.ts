@@ -54,7 +54,7 @@ function emoteBubble(c: CanvasRenderingContext2D, id: string, x: number, y: numb
 const sitOpts = (pl: { seat?: string | null; held: Held | null }, moving: boolean) =>
   pl.seat && !moving ? { sit: true, act: pl.held?.k === 'cup' ? 'drink' as const : null } : null;
 const keys = new Set<string>();
-let send: ReturnType<typeof connect> = () => {};
+let send: (m: ClientMsg) => void = () => {};
 
 export function toast(msg: string) {
   const d = document.createElement('div');
@@ -110,7 +110,9 @@ const showMusic = () => $('music').classList.toggle('off', !musicOn());
 const toggleBuild = () => { if (tabletOpen() && tabNow() === 'decor') return closeTablet(); showTab('decor'); openTablet(); };
 addEventListener('pointerdown', wake);
 
+let vsMode = false; // Barista VS has its own screen and keys (src/vsGame.ts)
 addEventListener('keydown', (e) => {
+  if (vsMode) return;
   // Only text fields eat keys: a focused checkbox (the phone's Auto-restock) used to swallow every hotkey.
   if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') return;
   const k = e.key.toLowerCase();
@@ -497,7 +499,8 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-lobby().then(({ code, name, look, solo }) => {
+lobby().then(({ code, name, look, solo, vs }) => {
+  if (vs) { vsMode = true; return void import('./vsGame.ts').then((m) => m.startVs({ code, name, look, solo })); }
   $('room-code').textContent = code;
   document.querySelector('.stat.room')!.classList.toggle('hidden', solo);
   $('copy-link').onclick = () => navigator.clipboard.writeText(location.href).then(() => toast('Invite link copied!'));

@@ -226,4 +226,47 @@ log('practice ok');
 // ── co-op is untouched: a regular café has no VS bench and keeps its tablet ──
 const coop = newState();
 assert.equal(coop.vs, undefined);
+
+
+// ── practice: challenge codes replay the same run; records are bounded and per mode/duration/pool/rules ──
+{
+  const { addRun, challengeCode, emptyRecords, HISTORY, parseChallenge, poolKey, recordKey } = await import('../shared/vsPractice.ts');
+  const code = challengeCode(3, PRESETS.standard, 0xdeadbeef);
+  const back = parseChallenge(code);
+  assert.ok(typeof back !== 'string');
+  assert.deepEqual(back, { mins: 3, pool: Object.keys(DRINKS).filter((d) => PRESETS.standard.includes(d)), seed: 0xdeadbeef });
+  assert.deepEqual(streams(back.seed, back.pool, ['me'], back.mins), streams(0xdeadbeef, PRESETS.standard, ['me'], 3), 'a code replays the same tickets');
+  assert.equal(typeof parseChallenge('R9-2-1-1'), 'string', 'another rules version is refused');
+  assert.equal(typeof parseChallenge('R1-4-1-1'), 'string', 'bad duration');
+  assert.equal(typeof parseChallenge('R1-2-0-1'), 'string', 'empty pool');
+  assert.equal(typeof parseChallenge('hello'), 'string');
+  assert.equal(poolKey(PRESETS.beginner), 'beginner');
+  assert.notEqual(poolKey(['latte']), poolKey(['mocha']));
+
+  let rec = emptyRecords();
+  const run = (o: object) => ({ at: 0, mode: 'practice' as const, mins: 2, pool: 'standard', rules: 1, served: 5, points: 9, discards: 1, secs: 120, place: 1, racers: 1, ...o });
+  rec = addRun(rec, run({})).rec;
+  const r2 = addRun(rec, run({ served: 7, points: 12, discards: 0 }));
+  assert.deepEqual(r2.beat.sort(), ['accuracy', 'fewest discards', 'most served', 'pace', 'top score', 'win streak'].sort());
+  rec = addRun(r2.rec, run({ served: 2, place: 2 })).rec;
+  const b = rec.best[recordKey(run({}))];
+  assert.deepEqual([b.runs, b.wins, b.streak, b.bestStreak, b.served], [3, 2, 0, 2, 7]);
+  rec = addRun(rec, run({ mins: 5 })).rec;
+  assert.equal(Object.keys(rec.best).length, 2, 'durations keep separate records');
+  for (let i = 0; i < 80; i++) rec = addRun(rec, run({})).rec;
+  assert.equal(rec.history.length, HISTORY, 'history is bounded');
+
+  // training: no clock until the racer ends it
+  const tr = newVs('me', 4, true);
+  tr.untimed = true;
+  vsJoin(tr, 'me', 'Me', {});
+  send(tr, 'me', { t: 'start' });
+  run2(tr, 13 + 600);
+  assert.equal(tr.phase, 'brew');
+  assert.ok(send(tr, 'me', { t: 'end' }));
+  assert.equal(tr.phase, 'done');
+  assert.equal(send(m, a, { t: 'end' }), false, 'only practice can call time');
+  log('practice records ok');
+}
+function run2(s: VsState, secs: number) { for (let t = 0; t < secs - 1e-9; t += 0.2) vsStep(s, 0.2); }
 console.log('vs ok');

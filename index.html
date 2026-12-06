@@ -35,14 +35,6 @@
       </div>
     </div>
     <div id="toasts"></div>
-    <div id="book" class="book hidden" role="dialog" aria-label="Recipe book">
-      <div id="book-pages" class="pages"></div>
-      <div class="book-nav">
-        <button id="book-prev" class="mini" aria-label="Previous page">◀ Prev</button>
-        <button id="book-close" class="mini" aria-label="Close book">Close</button>
-        <button id="book-next" class="mini" aria-label="Next page">Next ▶</button>
-      </div>
-    </div>
     <div id="settings" class="help settings panel hidden" role="dialog" aria-label="Settings">
       <div class="help-head"><h2>Settings</h2><button id="settings-close" class="mini" aria-label="Close settings">✕</button></div>
       <p class="tip">Only on this device. Everyone else keeps their own sky.</p>
@@ -98,6 +90,16 @@
     </div>
   </div>
 
+  <!-- the recipe book serves both modes, so it lives outside either HUD -->
+  <div id="book" class="book hidden" role="dialog" aria-label="Recipe book">
+    <div id="book-pages" class="pages"></div>
+    <div class="book-nav">
+      <button id="book-prev" class="mini" aria-label="Previous page">◀ Prev</button>
+      <button id="book-close" class="mini" aria-label="Close book">Close</button>
+      <button id="book-next" class="mini" aria-label="Next page">Next ▶</button>
+    </div>
+  </div>
+
   <div id="lobby" class="overlay">
     <div class="card panel">
       <h1>Gracefully Made</h1>
@@ -105,7 +107,7 @@
       <div class="modes">
         <button id="mode-solo" class="btn primary">Singleplayer<small>your own café, saved on this device</small></button>
         <button id="mode-multi" class="btn">Multiplayer<small>run a café with a friend</small></button>
-        <button class="btn" disabled>VS<small>coming soon</small></button>
+        <button id="mode-vs" class="btn">Barista VS<small>a timed coffee race for 2–4, or practise solo</small></button>
       </div>
       <div class="lobby-grid">
         <canvas id="preview" width="160" height="160"></canvas>
@@ -130,7 +132,95 @@
         <input id="code" placeholder="CODE" maxlength="6" autocomplete="off" />
         <button id="join" class="btn">Join</button>
       </div>
+      <div class="actions vs-only">
+        <button id="back-vs" class="btn back">Back</button>
+        <button id="vs-practice" class="btn">Practice</button>
+        <button id="vs-host" class="btn primary">Host a match</button>
+        <span class="or">or</span>
+        <input id="vs-code" class="code" placeholder="CODE" maxlength="6" autocomplete="off" aria-label="VS room code" />
+        <button id="vs-join" class="btn">Join</button>
+      </div>
       <p id="lobby-err" class="err"></p>
+    </div>
+  </div>
+
+  <div id="vs" class="hidden">
+    <div id="vs-hud">
+      <div id="vs-timer" class="vs-timer panel" aria-live="off"><b>2:00</b><small>Prep</small></div>
+      <div id="vs-tickets" class="vs-tickets panel" aria-label="Your tickets"></div>
+      <div id="vs-standings" class="vs-standings panel" aria-label="Standings"></div>
+      <div id="vs-banner" class="vs-banner hidden" aria-live="assertive"></div>
+      <div id="vs-prompt" class="prompt hidden"></div>
+      <div id="vs-chat" class="vs-chat panel hidden" role="menu" aria-label="Emotes and messages"></div>
+      <div class="dock">
+        <div class="dock-side">
+          <button id="vs-book-btn" class="dock-btn" title="Recipe book (B)" aria-label="Recipe book">📖<kbd>B</kbd></button>
+          <button id="vs-hint-btn" class="dock-btn" title="Hints (H)" aria-label="Hints">💡<kbd>H</kbd></button>
+        </div>
+        <div id="vs-hotbar" class="hotbar" role="toolbar" aria-label="Inventory"></div>
+        <div class="dock-side">
+          <button id="vs-view-btn" class="dock-btn" title="Whole arena (Tab)" aria-label="Toggle whole-arena view">🔭<kbd>⇥</kbd></button>
+          <button id="vs-chat-btn" class="dock-btn" title="Emotes &amp; messages (Q)" aria-label="Emotes and messages">💬<kbd>Q</kbd></button>
+          <button id="vs-end-btn" class="dock-btn hidden" title="End training" aria-label="End training">🏁</button>
+        </div>
+      </div>
+      <span id="vs-status" class="vs-status"></span>
+    </div>
+
+    <div id="vs-lobby" class="overlay">
+      <div class="card panel vs-card">
+        <div class="vs-head">
+          <div><h1>Barista VS</h1><p class="sub" id="vs-sub">Same bar, same menu, three tickets each. Most drinks served wins.</p></div>
+          <div class="vs-room" id="vs-room"><small>Room</small><b id="vs-room-code">—</b><button id="vs-copy" class="mini">Copy invite link</button></div>
+        </div>
+        <div class="vs-cols">
+          <div>
+            <h3>Baristas <small id="vs-count"></small></h3>
+            <ul id="vs-racers" class="vs-racers"></ul>
+            <div class="vs-prefs">
+              <label><input type="checkbox" id="vs-sfx" /> Sound effects</label>
+              <label><input type="checkbox" id="vs-motion" /> Reduce motion</label>
+              <label><input type="checkbox" id="vs-hints" /> Hints</label>
+            </div>
+          </div>
+          <div id="vs-settings" class="vs-settings">
+            <div class="vs-opt practice-only"><span>Mode</span><div class="chips" data-cfg="mode"></div></div>
+            <div class="vs-opt"><span>Length</span><div class="chips" data-cfg="mins"></div></div>
+            <div class="vs-opt"><span>Menu</span><div class="chips" data-cfg="preset"></div></div>
+            <div class="vs-opt vs-pool hidden"><span></span><div class="chips" data-cfg="pool"></div></div>
+            <div class="vs-opt multi-only"><span>Series</span><div class="chips" data-cfg="bestOf"></div></div>
+            <div class="vs-opt"><span>Season</span><div class="chips" data-cfg="season"></div></div>
+            <div class="vs-opt multi-only"><span>Seats</span><div class="chips" data-cfg="cap"></div></div>
+            <div class="vs-opt practice-only"><span>Code</span><input id="vs-challenge" class="code wide" placeholder="R1-2-…" maxlength="24" autocomplete="off" aria-label="Challenge code" /><button id="vs-challenge-go" class="mini">Play</button></div>
+            <p id="vs-records" class="vs-records practice-only"></p>
+          </div>
+        </div>
+        <p id="vs-err" class="err"></p>
+        <div class="actions">
+          <button id="vs-leave" class="btn back">Main menu</button>
+          <span class="grow"></span>
+          <button id="vs-ready" class="btn multi-only">I'm ready</button>
+          <button id="vs-start" class="btn primary">Start</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="vs-podium" class="overlay hidden">
+      <div class="card panel vs-podium">
+        <h1 id="vs-podium-title">Time!</h1>
+        <p class="sub" id="vs-podium-sub"></p>
+        <canvas id="vs-podium-art" width="480" height="200"></canvas>
+        <div id="vs-awards" class="vs-awards"></div>
+        <table id="vs-stats" class="vs-stats"></table>
+        <p id="vs-podium-note" class="vs-records"></p>
+        <div class="actions">
+          <button id="vs-podium-leave" class="btn back">Main menu</button>
+          <button id="vs-podium-lobby" class="btn">Settings</button>
+          <span class="grow"></span>
+          <button id="vs-podium-ready" class="btn multi-only">Ready for a rematch</button>
+          <button id="vs-podium-next" class="btn primary">Rematch</button>
+        </div>
+      </div>
     </div>
   </div>
 

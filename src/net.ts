@@ -1,7 +1,7 @@
 import type { ClientMsg, ServerMsg } from '../shared/state.ts';
 
-/** Keeps one socket to the room open, re-sending `hello` after every reconnect. */
-export function connect(code: string, hello: () => ClientMsg, onMsg: (m: ServerMsg) => void, onStatus: (s: string) => void) {
+/** Keeps one socket to the room open, re-sending `hello` after every reconnect. `code` may carry a namespace: `vs/ABCD` reaches a Barista VS room. */
+export function connect<C = ClientMsg, S = ServerMsg>(code: string, hello: () => C, onMsg: (m: S) => void, onStatus: (s: string) => void) {
   let ws: WebSocket;
   let retry = 500;
   let stopped = false;
@@ -20,5 +20,5 @@ export function connect(code: string, hello: () => ClientMsg, onMsg: (m: ServerM
   };
   open();
 
-  return (m: ClientMsg) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
+  return (m: C) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
 }

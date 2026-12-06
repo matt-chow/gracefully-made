@@ -147,6 +147,7 @@ export const DRIFT = 3;
  *  nothing reacts to the score. */
 export function streams(seed: number, pool: string[], ids: string[], mins: number): Record<string, string[]> {
   const r = rng(seed), w = WORK();
+  pool = Object.keys(DRINKS).filter((d) => pool.includes(d)); // menu order, so a pool's order never changes the tickets
   const tiers = ([1, 2, 3] as const).map((t) => pool.filter((d) => tier(d) === t));
   const mix = MIX[mins] ?? MIX[3];
   const fastest = Math.min(...pool.map((d) => w[d]));
@@ -203,6 +204,8 @@ export interface VsState {
   v: 1; rules: number; mode: 'vs';
   /** Local practice: one racer, no ready checks, no pause. */
   practice?: boolean;
+  /** Recipe training: practice with no clock; the racer ends it. */
+  untimed?: boolean;
   phase: Phase;
   /** Seconds left in the current phase (brew: of the round). */
   left: number;
@@ -348,10 +351,10 @@ export function vsStep(s: VsState, dt: number) {
     return;
   }
   if (s.phase === 'brew') {
-    const t = Math.min(dt, s.left); // the round ends exactly at the deadline: no machine runs past it
+    const t = s.untimed ? dt : Math.min(dt, s.left); // the round ends exactly at the deadline: no machine runs past it
     s.clock += t;
     for (const id of s.roster) { const c = s.racers[id].cafe; stepStations(c, t); c.time = s.clock; }
-    if ((s.left -= t) <= 1e-9) finish(s);
+    if (!s.untimed && (s.left -= t) <= 1e-9) finish(s);
     return;
   }
   if ((s.left -= dt) > 1e-9) return;
@@ -373,7 +376,8 @@ export type VsMsg =
   | { t: 'use'; r: number; q: number }
   | { t: 'addon'; k: string; r: number; q: number }
   | { t: 'slot'; i: number }
-  | { t: 'emote'; k: string };
+  | { t: 'emote'; k: string }
+  | { t: 'end' };
 
 export type VsServerMsg =
   | { t: 'welcome'; id: string; s: VsState }
@@ -430,6 +434,10 @@ export function vsAct(s: VsState, id: string, m: VsMsg, seen: Map<string, number
       if (r.cafe.vs!.done.length !== before) deal(s, id);
       return true;
     }
+    case 'end': // training has no clock: the racer calls time
+      if (!s.practice || s.phase !== 'brew') return false;
+      finish(s);
+      return true;
     default:
       return false;
   }

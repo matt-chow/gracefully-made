@@ -9,8 +9,8 @@
     "run_worker_first": ["/ws/*"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "CAFE_ROOM", "class_name": "CafeRoom" }]
+    "bindings": [{ "name": "CAFE_ROOM", "class_name": "CafeRoom" }, { "name": "VS_ROOM", "class_name": "VsRoom" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CafeRoom"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CafeRoom"] }, { "tag": "v2", "new_sqlite_classes": ["VsRoom"] }],
   "observability": { "enabled": true }
 }

@@ -56,7 +56,8 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .modes small { font-size: 13px; font-weight: 400; opacity: .85; }
 /* the card shows the mode picker until a mode is chosen, then the customizer with that mode's buttons */
 #lobby .card:not([data-mode]) :is(.lobby-grid, .actions), #lobby .card[data-mode] .modes,
-#lobby .card[data-mode="solo"] .multi-only, #lobby .card[data-mode="multi"] .solo-only { display: none; }
+#lobby .card[data-mode="solo"] .multi-only, #lobby .card[data-mode="multi"] .solo-only,
+#lobby .card:not([data-mode="vs"]) .vs-only, #lobby .card[data-mode="vs"] :is(.solo-only, .multi-only) { display: none; }
 @media (max-width: 520px) { .lobby-grid { grid-template-columns: 1fr; justify-items: center; } }
 
 /* HUD */
@@ -183,3 +184,78 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .settings label.row { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .settings input[type=range], .settings select { display: block; width: 100%; margin-top: 4px; font: inherit; }
 .settings output { float: right; font-variant-numeric: tabular-nums; }
+
+/* ───────── Barista VS ───────── */
+.code { font: inherit; border: 3px solid var(--ink); border-radius: 8px; padding: 6px 8px; background: #fffaf0; flex: 0 0 90px; width: 90px; text-transform: uppercase; text-align: center; letter-spacing: 2px; }
+.code.wide { flex: 1; width: auto; min-width: 0; letter-spacing: 1px; padding: 2px 6px; font-size: 14px; }
+.grow { flex: 1; }
+#vs-hud { position: fixed; inset: 0; pointer-events: none; }
+#vs-hud > * { pointer-events: auto; }
+#vs[data-phase="lobby"] #vs-hud { display: none; }
+.vs-card { width: min(780px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.vs-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.vs-room { display: grid; justify-items: center; gap: 2px; padding: 6px 12px; background: var(--cream-2); border: 3px solid var(--ink); border-radius: 10px; }
+.vs-room b { font-size: 26px; letter-spacing: 4px; color: var(--brick); }
+.vs-room small { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; opacity: .8; }
+.vs-cols { display: grid; grid-template-columns: 220px 1fr; gap: 18px; margin-top: 6px; }
+.vs-cols h3 { margin: 0 0 6px; font-size: 16px; }
+.vs-racers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.vs-racers li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #fffaf0; border: 2px solid var(--ink); border-radius: 8px; font-weight: 600; }
+.vs-racers li.empty { opacity: .55; border-style: dashed; font-weight: 400; }
+.vs-racers li .tag { margin-left: auto; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 6px; background: var(--cream-2); }
+.vs-racers li .tag.ok { background: var(--moss); color: var(--cream); }
+.vs-racers li .tag.off { background: #6b5a50; color: var(--cream); }
+.vs-prefs { display: grid; gap: 4px; margin-top: 12px; font-size: 14px; }
+.vs-opt { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.vs-opt > span { width: 56px; flex: none; font-size: 14px; font-weight: 600; }
+.vs-settings .chips button[disabled] { opacity: .55; cursor: default; }
+.vs-settings .chips button.on[disabled] { opacity: 1; }
+.vs-pool .chips button { font-size: 12px; }
+.vs-records { font-size: 13px; margin: 6px 0 0; opacity: .9; min-height: 1em; }
+#vs:not([data-practice]) .practice-only, #vs[data-practice] .multi-only { display: none !important; }
+
+.vs-timer { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: grid; justify-items: center; padding: 2px 18px 4px; min-width: 120px; }
+.vs-timer b { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+.vs-timer small { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: .85; }
+.vs-timer.hurry b { color: #ff9a7a; }
+.vs-timer.hurry:not(.calm) { animation: vs-pulse 1s ease-in-out infinite; }
+@keyframes vs-pulse { 50% { transform: translateX(-50%) scale(1.06); } }
+.vs-tickets { position: absolute; left: 10px; top: 10px; width: 230px; padding: 8px; display: grid; gap: 6px; }
+.vs-tickets h4, .vs-standings h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: .8; }
+.vs-ticket { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; padding: 3px 6px; background: rgba(15, 14, 28, .35); border-radius: 4px; }
+.vs-ticket:first-of-type { box-shadow: inset 3px 0 0 #f7cf71; }
+.vs-ticket canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+.vs-ticket b { font-size: 15px; display: block; line-height: 1.1; }
+.vs-ticket small { font-size: 12px; opacity: .8; }
+.vs-ticket .pts { font-weight: 700; color: #f7cf71; font-size: 13px; }
+.vs-ticket.new:not(.calm) { animation: vs-in .35s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes vs-in { from { transform: translateX(-24px); opacity: 0; } }
+.vs-hint { font-size: 12.5px; line-height: 1.35; background: rgba(255, 255, 255, .07); border-radius: 4px; padding: 4px 8px; }
+.vs-hint b { color: #f7cf71; }
+.vs-hint ol { margin: 2px 0 0; padding-left: 18px; }
+.vs-standings { position: absolute; right: 10px; top: 10px; width: 220px; padding: 8px; display: grid; gap: 4px; }
+.vs-row { display: grid; grid-template-columns: 26px 1fr auto auto; gap: 6px; align-items: center; font-size: 14px; padding: 2px 4px; border-radius: 6px; }
+.vs-row.me { background: rgba(247, 207, 113, .16); box-shadow: inset 3px 0 0 #f7cf71; }
+.vs-row .pl { font-weight: 700; }
+.vs-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-row .away { opacity: .6; font-size: 11px; }
+.vs-banner { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font-size: 64px; font-weight: 700; color: var(--cream); text-shadow: 4px 4px 0 var(--ink); text-align: center; pointer-events: none !important; white-space: nowrap; }
+.vs-banner small { display: block; font-size: 20px; text-shadow: 2px 2px 0 var(--ink); }
+.vs-banner.pop:not(.calm) { animation: vs-pop .5s cubic-bezier(.2, .9, .3, 1.4); }
+@keyframes vs-pop { from { transform: translate(-50%, -50%) scale(.5); opacity: 0; } }
+.vs-chat { position: absolute; right: 10px; bottom: 90px; padding: 8px; display: grid; gap: 6px; width: 200px; }
+.vs-chat .row2 { display: flex; gap: 4px; flex-wrap: wrap; }
+.vs-chat button { font-size: 13px; }
+.vs-chat .emo { font-size: 20px; padding: 0 6px; }
+.vs-status { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); color: #f7cf71; font-weight: 600; text-shadow: 1px 1px 0 var(--ink); }
+.vs-podium { width: min(640px, 100%); max-height: calc(100vh - 32px); overflow: auto; text-align: center; }
+.vs-podium canvas { width: 100%; max-width: 480px; aspect-ratio: 12 / 5; image-rendering: pixelated; background: #2a1f1a; border: 3px solid var(--ink); border-radius: 10px; }
+.vs-awards { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.vs-awards span { background: var(--cream-2); border: 2px solid var(--ink); border-radius: 999px; padding: 1px 10px; font-size: 13px; }
+.vs-stats { width: 100%; border-collapse: collapse; font-size: 14px; }
+.vs-stats th { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: .75; }
+.vs-stats td, .vs-stats th { padding: 3px 6px; border-bottom: 2px dashed var(--cream-2); }
+.vs-stats tr.me td { font-weight: 700; }
+@media (max-width: 700px) { .vs-cols { grid-template-columns: 1fr; } .vs-tickets, .vs-standings { width: 170px; } .vs-standings { top: 80px; } }
+
+#book { z-index: 5; }
