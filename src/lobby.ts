@@ -1,5 +1,6 @@
 import { FITS, HAIR_STYLES, HAIRS, PANTS, randomLook, ROOM_RE, SHIRTS, SKINS, type Look } from '../shared/state.ts';
 import { CharacterSpriteRenderer } from './sprites.ts';
+import { CAP_DEFAULT, CAP_MAX, CAP_MIN } from '../shared/sim.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -9,8 +10,39 @@ function stored<T>(k: string, d: T): T {
   try { return JSON.parse(localStorage.getItem(k) ?? '') ?? d; } catch { return d; }
 }
 
-/** Shows the lobby until the player creates or joins a room. */
-export function lobby(): Promise<{ code: string; name: string; look: Look; solo: boolean; vs: boolean }> {
+/** Multiplayer cafés this device has been in, newest first. Local only: no accounts. */
+const ROOMS = 'gm.rooms', ROOMS_KEPT = 12;
+type Room = { code: string; at: number };
+const rooms = (): Room[] => stored<Room[]>(ROOMS, []).filter((r) => ROOM_RE.test(r?.code ?? ''));
+export function rememberRoom(code: string) {
+  localStorage.setItem(ROOMS, JSON.stringify([{ code, at: Date.now() }, ...rooms().filter((r) => r.code !== code)].slice(0, ROOMS_KEPT)));
+}
+const ago = (ms: number) => {
+  const m = Math.round(ms / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+};
+
+/** The server list: one row per remembered café, with who's in right now asked of the room itself. */
+function renderServers(join: (code: string) => void) {
+  const list = $('servers'), all = rooms();
+  $('servers-empty').hidden = all.length > 0;
+  list.replaceChildren(...all.map(({ code, at }) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<b class="server-code"></b><span class="server-meta"><span class="live">checking…</span> · <span class="when"></span></span><button class="btn server-join">Join</button><button class="server-forget" aria-label="Forget this café" title="Forget">✕</button>';
+    li.querySelector('b')!.textContent = code;
+    li.querySelector('.when')!.textContent = `joined ${ago(Date.now() - at)}`;
+    li.querySelector<HTMLButtonElement>('.server-join')!.onclick = () => join(code);
+    li.querySelector<HTMLButtonElement>('.server-forget')!.onclick = () => { localStorage.setItem(ROOMS, JSON.stringify(rooms().filter((r) => r.code !== code))); renderServers(join); };
+    const live = li.querySelector<HTMLElement>('.live')!;
+    fetch(`/ws/${code}?info`).then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((i: { online: number; cap: number }) => { live.textContent = `${i.online}/${i.cap} online`; li.classList.toggle('on', i.online > 0); })
+      .catch(() => (live.textContent = 'unreachable'));
+    return li;
+  }));
+}
+
+/** Shows the lobby until the player creates or joins a room. `cap` is only set when opening a new café. */
+export function lobby(): Promise<{ code: string; name: string; look: Look; solo: boolean; vs: boolean; cap?: number }> {
   const look: Look = { ...randomLook(), fit: 0, ...stored('gm.look', {}) };
   const name = $<HTMLInputElement>('name');
   const code = $<HTMLInputElement>('code');
@@ -23,6 +55,16 @@ export function lobby(): Promise<{ code: string; name: string; look: Look; solo:
   if (ROOM_RE.test(vsUrl)) { $<HTMLInputElement>('vs-code').value = vsUrl; pick('vs'); }
   $('mode-solo').onclick = () => pick('solo');
   $('mode-multi').onclick = () => pick('multi');
+  let cap = Math.min(CAP_MAX, Math.max(CAP_MIN, Number(stored('gm.cap', CAP_DEFAULT)) || CAP_DEFAULT));
+  const capChips = () => $('cap').replaceChildren(...Array.from({ length: CAP_MAX - CAP_MIN + 1 }, (_, i) => {
+    const b = document.createElement('button'), n = CAP_MIN + i;
+    b.textContent = String(n);
+    b.classList.toggle('on', n === cap);
+    b.setAttribute('aria-pressed', String(n === cap));
+    b.onclick = () => { cap = n; localStorage.setItem('gm.cap', String(n)); capChips(); };
+    return b;
+  }));
+  capChips();
   $('mode-vs').onclick = () => pick('vs');
   $('back-solo').onclick = $('back-multi').onclick = $('back-vs').onclick = () => pick();
 
@@ -60,17 +102,19 @@ export function lobby(): Promise<{ code: string; name: string; look: Look; solo:
   raf = requestAnimationFrame(preview);
 
   return new Promise((done) => {
-    const go = (c: string, solo = false, vs = false) => {
+    const go = (c: string, solo = false, vs = false, fresh = false) => {
       if (!solo && !ROOM_RE.test(c)) { $('lobby-err').textContent = 'Room codes are 4–6 letters or numbers.'; return; }
       localStorage.setItem('gm.look', JSON.stringify(look));
       localStorage.setItem('gm.name', JSON.stringify(name.value));
       cancelAnimationFrame(raf);
       $('lobby').classList.add('hidden');
       history.replaceState(null, '', solo ? location.pathname : `?${vs ? 'vs' : 'room'}=${c}`);
-      done({ code: c, name: name.value, look, solo, vs });
+      if (!solo && !vs) rememberRoom(c);
+      done({ code: c, name: name.value, look, solo, vs, cap: fresh ? cap : undefined });
     };
     $('play-solo').onclick = () => go('SOLO', true);
-    $('create').onclick = () => go(newCode());
+    $('create').onclick = () => go(newCode(), false, false, true);
+    renderServers((c) => go(c));
     $('join').onclick = () => go(code.value.trim().toUpperCase());
     code.onkeydown = (e) => { if (e.key === 'Enter') go(code.value.trim().toUpperCase()); };
     const vsCode = $<HTMLInputElement>('vs-code');

@@ -87,6 +87,8 @@ export interface State {
   workers: Worker[];
   spawnT: number;
   nextId: number;
+  /** Baristas this room seats, set by whoever opened it (see capOf in sim.ts). */
+  cap?: number;
   /** The `TEST` room: endless money and stock for trying things out. */
   test?: boolean;
   /** Barista VS: this State is one racer's bar (see shared/vs.ts). Tickets stand in for guests. */
@@ -178,7 +180,7 @@ export const isNum = (n: unknown): n is number => typeof n === 'number' && Numbe
 
 // Wire protocol
 export type ClientMsg =
-  | { t: 'hello'; id: string; name: string; look: Look }
+  | { t: 'hello'; id: string; name: string; look: Look; cap?: number } // cap: only honoured when opening a brand-new room
   | { t: 'pos'; x: number; y: number; zone: ZoneId; dir: Dir; moving: boolean }
   | { t: 'use' }
   | { t: 'addon'; k: string }
@@ -202,4 +204,4 @@ export type ServerMsg =
   | { t: 'p'; id: string; x: number; y: number; zone: ZoneId; dir: Dir; moving: boolean }
   | { t: 'toast'; msg: string }
   | { t: 'emote'; id: string; k: string }
-  | { t: 'full' };
+  | { t: 'full'; cap?: number };

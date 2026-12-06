@@ -84,7 +84,7 @@ function onMsg(m: ServerMsg) {
   else if (m.t === 'emote') emotes.set(m.id, { k: m.k, at: performance.now() });
   else if (m.t === 'full') {
     $('lobby').classList.remove('hidden');
-    $('lobby-err').textContent = 'That café already has two baristas. Try another code.';
+    $('lobby-err').textContent = 'That café is full (' + (m.cap ?? 2) + ' baristas). Try another code.';
   }
 }
 
@@ -542,7 +542,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-lobby().then(({ code, name, look, solo, vs }) => {
+lobby().then(({ code, name, look, solo, vs, cap }) => {
   if (vs) { vsMode = true; return void import('./vsGame.ts').then((m) => m.startVs({ code, name, look, solo })); }
   $('room-code').textContent = code;
   document.querySelector('.stat.room')!.classList.toggle('hidden', solo);
@@ -565,7 +565,7 @@ lobby().then(({ code, name, look, solo, vs }) => {
   $('reset-btn').onclick = () => {
     if (confirm(`Reset this café${solo ? '' : ' for everyone'}? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.`)) send({ t: 'reset' });
   };
-  const hello = (): ClientMsg => ({ t: 'hello', id: myId, name, look });
+  const hello = (): ClientMsg => ({ t: 'hello', id: myId, name, look, cap });
   send = solo ? connectSolo(hello, onMsg) : connect(code, hello, onMsg, (s) => ($('status').textContent = s));
   requestAnimationFrame(frame);
 });

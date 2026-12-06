@@ -6,7 +6,10 @@ import { stepWorkers } from './workers.ts';
 import { CAFE_DOOR_X, FRONT_Y, STRAY_SPOTS } from './townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
-export const MAX_PLAYERS = 2;
+/** How many baristas a café room seats: the host picks when opening it; rooms from before the choice keep 2.
+ *  shortcut: capped at 5 until seating and guest pacing are tuned for bigger crews; raise CAP_MAX then. */
+export const CAP_MIN = 2, CAP_MAX = 5, CAP_DEFAULT = 2;
+export const capOf = (s: Pick<State, 'cap'>) => Math.min(CAP_MAX, Math.max(CAP_MIN, Math.round(Number.isFinite(s.cap) ? s.cap! : CAP_DEFAULT)));
 import { SLOTS } from './cafe.ts';
 export { SLOTS };
 const GUEST_SPEED = 1.8;
@@ -28,6 +31,7 @@ export function join(s: State, id: string, name: unknown, look: unknown) {
 export function reset(old: State): State {
   const s = newState();
   s.test = old.test;
+  s.cap = old.cap;
   for (const [id, p] of Object.entries(old.players)) {
     join(s, id, p.name, p.look);
     s.players[id].online = p.online;

@@ -464,3 +464,16 @@ console.log('facade ok');
   for (const z of Object.keys(ZONES) as (keyof typeof ZONES)[]) for (const w of Object.keys(ZONES) as (keyof typeof ZONES)[]) assert.ok(Number.isFinite(towards(z, w, 1, 1).x));
 }
 console.log('pointer ok');
+
+{ // room size: the host's pick is clamped to the allowed range; old rooms (no cap) seat 2; a reset keeps it
+  const { capOf, CAP_MIN, CAP_MAX } = await import('../shared/sim.ts');
+  assert.equal(capOf({}), 2);
+  assert.equal(capOf({ cap: 4 }), 4);
+  assert.equal(capOf({ cap: 99 }), CAP_MAX);
+  assert.equal(capOf({ cap: -3 }), CAP_MIN);
+  assert.equal(capOf({ cap: NaN }), 2);
+  assert.equal(capOf(loadState(JSON.parse(JSON.stringify({ ...newState(), cap: 5 })))), 5, 'cap survives a save/load');
+  const s = newState(); s.cap = 4;
+  assert.equal(reset(s).cap, 4, 'a reset keeps the room size');
+}
+console.log('cap ok');
