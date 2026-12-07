@@ -4,6 +4,7 @@ import { cleanerRole } from '../shared/workers.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
+import { a11y } from './a11y.ts';
 import { band, CharacterSpriteRenderer, env, icon, iconFor, prop, slab, type Act } from './sprites.ts';
 
 /** A player standing at a station that's running works it with their hands. */
@@ -133,6 +134,11 @@ function station(c: Ctx, kind: string, st: Station, x: number, y: number, w: num
   if (kind === 'grinder' && st.ready) portafilter(c, cx, sy + 2);
   if (kind === 'espresso') {
     c.beginPath(); c.arc(cx, sy - 20, 3, 0, 7); c.fillStyle = st.n === 2 ? '#7bd36a' : st.n === 1 ? '#e0a43a' : '#c8553d'; c.fill(); c.stroke();
+    // shape as well as colour (colour-blind safe): full = plain, one shot left = a bar, empty = a cross
+    c.beginPath();
+    if (st.n === 1) { c.moveTo(cx - 2, sy - 20); c.lineTo(cx + 2, sy - 20); }
+    if (st.n === 0) { c.moveTo(cx - 2, sy - 22); c.lineTo(cx + 2, sy - 18); c.moveTo(cx + 2, sy - 22); c.lineTo(cx - 2, sy - 18); }
+    c.stroke();
   }
   if (st.cup) drawCup(c, kind === 'espresso' ? cx - 11 : cx - 8, sy, st.cup);
   if (kind === 'sink') for (let i = 0; i < Math.min(st.n, 6); i++) mug(c, x + 12 + (i % 3) * 10, sy - 2 - Math.floor(i / 3) * 6);
@@ -173,6 +179,7 @@ function timer(c: Ctx, st: Station, x: number, y: number, t: number, kind: strin
 }
 
 function steam(c: Ctx, x: number, y: number, t: number) {
+  if (a11y.calm) t = 0.2; // reduce motion: a still puff
   c.fillStyle = 'rgba(255,255,255,.7)';
   for (let i = 0; i < 3; i++) {
     const k = (t * 1.5 + i / 3) % 1;
@@ -181,6 +188,7 @@ function steam(c: Ctx, x: number, y: number, t: number) {
 }
 
 function bubbles(c: Ctx, x: number, y: number, t: number) {
+  if (a11y.calm) t = 0.2;
   c.strokeStyle = 'rgba(255,255,255,.9)';
   c.lineWidth = 1;
   for (let i = 0; i < 4; i++) { const k = (t + i / 4) % 1; c.beginPath(); c.arc(x - 10 + i * 7, y - k * 10, 2, 0, 7); c.stroke(); }

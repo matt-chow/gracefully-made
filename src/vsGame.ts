@@ -11,6 +11,7 @@ import {
 import { addRun, challengeCode, emptyRecords, parseChallenge, poolKey, recordKey, runFrom, type Records, type RunMode } from '../shared/vsPractice.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, steps, turn } from './book.ts';
 import { initPause, pauseOpen, togglePause } from './pause.ts';
+import { a11y, announce, held, isUse, setPref } from './a11y.ts';
 import { actAt, cafeProps, drawCup, drawIcon, lookFor } from './cafeView.ts';
 import { label, T } from './draw.ts';
 import { connect } from './net.ts';
@@ -30,6 +31,8 @@ const ord = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 1
 // ───────── prefs and records (this device only) ─────────
 const PREFS = 'gm.vs.prefs', RECORDS = 'gm.vs.records';
 const prefs: { sfx: boolean; calm: boolean; hints: boolean } = { sfx: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, hints: true, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') };
+// reduced motion is one setting for the whole game (src/a11y.ts); the VS checkbox is another way to flip it
+Object.defineProperty(prefs, 'calm', { get: () => a11y.calm, set: (v: boolean) => setPref('calm', v), enumerable: true });
 const savePrefs = () => localStorage.setItem(PREFS, JSON.stringify(prefs));
 const loadRecords = (): Records => { try { const r = JSON.parse(localStorage.getItem(RECORDS) ?? 'null'); return r?.v === 1 ? r : emptyRecords(); } catch { return emptyRecords(); } };
 
@@ -109,6 +112,7 @@ export function startVs(o: { code: string; name: string; look: Look; solo: boole
   } else {
     const hello = (): VsMsg => ({ t: 'hello', id: myId, name: o.name, look: o.look });
     send = connect<VsMsg, VsServerMsg>(`vs/${o.code}`, hello, onMsg, (s) => (html('vs-status', s), html('vs-err', s)));
+    takeSeat = () => { html('vs-err', ''); send(hello()); }; // a spectator asks again: the room seats them if there's room now
   }
   requestAnimationFrame(frame);
 }
@@ -139,7 +143,7 @@ function onMsg(m: VsServerMsg) {
   if (m.t === 'welcome' || m.t === 's') onState(m.s);
   else if (m.t === 'p') { const r = remotes.get(m.id); remotes.set(m.id, { x: r?.x ?? m.x, y: r?.y ?? m.y, tx: m.x, ty: m.y, dir: m.dir, moving: m.moving }); }
   else if (m.t === 'emote') { if (m.id !== myId) bubbles.set(m.id, { k: m.k, at: performance.now() }); }
-  else if (m.t === 'full') { html('vs-err', esc(m.msg)); $('vs-start').toggleAttribute('disabled', true); }
+  else if (m.t === 'full') { html('vs-err', `${esc(m.msg)} You're watching for now.`); toast('Room full: watching for now'); }
   else if (m.t === 'err') toast(m.msg);
 }
 
@@ -168,6 +172,8 @@ function onState(s: VsState) {
     const a = was.racers[myId]?.cafe, b = s.racers[myId]?.cafe;
     if (a?.vs && b?.vs) {
       if (b.vs.done.length > a.vs.done.length) sfx.serve();
+      const had = new Set(a.vs.tickets.map((t) => t.id)), fresh = b.vs.tickets.filter((t) => !had.has(t.id));
+      if (fresh.length) announce(`New ticket: ${fresh.map((t) => DRINKS[t.drink].name).join(', ')}`);
       if (b.vs.discards > a.vs.discards) sfx.bin();
       for (const k of Object.keys(b.st) as (keyof State['st'])[]) {
         const x = a.st[k], y = b.st[k];
@@ -231,7 +237,7 @@ function onKey(e: KeyboardEvent) {
   const em = VS_EMOTES['zxcvf'.indexOf(k)];
   if (em && !keys.has(k) && k.length === 1) emote(em);
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
-  if (!keys.has(k) && (k === 'e' || k === ' ')) { e.preventDefault(); act({ t: 'use', r: 0, q: 0 }); }
+  if (!keys.has(k) && isUse(k)) { e.preventDefault(); act({ t: 'use', r: 0, q: 0 }); }
   const n = +(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0);
   const bar = myRacer()?.cafe;
   const addon = bar && n && e.shiftKey ? hotkey(me, n) : undefined;
@@ -242,16 +248,19 @@ function onKey(e: KeyboardEvent) {
 
 function update(dt: number) {
   sendT = Math.max(0, sendT - dt);
-  if (!canMove()) { me.moving = false; return; }
+  if (!canMove()) { me.moving = false; goal = null; return; }
   let dx = 0, dy = 0;
-  if (keys.has('arrowleft') || keys.has('a')) dx--;
-  if (keys.has('arrowright') || keys.has('d')) dx++;
-  if (keys.has('arrowup') || keys.has('w')) dy--;
-  if (keys.has('arrowdown') || keys.has('s')) dy++;
+  if (held(keys, 'left')) dx--;
+  if (held(keys, 'right')) dx++;
+  if (held(keys, 'up')) dy--;
+  if (held(keys, 'down')) dy++;
+  if (dx || dy || pauseOpen() || (goal && Math.hypot(goal.x - me.x, goal.y - me.y) < 0.15)) goal = null;
+  else if (goal) { dx = goal.x - me.x; dy = goal.y - me.y; }
   me.moving = !!(dx || dy);
   if (me.moving) {
-    const l = Math.hypot(dx, dy), step = (PLAYER_SPEED * dt) / l;
+    const l = Math.hypot(dx, dy), step = Math.min(PLAYER_SPEED * dt, goal ? l : Infinity) / l, from = { x: me.x, y: me.y };
     Object.assign(me, move(BAR_ZONE, BAR_ZONE.solids, me.x, me.y, dx * step, dy * step));
+    if (goal && Math.hypot(me.x - from.x, me.y - from.y) < PLAYER_SPEED * dt * 0.2) goal = null; // blocked: stop
     me.dir = dx < 0 ? 1 : dx > 0 ? 2 : dy < 0 ? 3 : 0;
   }
   syncPos();
@@ -460,6 +469,10 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
+/** The close-up camera, for click-to-move (none in the whole-arena view). */
+let cam: { zoom: number; cx: number; cy: number; ox: number } | null = null;
+let goal: { x: number; y: number } | null = null;
+let takeSeat = () => {};
 function render(t: number) {
   const dpr = devicePixelRatio || 1, cw = innerWidth, ch = innerHeight;
   if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
@@ -485,6 +498,7 @@ function render(t: number) {
   }
   ctx.setTransform(zoom * dpr, 0, 0, zoom * dpr, -Math.round(cx * zoom * dpr), -Math.round(cy * zoom * dpr));
   ctx.imageSmoothingEnabled = false;
+  cam = whole ? null : { zoom, cx, cy, ox: myRacer()!.bar * BAR_W };
   drawArena(ctx, S, t);
 }
 
@@ -531,6 +545,7 @@ function ui() {
   $('vs').dataset.phase = s?.phase ?? 'lobby';
   $('vs').classList.toggle('calm', prefs.calm);
   if (!s) return;
+  $('vs-cancel-btn').classList.toggle('hidden', s.practice || s.host !== myId || (s.phase !== 'prep' && s.phase !== 'countdown'));
   const r = myRacer();
   const view = s.phase === 'lobby' || (s.phase === 'done' && showSettings) ? 'lobby' : s.phase === 'done' ? 'podium' : 'play';
   $('vs-lobby').classList.toggle('hidden', view !== 'lobby');
@@ -631,7 +646,7 @@ function lobbyUi(s: VsState) {
   $('vs-copy').classList.toggle('hidden', practice);
   html('vs-count', practice ? '' : `${ids.length}/${cfg.cap}`);
   html('vs-racers', ids.map((id) => {
-    const r = s.racers[id], tag = !r.online ? '<span class="tag off">away</span>' : id === s.host ? '<span class="tag">host</span>' : r.ready ? '<span class="tag ok">ready</span>' : '<span class="tag">not ready</span>';
+    const r = s.racers[id], tag = !r.online ? '<span class="tag off">away</span>' : id === s.host ? '<span class="tag">host</span>' : r.ready ? '<span class="tag ok">✓ ready</span>' : '<span class="tag">⏳ not ready</span>';
     return `<li>${esc(r.name)}${id === myId ? ' <small>(you)</small>' : ''}${practice ? '' : tag}</li>`;
   }).join('') + (practice ? '' : Array.from({ length: Math.max(0, cfg.cap - ids.length) }, () => '<li class="empty">Open seat</li>').join('')));
   chips('mode', [{ v: false, label: 'Timed' }, { v: true, label: 'Recipe training' }], (v) => v === training, true, (v) => { training = v as boolean; });
@@ -651,10 +666,14 @@ function lobbyUi(s: VsState) {
   start.textContent = practice ? 'Start' : host ? 'Start match' : 'Waiting for the host';
   start.disabled = !practice && (!host || !allReady);
   start.title = practice || allReady ? '' : others.length ? 'Everyone else needs to be ready' : 'Waiting for at least one more barista';
-  const ready = $<HTMLButtonElement>('vs-ready');
-  ready.classList.toggle('hidden', host || practice);
-  ready.textContent = myRacer()?.ready ? 'Not ready' : "I'm ready";
-  if (!practice) html('vs-sub', host ? (others.length ? (allReady ? 'Everyone is ready. Start when you like.' : 'Waiting for everyone to ready up.') : 'Share the code or link. 2–4 baristas can play.') : 'The host picks the rules. Ready up when you’re set.');
+  const ready = $<HTMLButtonElement>('vs-ready'), watching = !practice && !myRacer(), seat = open && ids.length < cfg.cap;
+  ready.classList.toggle('hidden', (host || practice) && !watching);
+  ready.textContent = watching ? (seat ? 'Take a seat' : 'Watching (no seat free)') : myRacer()?.ready ? 'Not ready' : "I'm ready";
+  ready.disabled = watching && !seat;
+  const waiting = others.filter((id) => !s.racers[id].ready).map((id) => esc(s.racers[id].name)).join(', ');
+  if (!practice) html('vs-sub', watching ? 'You’re watching. Take a seat when one opens.'
+    : host ? (others.length ? (allReady ? 'Everyone is ready. Start when you like.' : `Waiting for ${waiting} to ready up.`) : 'Share the code or link. 2–4 baristas can play.')
+    : myRacer()?.ready ? (waiting ? `Waiting for ${waiting}, then the host starts.` : 'Waiting for the host to start.') : 'The host picks the rules. Ready up when you’re set.');
   if (practice) {
     const rec = loadRecords(), b = rec.best[recordKey({ mode: training ? 'training' : 'practice', mins: cfg.mins, pool: poolKey(cfg.pool), rules: s.rules })];
     html('vs-records', b ? `Best here: ☕ ${b.served} served · ${b.points} pts · ${Math.round(b.accuracy * 100)}% accuracy${b.pace ? ` · ${b.pace.toFixed(1)} s a drink` : ''} · ${b.runs} run${b.runs > 1 ? 's' : ''}` : 'No runs with these settings yet.');
@@ -704,6 +723,10 @@ function podiumUi(s: VsState) {
   ready.classList.toggle('hidden', host || !over || s.practice);
   ready.textContent = myRacer()?.ready ? 'Not ready' : 'Ready for a rematch';
   $('vs-podium-lobby').classList.toggle('hidden', !over);
+  html('vs-rematch', !over || s.practice ? '' : s.roster.filter((id) => s.racers[id] && !s.racers[id].gone).map((id) => {
+    const x = s.racers[id];
+    return `${id === s.host ? '👑' : x.ready ? '✓' : '⏳'} ${esc(x.name)}`;
+  }).join(' · ') + (host ? '' : ' (👑 starts the rematch)'));
 }
 
 /** Podium blocks: tied places stand at the same height. Characters hop unless motion is reduced. */
@@ -768,8 +791,16 @@ function initUi(o: { code: string }) {
   $('vs-copy').onclick = () => navigator.clipboard.writeText(`${location.origin}${location.pathname}?vs=${o.code}`).then(() => toast('Invite link copied!'));
   const home = () => location.assign(location.pathname);
   $('vs-leave').onclick = $('vs-podium-leave').onclick = home;
-  initPause(practice ? 'Practice is still running: the clock keeps ticking.' : 'The race keeps going without you, so be quick.');
-  $('vs-ready').onclick = $('vs-podium-ready').onclick = () => send({ t: 'ready', on: !myRacer()?.ready });
+  initPause(practice ? 'Practice is still running: the clock keeps ticking.' : 'The race keeps going without you, so be quick.',
+    { help: () => openBook(myRacer()?.cafe.vs?.tickets[0]?.drink), invite: practice ? undefined : `${location.origin}${location.pathname}?vs=${o.code}` });
+  $('vs-pause-btn').onclick = () => { keys.clear(); togglePause(true); };
+  $('vs-cancel-btn').onclick = () => send({ t: 'cancel' });
+  canvas.addEventListener('pointerdown', (e) => { // click to walk there, in the close-up view
+    if (!cam || !canMove() || e.button !== 0) return;
+    goal = { x: (e.clientX / cam.zoom + cam.cx) / T - cam.ox, y: (e.clientY / cam.zoom + cam.cy) / T };
+  });
+  $('vs-ready').onclick = () => (myRacer() ? send({ t: 'ready', on: !myRacer()!.ready }) : takeSeat());
+  $('vs-podium-ready').onclick = () => send({ t: 'ready', on: !myRacer()?.ready });
   $('vs-start').onclick = () => { if (practice) startPractice(); else send({ t: 'start' }); };
   $('vs-podium-next').onclick = () => {
     if (practice) return startPractice();

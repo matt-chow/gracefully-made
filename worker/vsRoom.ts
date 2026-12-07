@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { newVs, QUICK_CHAT, VS_EMOTES, vsAct, vsJoin, vsLeave, vsStep, type VsMsg, type VsServerMsg, type VsState } from '../shared/vs.ts';
+import { newVs, QUICK_CHAT, VS_EMOTES, vsAct, vsInfo, vsJoin, vsLeave, vsStep, type VsMsg, type VsServerMsg, type VsState } from '../shared/vs.ts';
 
 const TICK_MS = 200;
 const SAVE_EVERY = 25; // ticks (~5s); phase changes save at once
@@ -30,7 +30,11 @@ export class VsRoom extends DurableObject {
     if (live.size) this.start();
   }
 
-  async fetch() {
+  async fetch(req: Request) {
+    if (new URL(req.url).searchParams.has('info')) {
+      const online = new Set(this.ctx.getWebSockets().filter((w) => w.readyState === WebSocket.OPEN).map(idOf).filter((i) => i && this.s.racers[i])).size;
+      return Response.json(vsInfo(this.s, online), { headers: { 'cache-control': 'no-store' } });
+    }
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
@@ -79,9 +83,11 @@ export class VsRoom extends DurableObject {
     this.advance();
     if (!this.s.host) this.s.host = m.id;
     const err = vsJoin(this.s, m.id, m.name, m.look);
-    if (err) {
+    if (err) { // full or mid-match: stay and watch; a hello sent again takes a seat once one opens
+      ws.serializeAttachment({ id: m.id });
       send(ws, { t: 'full', msg: err });
-      return ws.close(4000, 'room closed');
+      send(ws, { t: 'welcome', id: m.id, s: this.s });
+      return this.start();
     }
     ws.serializeAttachment({ id: m.id });
     this.seen.delete(m.id);

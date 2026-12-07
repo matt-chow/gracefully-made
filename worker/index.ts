@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { act, capOf, join, reset, step, type Fx } from '../shared/sim.ts';
-import { EMOTES, loadState, ROOM_RE, type ClientMsg, type ServerMsg, type State } from '../shared/state.ts';
+import { cleanTitle, EMOTES, loadState, ROOM_RE, type ClientMsg, type ServerMsg, type State } from '../shared/state.ts';
 import { tidyFurniture } from '../shared/shop.ts';
 import { VsRoom } from './vsRoom.ts';
 
@@ -18,7 +18,7 @@ export default {
     const m = new URL(req.url).pathname.match(/^\/ws\/(vs\/)?([A-Za-z0-9]+)$/);
     const code = m?.[2].toUpperCase();
     if (!code || !ROOM_RE.test(code)) return new Response('Not found', { status: 404 });
-    const info = !m![1] && new URL(req.url).searchParams.has('info'); // GET /ws/CODE?info: the lobby's server list asks who's in
+    const info = new URL(req.url).searchParams.has('info'); // GET /ws/[vs/]CODE?info: the lobby asks who's in
     if (!info && req.headers.get('Upgrade') !== 'websocket') return new Response('Expected websocket', { status: 426 });
     if (m![1]) return env.VS_ROOM.get(env.VS_ROOM.idFromName(code)).fetch(req);
     return env.CAFE_ROOM.get(env.CAFE_ROOM.idFromName(code)).fetch(req);
@@ -46,9 +46,12 @@ export class CafeRoom extends DurableObject<Env> {
   }
 
   async fetch(req: Request) {
-    if (new URL(req.url).searchParams.has('info')) {
-      const live = new Set(this.ctx.getWebSockets().map(idOf).filter(Boolean));
-      return Response.json({ online: live.size, cap: capOf(this.s), baristas: Object.keys(this.s.players).length }, { headers: { 'cache-control': 'no-store' } });
+    const q = new URL(req.url).searchParams;
+    if (q.has('info')) {
+      // open sockets only, never the asker's own: a tab that just went back to the menu would otherwise count itself
+      const me = q.get('me'), live = [...new Set(this.ctx.getWebSockets().filter((w) => w.readyState === WebSocket.OPEN).map(idOf))].filter((i): i is string => !!i && i !== me);
+      return Response.json({ online: live.length, cap: capOf(this.s), title: this.s.title ?? '', names: live.map((i) => this.s.players[i]?.name ?? 'Barista') },
+        { headers: { 'cache-control': 'no-store' } });
     }
     if (new URL(req.url).pathname.toUpperCase() === '/WS/TEST') this.s.test = true;
     const { 0: client, 1: server } = new WebSocketPair();
@@ -77,7 +80,10 @@ export class CafeRoom extends DurableObject<Env> {
     if (typeof m.id !== 'string' || !ID_RE.test(m.id)) return ws.close(1008, 'bad id');
     const others = this.ctx.getWebSockets().filter((w) => w !== ws);
     for (const w of others) if (idOf(w) === m.id) w.close(4001, 'replaced by reconnect');
-    if (!Object.keys(this.s.players).length && typeof m.cap === 'number') this.s.cap = capOf({ cap: m.cap }); // whoever opens a new room sizes it
+    if (!Object.keys(this.s.players).length) { // whoever opens a new room sizes and names it
+      if (typeof m.cap === 'number') this.s.cap = capOf({ cap: m.cap });
+      if (cleanTitle(m.title)) this.s.title = cleanTitle(m.title);
+    }
     const ids = new Set(others.map(idOf).filter((i) => i && i !== m.id));
     if (ids.size >= capOf(this.s)) {
       send(ws, { t: 'full', cap: capOf(this.s) });

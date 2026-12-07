@@ -10,6 +10,8 @@ import { label, T } from './draw.ts';
 import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
 import { initPause, pauseOpen, togglePause } from './pause.ts';
+import { announce, held, initA11y, isUse } from './a11y.ts';
+import { initTouch } from './touch.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { connectSolo } from './solo.ts';
@@ -31,6 +33,7 @@ const ctx = canvas.getContext('2d')!;
 // Persistent per browser so a reload/reconnect resumes the same barista. Test 2 players with a private window.
 const myId = localStorage.getItem('gm.id') ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 localStorage.setItem('gm.id', myId);
+initA11y();
 
 let S: State | null = null;
 const me = { x: 0, y: 0, zone: 'street' as ZoneId, dir: 0 as Dir, moving: false };
@@ -77,7 +80,10 @@ function onMsg(m: ServerMsg) {
     $('hud').classList.remove('hidden');
     if (!localStorage.getItem('gm.help')) { toggleHelp(true); localStorage.setItem('gm.help', '1'); }
   } else if (m.t === 's') {
+    const was = new Set(S?.guests.filter((g) => g.st === 'wait').map((g) => g.id));
     S = m.s;
+    const fresh = S.guests.filter((g) => g.st === 'wait' && g.drink && !was.has(g.id));
+    if (fresh.length) announce(`New order: ${fresh.map((g) => g.drink).join(', ')}`);
     for (const [id, p] of Object.entries(S.players)) if (id !== myId) remote(id, p.x, p.y, p.zone, p.dir);
   } else if (m.t === 'p') {
     remote(m.id, m.x, m.y, m.zone, m.dir).moving = m.moving;
@@ -138,7 +144,7 @@ addEventListener('keydown', (e) => {
   if (k === 'r' && build && !PICK.includes(build) && !FURNITURE[kindOf(build)].anchor) rot = (rot + 1) % 4;
   if (k === 'alt') e.preventDefault(); // held for fine placement; don't let it focus the browser menu
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
-  if (!keys.has(k) && S && (k === 'e' || k === ' ')) {
+  if (!keys.has(k) && S && isUse(k)) {
     e.preventDefault();
     const label = target(local(), myId)?.label;
     if (label === TABLET_LABEL) openTablet();
@@ -177,6 +183,7 @@ canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy =
 canvas.addEventListener('pointerdown', (e) => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   toWorld();
+  if (S && !build && me.zone !== 'street' && e.button === 0) return void (goal = { x: mouse.x, y: mouse.y, zone: me.zone }); // click to walk there
   if (!S || !build || me.zone === 'street') return;
   if (PICK.includes(build)) {
     // Small anchored pieces win over the table or wall under them; wall pieces are hit by their picture, not their footprint.
@@ -205,11 +212,16 @@ function ghost(kind: string) {
   return { x: Math.round((mouse.x - d.w / 2) * n) / n, y: Math.round((mouse.y - d.h / 2) * n) / n };
 }
 const TOP = 4; // tiles of wall/sky visible above y=0
+/** Click-to-move target; keys take over, arriving or getting stuck clears it. */
+let goal: { x: number; y: number; zone: ZoneId } | null = null;
 
 function update(dt: number) {
-  const k = (...ks: string[]) => ks.some((x) => keys.has(x));
-  let dx = (k('d', 'arrowright') ? 1 : 0) - (k('a', 'arrowleft') ? 1 : 0);
-  let dy = (k('s', 'arrowdown') ? 1 : 0) - (k('w', 'arrowup') ? 1 : 0);
+  const k = (b: Parameters<typeof held>[1]) => held(keys, b);
+  let dx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0);
+  let dy = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);
+  if (dx || dy || goal?.zone !== me.zone || pauseOpen()) goal = null;
+  else if (Math.hypot(goal.x - me.x, goal.y - me.y) < 0.15) goal = null;
+  else { dx = goal.x - me.x; dy = goal.y - me.y; }
   // Just came through a door or stairwell: the key that carried you in shouldn't turn you round and walk you back out.
   if (!dx && !dy) cameFrom = null;
   if (cameFrom === 0 && dy < 0) dy = 0;
@@ -219,11 +231,14 @@ function update(dt: number) {
   me.moving = !!(dx || dy);
   if (me.moving) {
     const n = Math.hypot(dx, dy);
-    dx = (dx / n) * SPEED * dt;
-    dy = (dy / n) * SPEED * dt;
+    const step = Math.min(SPEED * dt, goal ? n : Infinity); // don't overshoot a clicked spot
+    dx = (dx / n) * step;
+    dy = (dy / n) * step;
     me.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
     const zone = ZONES[me.zone];
+    const from = { x: me.x, y: me.y };
     Object.assign(me, move(zone, solids(S!, me.zone), me.x, me.y, dx, dy));
+    if (goal && Math.hypot(me.x - from.x, me.y - from.y) < SPEED * dt * 0.2) goal = null; // walked into something: stop
     const exit = zone.exits.find((e) => inRect(e.r, me.x, me.y) && unlocked(S!, e.to));
     if (exit) {
       Object.assign(me, { zone: exit.to, x: exit.spawn.x, y: exit.spawn.y, dir: exit.dir });
@@ -547,7 +562,8 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-lobby().then(({ code, name, look, solo, vs, cap }) => {
+lobby().then(({ code, name, look, solo, vs, cap, title }) => {
+  initTouch();
   if (vs) { vsMode = true; return void import('./vsGame.ts').then((m) => m.startVs({ code, name, look, solo })); }
   $('room-code').textContent = code;
   document.querySelector('.stat.room')!.classList.toggle('hidden', solo);
@@ -567,11 +583,13 @@ lobby().then(({ code, name, look, solo, vs, cap }) => {
   initSettings(() => toggleSettings(false));
   // a fresh page load is the menu; solo saves on pagehide, and dropping ?room= keeps the invite from re-picking multiplayer
   $('main-menu').onclick = () => location.assign(location.pathname);
-  initPause(solo ? 'Your café is on hold until you resume.' : 'Your teammates keep the café running while you’re away.');
+  initPause(solo ? 'Your café is on hold until you resume.' : 'Your teammates keep the café running while you’re away.',
+    { settings: () => toggleSettings(true), help: () => toggleHelp(true), invite: solo ? undefined : location.href });
+  $('pause-btn').onclick = () => { keys.clear(); togglePause(true); };
   $('reset-btn').onclick = () => {
     if (confirm(`Reset this café${solo ? '' : ' for everyone'}? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.`)) send({ t: 'reset' });
   };
-  const hello = (): ClientMsg => ({ t: 'hello', id: myId, name, look, cap });
+  const hello = (): ClientMsg => ({ t: 'hello', id: myId, name, look, cap, title });
   send = solo ? connectSolo(hello, onMsg) : connect(code, hello, onMsg, (s) => ($('status').textContent = s));
   requestAnimationFrame(frame);
 });

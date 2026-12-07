@@ -28,13 +28,14 @@
       </div>
       <div id="hotbar" class="hotbar" role="toolbar" aria-label="Inventory"></div>
       <div class="dock-side">
+        <button id="pause-btn" class="dock-btn" title="Pause (Esc)" aria-label="Pause menu">⏸️<kbd>Esc</kbd></button>
         <button id="help-btn" class="dock-btn" title="How to play (H)" aria-label="How to play">❔<kbd>H</kbd></button>
         <button id="settings-btn" class="dock-btn" title="Settings (O)" aria-label="Settings">⚙️<kbd>O</kbd></button>
         <button id="music" class="dock-btn" title="Music (M)" aria-label="Toggle music">🎵<kbd>M</kbd></button>
         <button id="ambient-btn" class="dock-btn" title="Ambience mode (I)" aria-label="Ambience mode">🌙<kbd>I</kbd></button>
       </div>
     </div>
-    <div id="toasts"></div>
+    <div id="toasts" role="status" aria-live="polite"></div>
     <div id="settings" class="help settings panel hidden" role="dialog" aria-label="Settings">
       <div class="help-head"><h2>Settings</h2><button id="settings-close" class="mini" aria-label="Close settings">✕</button></div>
       <p class="tip">Only on this device. Everyone else keeps their own sky.</p>
@@ -55,7 +56,7 @@
       <p>Run a cozy café together. There are no timers to fail and no game over. Guests who wait too long just wander off, at no cost.</p>
       <h3>Controls</h3>
       <ul class="keys">
-        <li><kbd>WASD</kbd> / <kbd>Arrows</kbd> walk</li>
+        <li><kbd>WASD</kbd> / <kbd>Arrows</kbd> walk, or click the floor to walk there (keys can be changed under Accessibility)</li>
         <li><kbd>E</kbd> / <kbd>Space</kbd> do the action shown at the bottom</li>
         <li><kbd>1</kbd>–<kbd>4</kbd> pick a hotbar slot (stash what you hold, carry up to 4 things)</li>
         <li><kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>3</kbd> at the kettle, mini fridge or syrup rack</li>
@@ -105,7 +106,35 @@
       <h2 id="pause-h">Paused</h2>
       <p id="pause-note"></p>
       <button id="pause-resume" class="btn primary">Resume</button>
+      <button id="pause-settings" class="btn">Settings</button>
+      <button id="pause-help" class="btn">How to play</button>
+      <button id="pause-invite" class="btn">Copy invite link</button>
+      <button id="pause-prefs" class="btn">Accessibility &amp; controls</button>
       <button id="pause-menu" class="btn">Main menu</button>
+    </div>
+  </div>
+  <div id="prefs" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="prefs-h">
+    <div class="card panel prefs-card">
+      <h2 id="prefs-h">Accessibility &amp; controls</h2>
+      <p class="tip">Saved on this device.</p>
+      <label class="row"><input type="checkbox" data-pref="calm" /> Reduce motion</label>
+      <label class="row"><input type="checkbox" data-pref="big" /> Larger text</label>
+      <label class="row"><input type="checkbox" data-pref="contrast" /> High contrast</label>
+      <h3>Keys</h3>
+      <div id="binds" class="binds"></div>
+      <p class="tip">Arrow keys and Space always work too. Click or tap the floor to walk there.</p>
+      <div class="prefs-actions"><button id="binds-reset" class="btn">Default keys</button><button id="prefs-close" class="btn primary">Done</button></div>
+    </div>
+  </div>
+  <div id="net" class="net-banner panel hidden" role="alert"><span id="net-msg"></span><button id="net-menu" class="btn hidden">Back to menu</button></div>
+  <div id="sr" class="sr-only" aria-live="polite"></div>
+  <div id="touch" class="touch hidden" aria-hidden="true">
+    <div class="stick"><span></span></div>
+    <div class="touch-btns">
+      <button data-key="!" data-code="Digit1" data-shift>⇧1</button>
+      <button data-key="@" data-code="Digit2" data-shift>⇧2</button>
+      <button data-key="#" data-code="Digit3" data-shift>⇧3</button>
+      <button class="use" data-key=" " data-code="Space">E</button>
     </div>
   </div>
   <div id="lobby" class="overlay">
@@ -113,38 +142,44 @@
       <h1>Gracefully Made</h1>
       <p class="sub">a cozy café to run together</p>
       <button id="back-menu" class="btn back menu-back">← Main menu</button>
-      <div class="modes">
-        <button id="mode-solo" class="btn primary">Singleplayer<small>your own café, saved on this device</small></button>
-        <button id="mode-multi" class="btn">Multiplayer<small>run a café with friends, up to 5</small></button>
-        <button id="mode-vs" class="btn">Barista VS<small>a timed coffee race for 2–4, or practise solo</small></button>
+      <button id="continue" class="btn primary continue hidden"></button>
+      <div class="modes" role="group" aria-label="Pick a mode (1–3)">
+        <button id="mode-solo" class="btn">Singleplayer <kbd>1</kbd><small>your own café, saved on this device</small></button>
+        <button id="mode-multi" class="btn">Multiplayer <kbd>2</kbd><small>run a café with friends, up to 5</small></button>
+        <button id="mode-vs" class="btn">Barista VS <kbd>3</kbd><small>a timed coffee race for 2–4, or practise solo</small></button>
       </div>
+      <button id="lobby-prefs" class="mini lobby-prefs">♿ Accessibility &amp; controls</button>
       <section class="cafe-select multi-only" aria-labelledby="servers-h">
-        <h2 id="servers-h">Choose a café</h2>
+        <h2 id="servers-h">Choose a café <button id="servers-refresh" class="mini" aria-label="Refresh who's in" title="Refresh (updates every 10 s)">↻</button></h2>
         <ul id="servers" aria-live="polite"></ul>
         <p id="servers-empty" class="servers-empty">No cafés yet. Open one below, or join a friend's with their code.</p>
         <div class="new-cafe">
           <span>New café for</span>
           <div class="chips" id="cap" role="group" aria-label="Seats in a new café"></div>
           <span>baristas</span>
+          <input id="cafe-name" maxlength="24" autocomplete="off" placeholder="Café name (optional)" aria-label="New café name" />
           <button id="create" class="btn primary">Open a new café</button>
         </div>
         <div class="join-code">
           <label for="code">Have a code?</label>
-          <input id="code" placeholder="CODE" maxlength="6" autocomplete="off" />
-          <button id="join" class="btn">Join</button>
+          <input id="code" placeholder="CODE or invite link" autocomplete="off" />
+          <button id="join" class="btn" disabled>Join</button>
         </div>
       </section>
       <h2 class="barista-h multi-only">Your barista</h2>
       <div class="lobby-grid">
         <canvas id="preview" width="160" height="160"></canvas>
         <div class="custom">
-          <label>Name <input id="name" maxlength="16" autocomplete="off" /></label>
+          <label>Name <input id="name" maxlength="16" autocomplete="off" aria-describedby="name-err" /></label>
+          <p id="name-err" class="err field-err" aria-live="polite"></p>
+          <details id="look-edit" class="look-edit"><summary class="btn">Edit look</summary>
           <div class="row"><span>Skin</span><div class="swatches" data-k="skin"></div></div>
           <div class="row"><span>Hair</span><div class="swatches" data-k="hair"></div></div>
           <div class="row"><span>Style</span><div class="chips" data-k="style"></div></div>
           <div class="row"><span>Shirt</span><div class="swatches" data-k="shirt"></div></div>
           <div class="row"><span>Outfit</span><div class="chips" data-k="fit"></div></div>
           <div class="row"><span>Pants</span><div class="swatches" data-k="pants"></div></div>
+          </details>
         </div>
       </div>
       <div class="actions solo-only">
@@ -152,10 +187,11 @@
       </div>
       <div class="actions vs-only">
         <button id="vs-practice" class="btn">Practice</button>
-        <button id="vs-host" class="btn primary">Host a match</button>
+        <button id="vs-quick" class="btn primary" title="Join someone waiting, or open a public room">Quick match</button>
+        <button id="vs-host" class="btn">Host a match</button>
         <span class="or">or</span>
-        <input id="vs-code" class="code" placeholder="CODE" maxlength="6" autocomplete="off" aria-label="VS room code" />
-        <button id="vs-join" class="btn">Join</button>
+        <input id="vs-code" class="code" placeholder="CODE or link" autocomplete="off" aria-label="VS room code or invite link" />
+        <button id="vs-join" class="btn" disabled>Join</button>
       </div>
       <p id="lobby-err" class="err"></p>
     </div>
@@ -177,6 +213,8 @@
         <div id="vs-hotbar" class="hotbar" role="toolbar" aria-label="Inventory"></div>
         <div class="dock-side">
           <button id="vs-view-btn" class="dock-btn" title="Whole arena (Tab)" aria-label="Toggle whole-arena view">🔭<kbd>⇥</kbd></button>
+          <button id="vs-cancel-btn" class="dock-btn hidden" title="Call off the start (host)" aria-label="Cancel the start">✋</button>
+          <button id="vs-pause-btn" class="dock-btn" title="Pause (Esc)" aria-label="Pause menu">⏸️<kbd>Esc</kbd></button>
           <button id="vs-chat-btn" class="dock-btn" title="Emotes &amp; messages (Q)" aria-label="Emotes and messages">💬<kbd>Q</kbd></button>
           <button id="vs-end-btn" class="dock-btn hidden" title="End training" aria-label="End training">🏁</button>
         </div>
@@ -230,6 +268,7 @@
         <div id="vs-awards" class="vs-awards"></div>
         <table id="vs-stats" class="vs-stats"></table>
         <p id="vs-podium-note" class="vs-records"></p>
+        <p id="vs-rematch" class="vs-records" aria-live="polite"></p>
         <div class="actions">
           <button id="vs-podium-leave" class="btn back">Main menu</button>
           <button id="vs-podium-lobby" class="btn">Settings</button>

@@ -89,6 +89,8 @@ export interface State {
   nextId: number;
   /** Baristas this room seats, set by whoever opened it (see capOf in sim.ts). */
   cap?: number;
+  /** The café's name, set by whoever opened it; shown in the café select. */
+  title?: string;
   /** The `TEST` room: endless money and stock for trying things out. */
   test?: boolean;
   /** Barista VS: this State is one racer's bar (see shared/vs.ts). Tickets stand in for guests. */
@@ -160,6 +162,11 @@ export const randomLook = (r = Math.random): Look => ({
 export const pick = <T>(a: readonly T[], r = Math.random): T => a[Math.floor(r() * a.length)];
 
 export const ROOM_RE = /^[A-Z0-9]{4,6}$/;
+/** A room code from whatever was pasted: a bare code or a whole invite link (?room= / ?vs=). '' when there is none. */
+export function parseCode(v: string): string {
+  const tidy = (c: string) => c.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 6);
+  try { const u = new URL(v.trim()); return tidy(u.searchParams.get('room') ?? u.searchParams.get('vs') ?? ''); } catch { return tidy(v); }
+}
 
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 
@@ -174,13 +181,14 @@ export function cleanLook(l: any): Look {
   };
 }
 
+export const cleanTitle = (n: unknown) => (typeof n === 'string' ? n.replace(/[^p{L}p{N} _'’&.!-]/gu, '').trim().slice(0, 24) : '');
 export const cleanName = (n: unknown) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} _'-]/gu, '').trim().slice(0, 16) : '') || 'Barista';
 
 export const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
 // Wire protocol
 export type ClientMsg =
-  | { t: 'hello'; id: string; name: string; look: Look; cap?: number } // cap: only honoured when opening a brand-new room
+  | { t: 'hello'; id: string; name: string; look: Look; cap?: number; title?: string } // cap, title: only honoured when opening a brand-new room
   | { t: 'pos'; x: number; y: number; zone: ZoneId; dir: Dir; moving: boolean }
   | { t: 'use' }
   | { t: 'addon'; k: string }

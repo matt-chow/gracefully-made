@@ -32,6 +32,7 @@ export function reset(old: State): State {
   const s = newState();
   s.test = old.test;
   s.cap = old.cap;
+  s.title = old.title;
   for (const [id, p] of Object.entries(old.players)) {
     join(s, id, p.name, p.look);
     s.players[id].online = p.online;

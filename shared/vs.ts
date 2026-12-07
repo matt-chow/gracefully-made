@@ -362,6 +362,18 @@ export function vsStep(s: VsState, dt: number) {
   else if (s.phase === 'countdown') { s.phase = 'brew'; s.left = s.cfg.mins * 60; s.clock = 0; }
 }
 
+/** What a VS room tells the quick-match scan (GET /ws/vs/CODE?info). */
+export interface VsInfo { phase: Phase; online: number; open: boolean }
+export const vsInfo = (s: VsState, online: number): VsInfo => ({ phase: s.phase, online, open: !locked(s) && Object.keys(s.racers).length < s.cfg.cap });
+/** Public quick-match rooms. shortcut: a fixed pool scanned by the client, upgrade to a matchmaker object if they fill up. */
+export const QUICK_ROOMS = Array.from({ length: 12 }, (_, i) => `QM${String(i + 1).padStart(2, '0')}`);
+/** Quick match: the fullest open lobby someone is waiting in, else the first empty room. null if all are busy. */
+export function pickQuick(rooms: { code: string; info: VsInfo | null }[]): string | null {
+  const open = rooms.filter((r) => r.info?.open && r.info.phase === 'lobby');
+  const waiting = open.filter((r) => r.info!.online > 0).sort((a, b) => b.info!.online - a.info!.online)[0];
+  return (waiting ?? open.find((r) => r.info!.online === 0))?.code ?? null;
+}
+
 // ───────── messages ─────────
 export const QUICK_CHAT = ['Good luck!', 'Nice one!', 'So close!', 'GG', 'Rematch?'];
 export const VS_EMOTES = ['👋', '😄', '😱', '🔥', '☕'];
@@ -377,7 +389,8 @@ export type VsMsg =
   | { t: 'addon'; k: string; r: number; q: number }
   | { t: 'slot'; i: number }
   | { t: 'emote'; k: string }
-  | { t: 'end' };
+  | { t: 'end' }
+  | { t: 'cancel' };
 
 export type VsServerMsg =
   | { t: 'welcome'; id: string; s: VsState }
@@ -432,6 +445,13 @@ export function vsAct(s: VsState, id: string, m: VsMsg, seen: Map<string, number
       const fx: Fx = { toasts: [] }, before = r.cafe.vs!.done.length;
       cafeAct(r.cafe, id, m.t === 'use' ? { t: 'use' } : { t: 'addon', k: m.k }, fx);
       if (r.cafe.vs!.done.length !== before) deal(s, id);
+      return true;
+    }
+    case 'cancel': { // host backs out of a starting round: before anyone can brew, nothing is lost
+      if (!host || (s.phase !== 'prep' && s.phase !== 'countdown')) return false;
+      for (const x of Object.values(s.racers)) x.ready = false;
+      Object.assign(s, { round: s.round - 1, pause: null, left: 0, phase: s.round > 1 ? 'done' : 'lobby' });
+      if (s.round === 0) s.rounds = [];
       return true;
     }
     case 'end': // training has no clock: the racer calls time

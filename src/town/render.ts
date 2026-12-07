@@ -3,6 +3,7 @@
 import type { ZoneId } from '../../shared/state.ts';
 import { env, envReady, envSize, envTint, envTL } from '../sprites.ts';
 import { CAFE_DOOR_X } from '../../shared/townMap.ts';
+import { a11y } from '../a11y.ts';
 import { CAFE_DECALS, CAFE_GRID, CAFE_LIGHTS, CAFE_PROPS, COUNTER, STREET_DECALS, STREET_GRID, STREET_LIGHTS, STREET_PROPS, T, type Decal, type Light, type Prop, type SceneId } from './map.ts';
 
 type C2 = CanvasRenderingContext2D;
@@ -202,7 +203,7 @@ export function drawScene(b: C2, f: Frame) {
     if (sky.rain > 0.02) rain(b, f);
     if (sky.snow > 0.02) drift(b, f, Math.round(220 * sky.snow), '#f4f7ff', 28, 2);
     const fall = SEASON[sky.season].fall;
-    if (fall && sky.rain + sky.snow < 0.5) drift(b, f, 14, fall, 22, 1);
+    if (fall && sky.rain + sky.snow < 0.5 && !a11y.calm) drift(b, f, 14, fall, 22, 1); // falling leaves are decoration; rain and snow stay, they're the weather
   }
 }
 

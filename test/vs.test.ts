@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DRINKS, PICKUP, target } from '../shared/cafe.ts';
-import { cleanCfg, DEFAULT_CFG, measure, newVs, PRESETS, RESUME_SECS, seriesOver, seriesWinners, standings, streams, SWAP_TOL, tier, vsAct, vsJoin, vsLeave, vsStep, WORK, type VsMsg, type VsState } from '../shared/vs.ts';
-import { newState } from '../shared/state.ts';
+import { cleanCfg, DEFAULT_CFG, pickQuick, vsInfo, measure, newVs, PRESETS, RESUME_SECS, seriesOver, seriesWinners, standings, streams, SWAP_TOL, tier, vsAct, vsJoin, vsLeave, vsStep, WORK, type VsMsg, type VsState } from '../shared/vs.ts';
+import { newState, parseCode } from '../shared/state.ts';
 
 const quiet = process.argv.includes('--quiet');
 const log = (...a: unknown[]) => { if (!quiet) console.log(...a); };
@@ -267,6 +267,34 @@ assert.equal(coop.vs, undefined);
   assert.equal(tr.phase, 'done');
   assert.equal(send(m, a, { t: 'end' }), false, 'only practice can call time');
   log('practice records ok');
+}
+{ // host can call off a starting round; nothing else changes
+  const s = newVs('h', 9);
+  vsJoin(s, 'h', 'H', {}); vsJoin(s, 'g', 'G', {});
+  send(s, 'g', { t: 'ready', on: true });
+  assert.ok(send(s, 'h', { t: 'start' }));
+  assert.equal(send(s, 'g', { t: 'cancel' }), false, 'only the host cancels');
+  vsStep(s, 11);
+  assert.equal(s.phase, 'countdown');
+  assert.ok(send(s, 'h', { t: 'cancel' }));
+  assert.deepEqual([s.phase, s.round, s.racers.g.ready], ['lobby', 0, false]);
+  assert.equal(vsInfo(s, 2).open, true, 'the seats are open again');
+  send(s, 'g', { t: 'ready', on: true }); send(s, 'h', { t: 'start' }); run2(s, 14);
+  assert.equal(send(s, 'h', { t: 'cancel' }), false, 'not once brewing');
+  log('cancel ok');
+}
+{ // quick match: join who's waiting (the fullest lobby), else an empty room; busy and unreachable rooms are skipped
+  const i = (phase: VsState['phase'], online: number, open = true) => ({ phase, online, open });
+  assert.equal(pickQuick([{ code: 'QM01', info: i('lobby', 0) }, { code: 'QM02', info: i('lobby', 1) }, { code: 'QM03', info: i('lobby', 2) }]), 'QM03');
+  assert.equal(pickQuick([{ code: 'QM01', info: null }, { code: 'QM02', info: i('brew', 2, false) }, { code: 'QM03', info: i('lobby', 0) }]), 'QM03');
+  assert.equal(pickQuick([{ code: 'QM01', info: i('lobby', 4, false) }]), null);
+  // invite links and codes paste the same
+  assert.equal(parseCode(' abcd '), 'ABCD');
+  assert.equal(parseCode('https://x.dev/?room=k3pq'), 'K3PQ');
+  assert.equal(parseCode('https://x.dev/?vs=QM01&y=1'), 'QM01');
+  assert.equal(parseCode('https://x.dev/'), '');
+  assert.equal(parseCode('ab-cd-ef-gh'), 'ABCDEF');
+  log('quick match ok');
 }
 function run2(s: VsState, secs: number) { for (let t = 0; t < secs - 1e-9; t += 0.2) vsStep(s, 0.2); }
 console.log('vs ok');
