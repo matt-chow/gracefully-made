@@ -1,6 +1,6 @@
 import { image, px, rect, ellipse, polygon, line, seeded, selSprite } from '../pixel.mjs';
 import {
-  BRASS, BRICK, CERAMIC, CHROME, COFFEE, CREAM, FOLIAGE, GLASS, GLINT, IRON,
+  BRASS, BRICK, CERAMIC, CHROME, COFFEE, COOL_LIGHT, CREAM, FOLIAGE, GLASS, GLINT, IRON,
   LEATHER, LIMESTONE, MARBLE, OAK, POST_RED, SHOPFRONT_GREEN as GREEN, SLATE, VERDIGRIS, WALNUT, WARM_LIGHT,
 } from './palette.mjs';
 
@@ -757,38 +757,62 @@ prop('syrupRack', 30, 30, img => {
   });
 }, [15, 27, 14, 2]);
 
-// countertop mini fridge, door swung open so you can see what's in it: ice, cold brew concentrate, matcha
-// (left to right, as the hotkeys run)
+// Open countertop mini fridge with ice, cold brew concentrate, and matcha (left to right).
 prop('miniFridge', 36, 32, img => {
-  rect(img, 1, 3, 26, 27, CHROME[1]); // cabinet
-  rect(img, 1, 3, 26, 1, CHROME[3]);
-  rect(img, 3, 5, 22, 23, WARM_LIGHT[3]); // lit inside
-  rect(img, 3, 5, 22, 2, WARM_LIGHT[4]);
-  rect(img, 3, 25, 22, 3, CERAMIC[1]); // crisper floor
-  line(img, 3, 16, 24, 16, CHROME[2]); // wire shelf
-  // ice: a clear bucket heaped with cubes
-  rect(img, 4, 18, 6, 7, GLASS[3]);
-  rect(img, 4, 18, 6, 1, GLASS[4]);
-  for (const [x, y] of [[5, 16], [7, 15], [8, 17], [5, 13], [7, 12]]) { rect(img, x, y, 2, 2, CERAMIC[3]); px(img, x, y, GLINT); }
-  // cold brew concentrate: a tall dark bottle with a cream label
-  rect(img, 12, 9, 5, 16, COFFEE[1]);
-  rect(img, 13, 6, 3, 3, COFFEE[1]);
-  rect(img, 13, 5, 3, 1, IRON[2]); // cap
-  rect(img, 12, 15, 5, 4, CREAM[3]);
-  rect(img, 13, 16, 3, 2, COFFEE[2]);
-  px(img, 13, 10, COFFEE[3]);
-  // matcha: a green tin
-  rect(img, 19, 17, 5, 8, FOLIAGE[3]);
-  rect(img, 19, 17, 5, 2, FOLIAGE[1]); // lid
-  rect(img, 20, 20, 3, 3, FOLIAGE[5]);
-  px(img, 19, 19, FOLIAGE[4]);
-  // the open door, seen edge-on past the hinge, with a door shelf
-  polygon(img, [[27, 3], [34, 1], [34, 31], [27, 30]], CERAMIC[2]);
-  polygon(img, [[28, 4], [33, 3], [33, 29], [28, 28]], CERAMIC[3]);
-  line(img, 28, 19, 33, 19, CHROME[2]);
-  rect(img, 29, 15, 3, 4, GLASS[3]);
-  rect(img, 26, 6, 1, 4, CHROME[3]); // hinges
-  rect(img, 26, 23, 1, 4, CHROME[3]);
+  // Enameled cabinet and recessed, cool-lit liner.
+  polygon(img, [[1, 4], [5, 6], [5, 28], [1, 25]], CHROME[1]);
+  rect(img, 5, 6, 23, 23, CERAMIC[1]);
+  polygon(img, [[1, 4], [5, 1], [24, 1], [27, 6], [5, 6]], CERAMIC[2]);
+  rect(img, 5, 2, 19, 1, CERAMIC[3]);
+  px(img, 6, 2, GLINT);
+  rect(img, 5, 6, 22, 1, CHROME[3]);
+  rect(img, 5, 28, 22, 1, CHROME[1]);
+  rect(img, 6, 7, 21, 20, CHROME[0]);
+  rect(img, 8, 9, 18, 15, GLASS[3]);
+  rect(img, 8, 9, 18, 3, GLASS[4]);
+  rect(img, 11, 8, 11, 1, COOL_LIGHT[3]);
+  rect(img, 7, 24, 19, 2, CHROME[2]);
+  rect(img, 7, 26, 19, 1, CHROME[3]);
+
+  // Clear ice tray with beveled cubes.
+  rect(img, 7, 20, 7, 5, GLASS[2]);
+  rect(img, 8, 21, 5, 3, GLASS[4]);
+  for (const [x, y] of [[8, 18], [11, 17], [10, 20]]) {
+    rect(img, x, y, 3, 3, COOL_LIGHT[2]);
+    rect(img, x, y, 2, 2, COOL_LIGHT[3]);
+  }
+  px(img, 11, 17, GLINT);
+  px(img, 7, 21, GLASS[4]);
+  rect(img, 8, 24, 5, 1, CHROME[3]);
+
+  // Cold brew bottle and cream paper label.
+  rect(img, 16, 11, 3, 4, COFFEE[1]);
+  rect(img, 16, 11, 3, 1, CREAM[1]);
+  rect(img, 15, 14, 5, 11, COFFEE[0]);
+  rect(img, 15, 15, 4, 9, COFFEE[1]);
+  rect(img, 15, 16, 1, 2, COFFEE[3]);
+  rect(img, 15, 18, 5, 4, CREAM[1]);
+  rect(img, 15, 18, 4, 3, CREAM[3]);
+  rect(img, 16, 19, 2, 1, COFFEE[2]);
+
+  // Matcha tin with a bright rolled lid.
+  rect(img, 21, 18, 5, 7, FOLIAGE[2]);
+  rect(img, 21, 19, 4, 5, FOLIAGE[3]);
+  rect(img, 21, 17, 5, 2, FOLIAGE[4]);
+  rect(img, 22, 16, 3, 1, FOLIAGE[5]);
+  rect(img, 22, 21, 2, 2, FOLIAGE[5]);
+
+  // Right-hinged door angled toward the viewer.
+  polygon(img, [[26, 6], [33, 8], [34, 9], [34, 30], [32, 31], [26, 28]], CHROME[1]);
+  polygon(img, [[27, 7], [32, 9], [32, 29], [27, 27]], CERAMIC[2]);
+  line(img, 27, 7, 32, 9, CERAMIC[3]);
+  line(img, 32, 9, 32, 29, CHROME[3]);
+  polygon(img, [[28, 10], [31, 11], [31, 26], [28, 25]], CERAMIC[1]);
+  line(img, 28, 21, 31, 22, CHROME[1]);
+  line(img, 28, 20, 31, 21, CERAMIC[3]);
+  rect(img, 26, 9, 1, 3, CHROME[2]);
+  rect(img, 26, 24, 1, 3, CHROME[2]);
+  px(img, 32, 10, GLINT);
 }, [16, 30, 15, 2]);
 
 // December only, standing in for the fiddle-leaf fig in the back corner
