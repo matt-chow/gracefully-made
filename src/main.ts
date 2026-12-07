@@ -10,7 +10,7 @@ import { label, T } from './draw.ts';
 import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
 import { initPause, pauseOpen, togglePause } from './pause.ts';
-import { announce, held, initA11y, isUse } from './a11y.ts';
+import { a11y, announce, held, initA11y, isUse } from './a11y.ts';
 import { initTouch } from './touch.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
@@ -177,6 +177,7 @@ const PICK = ['sell', 'store', 'move'];
 const kindOf = (b: string) => b.replace('stored:', '');
 const mouse = { sx: -1, sy: -1, x: 0, y: 0 }; // screen px → world tiles (see toWorld)
 const view = { cx: 0, cy: 0, zoom: 1 };
+let inset = 0; // screen px the Orders panel takes on the left; eased so the room glides over instead of jumping
 const lens = { x: 0, y: 0, t: 0, on: false }; // street camera (art px), eased
 
 canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy = e.clientY; });
@@ -413,9 +414,12 @@ function render(t: number) {
   const zone = ZONES[me.zone];
   // whole device pixels per world pixel keep the pixel art crisp
   const zoom = Math.max(1, Math.round(Math.max(1.8, Math.min(cw / (15 * T), ch / (9 * T))) * dpr) + settings.zoom) / dpr;
-  const vw = cw / zoom, vh = ch / zoom;
+  // frame the room in the space right of the Orders panel so it never covers the counter (zoom stays put: it only steps in whole pixels)
+  const ord = $('orders'), want = ord.offsetParent ? ord.getBoundingClientRect().right + 6 : 0;
+  inset = a11y.calm || Math.abs(want - inset) < 1 ? want : inset + (want - inset) * 0.15;
+  const vw = (cw - inset) / zoom, vh = ch / zoom;
   const cam = (p: number, view: number, size: number) => (size * T < view ? (size * T - view) / 2 : Math.min(Math.max(p * T - view / 2, 0), size * T - view));
-  const cx = cam(me.x, vw, zone.w), cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
+  const cx = cam(me.x, vw, zone.w) - inset / zoom, cy = cam(me.y - 0.6 + TOP, vh, zone.h + TOP) - TOP * T;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#2a1f1a';
