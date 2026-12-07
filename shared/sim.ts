@@ -3,7 +3,7 @@ import { ADDONS, addonAt, addonsFor, attraction, brew, DISH_RETURN_SPOT, DOOR, D
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
-import { CAFE_DOOR_X, FRONT_Y, STRAY_SPOTS } from './townMap.ts';
+import { CAFE_OUT, STRAY_SPOTS } from './townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
 /** How many baristas a café room seats: the host picks when opening it; rooms from before the choice keep 2.
@@ -21,7 +21,7 @@ export interface Fx { toasts: string[] }
 
 export function join(s: State, id: string, name: unknown, look: unknown) {
   const p = s.players[id];
-  const spawn = { x: CAFE_DOOR_X - 0.6 + Math.random() * 1.2, y: FRONT_Y + 1.5, zone: 'street' as const };
+  const spawn = { x: CAFE_OUT.x - 0.6 + Math.random() * 1.2, y: CAFE_OUT.y + 0.6, zone: 'street' as const };
   if (p) Object.assign(p, { name: cleanName(name), look: cleanLook(look), online: true, seat: null });
   else s.players[id] = { name: cleanName(name), look: cleanLook(look), ...spawn, dir: 0, online: true, held: null };
   // Saves from older street layouts (the campus); anyone now inside a wall or off the map comes back out by the café door.

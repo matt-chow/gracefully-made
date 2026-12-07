@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { run } from '../campus/cli.ts';
-import { CAFE_DOOR_X, doorRect, DOORS, EDGE_PATHS, FRONT_Y, HANGBOARD, STRAY_SPOTS, strayRect, type Pt } from '../shared/townMap.ts';
+import { BUILDINGS, CAFE_DOOR, doorRect, DOORS, EDGE_PATHS, HANGBOARD, STRAY_SPOTS, strayRect, type Pt } from '../shared/townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from '../shared/world.ts';
 import { canLease } from '../campus/contractor.ts';
 import { shortestPath } from '../campus/graph.ts';
@@ -119,9 +119,9 @@ import { MUG_TOTAL, absMinute, advanceMinutes, collectMugs, goalWeights, invaria
   }
   const reach = (p: Pt, d = 0.9) => queue.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < d);
   for (const [k, pts] of Object.entries(EDGE_PATHS)) for (const p of pts!) if (p.x > 0.5 && p.x < z.w - 0.5) assert.ok(reach(p), `${k} point ${p.x},${p.y} reachable`);
-  assert.ok(queue.some((q) => inRect(doorRect(CAFE_DOOR_X), q.x, q.y, 0.3)), 'café door reachable');
-  for (const d of DOORS) assert.ok(queue.some((q) => inRect(doorRect(d.x), q.x, q.y, 0.3)), `${d.zone} door reachable`);
-  assert.ok(blocked(z, z.solids, 25, FRONT_Y - 1) && blocked(z, z.solids, 50, 3) && blocked(z, z.solids, 6, 5), 'buildings are solid');
+  assert.ok(queue.some((q) => inRect(doorRect(CAFE_DOOR), q.x, q.y, 0.3)), 'café door reachable');
+  for (const d of DOORS) assert.ok(queue.some((q) => inRect(doorRect(d), q.x, q.y, 0.3)), `${d.zone} ${d.face} door reachable`);
+  for (const b of BUILDINGS) assert.ok(blocked(z, z.solids, b.x + b.w / 2, b.y + b.d / 2), `${b.name} is solid`);
   for (const i of STRAY_SPOTS.keys()) assert.ok(queue.some((q) => distToRect(strayRect(i), q.x, q.y) < 0.85), `stray spot ${i} reachable`);
   assert.ok(reach(HANGBOARD, 0.8), 'hangboard reachable');
 }

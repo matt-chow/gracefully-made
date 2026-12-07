@@ -1,6 +1,6 @@
 // Zone layouts in tile units. Shared so client collision and server range checks agree.
 import type { Dir, ZoneId } from './state.ts';
-import { CAFE_DOOR_X, doorRect, DOORS, FRONT_Y, STREET_H, STREET_SOLIDS, STREET_W } from './townMap.ts';
+import { CAFE_OUT, doorOut, doorRect, DOORS, STREET_H, STREET_SOLIDS, STREET_W } from './townMap.ts';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Exit { r: Rect; to: ZoneId; spawn: { x: number; y: number }; dir: Dir }
@@ -83,7 +83,8 @@ export const ZONES: Record<ZoneId, Zone> = {
     w: STREET_W, h: STREET_H,
     walk: { x: 0.4, y: 0.4, w: STREET_W - 0.8, h: STREET_H - 0.8 },
     solids: STREET_SOLIDS,
-    exits: [{ r: doorRect(CAFE_DOOR_X), to: 'cafe', spawn: { x: 12, y: 13.9 }, dir: 3 }],
+    // every street door (the café has two) leads in through that room's front door
+    exits: DOORS.map((d) => ({ r: doorRect(d), to: d.zone, spawn: { x: 12, y: 13.9 }, dir: 3 as const })),
   },
   cafe: room('cafe'),
   library: room('library'),
@@ -93,13 +94,12 @@ export const ZONES: Record<ZoneId, Zone> = {
 };
 /** The front door in the middle of a room's bottom wall, out to the pavement. */
 const FRONT_DOOR: Rect = { x: 11, y: 14.65, w: 2, h: 0.6 };
-ZONES.cafe.exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x: CAFE_DOOR_X, y: FRONT_Y + 0.9 }, dir: 0 });
+ZONES.cafe.exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x: CAFE_OUT.x, y: CAFE_OUT.y }, dir: CAFE_OUT.dir });
 /** Rooms with their own street door besides the café's: once unlocked, walk straight in from the pavement. */
 export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge', 'library', 'boardgame'];
 for (const z of STREET_ENTRANCES) {
-  const x = DOORS.find((d) => d.zone === z)!.x;
-  ZONES[z].exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x, y: FRONT_Y + 0.9 }, dir: 0 });
-  ZONES.street.exits.push({ r: doorRect(x), to: z, spawn: { x: 12, y: 13.9 }, dir: 3 });
+  const { x, y, dir } = doorOut(DOORS.find((d) => d.zone === z)!);
+  ZONES[z].exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x, y }, dir });
 }
 
 // Neighbours along the row: a door in the west room's east wall and the east room's west wall, at the same height.

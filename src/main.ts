@@ -17,9 +17,10 @@ import { connect } from './net.ts';
 import { connectSolo } from './solo.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
 import { stepTraffic, walkerActors } from './campusTraffic.ts';
-import { DOORS, HANGBOARD, STRAY_SPOTS } from '../shared/townMap.ts';
-import { drawScene, stepSky, type Actor } from './town/render.ts';
-import { hourNow, phaseAt, seasonNow, settings, weatherNow } from './settings.ts';
+import { DOORS, doorOut, STRAY_SPOTS } from '../shared/townMap.ts';
+import { stepSky, type Actor } from './town/render.ts';
+import { BOUNDS, drawIso, isoX, isoY, signs, unIso } from './town/iso.ts';
+import { hourNow, phaseAt, save, seasonNow, settings, weatherNow } from './settings.ts';
 import { initSettings } from './settingsPanel.ts';
 import { carActors, stepCars } from './town/traffic.ts';
 import { closeTablet, initTablet, openTablet, renderTablet, showTab, TABS, tabletOpen, tabNow } from './tablet.ts';
@@ -71,6 +72,8 @@ export function toast(msg: string) {
 // dev screenshots only: ?zone=library[&x=..&y=..] starts you in that room (read now; the lobby rewrites the URL)
 const DEV_Q = new URLSearchParams(location.search);
 const DEV_ZONE = import.meta.env.DEV ? DEV_Q.get('zone') as ZoneId | null : null;
+// dev screenshots: &hour=..&season=..&weather=..&zoom=.. pin the clock and sky
+if (import.meta.env.DEV && DEV_Q.has('hour')) save({ paused: true, hour: +DEV_Q.get('hour')!, since: Date.now(), season: (DEV_Q.get('season') ?? 'auto') as never, weather: (DEV_Q.get('weather') ?? 'auto') as never, zoom: +(DEV_Q.get('zoom') ?? 0) });
 function onMsg(m: ServerMsg) {
   if (m.t === 'welcome') {
     S = m.s;
@@ -176,15 +179,17 @@ let build: string | null = null; // furniture kind being bought, 'stored:<kind>'
 const PICK = ['sell', 'store', 'move'];
 const kindOf = (b: string) => b.replace('stored:', '');
 const mouse = { sx: -1, sy: -1, x: 0, y: 0 }; // screen px → world tiles (see toWorld)
-const view = { cx: 0, cy: 0, zoom: 1 };
+const view = { cx: 0, cy: 0, zoom: 1, iso: false };
 let inset = 0; // screen px the Orders panel takes on the left; eased so the room glides over instead of jumping
 const lens = { x: 0, y: 0, t: 0, on: false }; // street camera (art px), eased
 
 canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy = e.clientY; });
+// outdoors the wheel steps the zoom (whole pixels only, so the art stays crisp); not saved, the Settings slider is
+canvas.addEventListener('wheel', (e) => { if (me.zone === 'street' && e.deltaY) settings.zoom = Math.max(-1, Math.min(2, settings.zoom - Math.sign(e.deltaY))); }, { passive: true });
 canvas.addEventListener('pointerdown', (e) => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   toWorld();
-  if (S && !build && me.zone !== 'street' && e.button === 0) return void (goal = { x: mouse.x, y: mouse.y, zone: me.zone }); // click to walk there
+  if (S && !build && e.button === 0) return void (goal = { x: mouse.x, y: mouse.y, zone: me.zone }); // click to walk there
   if (!S || !build || me.zone === 'street') return;
   if (PICK.includes(build)) {
     // Small anchored pieces win over the table or wall under them; wall pieces are hit by their picture, not their footprint.
@@ -203,6 +208,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 function toWorld() {
+  if (view.iso) return void Object.assign(mouse, unIso(mouse.sx / view.zoom + view.cx, mouse.sy / view.zoom + view.cy));
   mouse.x = (mouse.sx / view.zoom + view.cx) / T;
   mouse.y = (mouse.sy / view.zoom + view.cy) / T;
 }
@@ -220,6 +226,7 @@ function update(dt: number) {
   const k = (b: Parameters<typeof held>[1]) => held(keys, b);
   let dx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0);
   let dy = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);
+  if (me.zone === 'street') [dx, dy] = [dx + dy, dy - dx]; // outdoors the keys move along the screen; the grid runs diagonally under it
   if (dx || dy || goal?.zone !== me.zone || pauseOpen()) goal = null;
   else if (Math.hypot(goal.x - me.x, goal.y - me.y) < 0.15) goal = null;
   else { dx = goal.x - me.x; dy = goal.y - me.y; }
@@ -235,7 +242,8 @@ function update(dt: number) {
     const step = Math.min(SPEED * dt, goal ? n : Infinity); // don't overshoot a clicked spot
     dx = (dx / n) * step;
     dy = (dy / n) * step;
-    me.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
+    const [fx, fy] = me.zone === 'street' ? [dx - dy, (dx + dy) / 2] : [dx, dy]; // face the way you move on screen
+    me.dir = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : fy < 0 ? 3 : 0;
     const zone = ZONES[me.zone];
     const from = { x: me.x, y: me.y };
     Object.assign(me, move(zone, solids(S!, me.zone), me.x, me.y, dx, dy));
@@ -356,15 +364,14 @@ const sbuf = document.createElement('canvas'), sb = sbuf.getContext('2d')!;
 let viewpoint = -1;
 
 function street(t: number, dpr: number) {
-  const s = S!, z = Math.max(1, Math.round(canvas.width / 900) + settings.zoom); // device px per art px
+  const s = S!, z = Math.max(1, Math.round(canvas.width / 1000) + settings.zoom); // device px per art px; wide by default
   const vw = Math.ceil(canvas.width / z), vh = Math.ceil(canvas.height / z);
   if (sbuf.width !== vw || sbuf.height !== vh) Object.assign(sbuf, { width: vw, height: vh });
-  const W = ZONES.street.w * T, H = ZONES.street.h * T;
   const clamp = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
   if (me.moving) viewpoint = -1;
-  const fx = viewpoint < 0 ? me.x : DOORS[viewpoint].x, fy = viewpoint < 0 ? me.y : me.y - 2;
-  const gx = clamp(fx * T - vw / 2, 0, W - vw), gy = clamp(fy * T - 20 - vh / 2, -T, H - vh);
-  const dt = Math.min(0.1, t - lens.t), k = 1 - Math.exp(-dt * 6);
+  const f = viewpoint < 0 ? me : doorOut(DOORS[viewpoint]);
+  const gx = clamp(isoX(f.x, f.y) - vw / 2, BOUNDS.l, BOUNDS.r - vw), gy = clamp(isoY(f.x, f.y, 24) - vh / 2, BOUNDS.t, BOUNDS.b - vh);
+  const dt = Math.min(0.1, t - lens.t), k = a11y.calm ? 1 : 1 - Math.exp(-dt * 6);
   if (!lens.on) Object.assign(lens, { x: gx, y: gy, on: true });
   else lens.x += (gx - lens.x) * k, lens.y += (gy - lens.y) * k;
   lens.t = t;
@@ -378,26 +385,26 @@ function street(t: number, dpr: number) {
   for (const p of people) {
     const pl = s.players[p.id];
     if (!pl) continue;
-    actors.push({ x: p.x * T, y: p.y * T, draw: (c) => CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }) });
-    tags.push([pl.name, p.x * T, p.y * T - 50, p.id]);
+    actors.push({ x: p.x, y: p.y, me: p.id === myId, player: true, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }) });
+    tags.push([pl.name, isoX(p.x, p.y), isoY(p.x, p.y, 50), p.id]);
   }
   for (const m of s.strays) {
     const sp = STRAY_SPOTS[m.i];
-    if (sp) actors.push({ x: sp.x * T, y: (sp.y + 0.4) * T, draw: (c) => { prop(c, 'strayMug', sp.x * T, sp.y * T - sp.z); } });
+    if (sp) actors.push({ x: sp.x, y: sp.y, hw: 0.1, hd: 0.1, h: 20, draw: (c, sx, sy) => { prop(c, 'strayMug', sx, sy - sp.z); } });
   }
-  actors.push({ x: HANGBOARD.x * T, y: HANGBOARD.y * T, draw: (c) => { prop(c, 'hangboard', HANGBOARD.x * T, HANGBOARD.y * T); } });
-  stepCars(dt, actors.slice());
+  stepCars(dt, actors.filter((a) => a.h === undefined));
   actors.push(...carActors());
   const cam = { x: Math.round(lens.x), y: Math.round(lens.y) };
-  drawScene(sb, { scene: 'street', cam, w: vw, h: vh, t, actors, open: (zz) => unlocked(s, zz), look: s.facade });
+  drawIso(sb, { cam, w: vw, h: vh, t, actors, open: (zz) => unlocked(s, zz), look: s.facade });
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(sbuf, 0, 0, vw * z, vh * z);
-  // name tags at screen resolution so the text stays sharp
+  // name tags and shop signs at screen resolution so the text stays sharp
   ctx.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z);
+  for (const [name, x, y] of signs) if (Math.abs(x - isoX(me.x, me.y)) < 340 && Math.abs(y - isoY(me.x, me.y)) < 220) label(ctx, name, x, y, '#ffd98a');
   for (const [name, x, y, id] of tags) { label(ctx, name, x, y); emoteBubble(ctx, id, x, y - 12); }
-  Object.assign(view, { cx: cam.x, cy: cam.y, zoom: z / dpr });
+  Object.assign(view, { cx: cam.x, cy: cam.y, zoom: z / dpr, iso: true });
   toWorld();
 }
 
@@ -411,6 +418,7 @@ function render(t: number) {
   }
   if (me.zone === 'street') { street(t, dpr); return overlays(); }
   lens.on = false;
+  view.iso = false;
   const zone = ZONES[me.zone];
   // whole device pixels per world pixel keep the pixel art crisp
   const zoom = Math.max(1, Math.round(Math.max(1.8, Math.min(cw / (15 * T), ch / (9 * T))) * dpr) + settings.zoom) / dpr;
@@ -505,7 +513,7 @@ function teammatePins() {
     const pl = S!.players[id];
     if (!pl?.online) continue;
     const p = towards(me.zone, r.zone, r.x, r.y);
-    const sx = (p.x * T - view.cx) * view.zoom * dpr, sy = ((p.y - (r.zone === me.zone ? 0.8 : 0)) * T - view.cy) * view.zoom * dpr;
+    const sx = ((view.iso ? isoX(p.x, p.y) : p.x * T) - view.cx) * view.zoom * dpr, sy = ((view.iso ? isoY(p.x, p.y, r.zone === me.zone ? 26 : 0) : (p.y - (r.zone === me.zone ? 0.8 : 0)) * T) - view.cy) * view.zoom * dpr;
     const inside = sx >= box.l && sx <= box.r && sy >= box.t && sy <= box.b;
     if (inside && r.zone === me.zone) continue; // in view: their name tag is enough
     // slide the pin from the centre toward them until it meets the box
@@ -567,7 +575,7 @@ function frame(now: number) {
   if (S) { renderTablet(S); renderBook(S); }
   // Don't fade the HUD out from under someone who's reading.
   const amb = ambientOn || (settings.hudFade && now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen() && !settingsOpen());
-  setPlace(me.zone, me.x, weatherNow(), hourNow());
+  setPlace(me.zone, me.x, me.y, weatherNow(), hourNow());
   if (amb !== ambientNow || me.zone !== moodZone) {
     ambientNow = amb;
     moodZone = me.zone;

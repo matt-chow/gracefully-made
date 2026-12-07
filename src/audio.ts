@@ -2,7 +2,7 @@
 // (rain, wind, traffic, birds). No audio files. The music plays *in the café*: outside it pans and fades with your
 // distance from the door, and everything outdoors is muffled when you're indoors.
 import type { ZoneId } from '../shared/state.ts';
-import { CAFE_DOOR_X } from '../shared/townMap.ts';
+import { CAFE_OUT } from '../shared/townMap.ts';
 import type { WeatherId } from './town/render.ts';
 
 let ac: AudioContext | null = null;
@@ -117,16 +117,16 @@ export function setMood(ambient: boolean, zone: ZoneId) {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** Where the listener is, for positional music and outdoor sounds; call every frame (throttled here). */
-export function setPlace(zone: ZoneId, x: number, weather: WeatherId, hour: number) {
+export function setPlace(zone: ZoneId, x: number, y: number, weather: WeatherId, hour: number) {
   if (!ac || performance.now() - lastPlace < 200) return;
   lastPlace = performance.now();
   const t = ac.currentTime, out = zone === 'street', cafe = zone === 'cafe';
   // Café music: full inside, through the walls elsewhere indoors, and from the door when out on the street.
-  const d = x - CAFE_DOOR_X;
-  const level = cafe ? 1 : out ? clamp(1 - Math.abs(d) / 16, 0.12, 0.75) : 0.3;
+  const d = Math.hypot(x - CAFE_OUT.x, y - CAFE_OUT.y), side = (x - CAFE_OUT.x) - (y - CAFE_OUT.y); // side: screen left/right in iso
+  const level = cafe ? 1 : out ? clamp(1 - d / 16, 0.12, 0.75) : 0.3;
   music.gain.setTargetAtTime(level, t, 0.6);
-  musicPan.pan.setTargetAtTime(out ? clamp(-d / 10, -0.8, 0.8) : 0, t, 0.6);
-  musicLp.frequency.setTargetAtTime(cafe ? 20000 : out ? 1800 - clamp(Math.abs(d) * 60, 0, 1100) : 600, t, 0.6);
+  musicPan.pan.setTargetAtTime(out ? clamp(-side / 10, -0.8, 0.8) : 0, t, 0.6);
+  musicLp.frequency.setTargetAtTime(cafe ? 20000 : out ? 1800 - clamp(d * 60, 0, 1100) : 600, t, 0.6);
   // Outdoors: muffled behind walls when inside (the crossfade is the filter + gain easing over ~1 s).
   outLp.frequency.setTargetAtTime(out ? 20000 : 450, t, 0.4);
   outdoor.gain.setTargetAtTime(out ? 1 : 0.35, t, 0.4);

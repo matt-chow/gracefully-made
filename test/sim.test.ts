@@ -6,7 +6,7 @@ import { ADDONS, attraction, BACK_SPOTS, BOOK_LABEL, DRINKS, hotkey } from '../s
 import { blocked, inRect, R, ROW, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
-import { DOORS, FRONT_Y, STRAY_SPOTS } from '../shared/townMap.ts';
+import { doorOut, DOORS, STRAY_SPOTS } from '../shared/townMap.ts';
 
 const fx = (): Fx => ({ toasts: [] });
 const run = (s: State, secs: number) => { for (let t = 0; t < secs; t += 0.2) step(s, 0.2, fx()); };
@@ -244,7 +244,7 @@ const z = newState();
 join(z, 'p1', 'Ana', {});
 const zp = z.players.p1;
 // bought at its own street door
-Object.assign(zp, { zone: 'street', x: DOORS.find((d) => d.zone === 'library')!.x, y: FRONT_Y + 0.9 });
+Object.assign(zp, { zone: 'street', ...doorOut(DOORS.find((d) => d.zone === 'library')!), dir: 0 });
 assert.equal(target(z, 'p1')?.label, '…Dark Academia Library: $400 to unlock');
 assert.ok(!canPlace(z, 'plant', 5, 5, 'library'), 'cannot furnish a locked room');
 z.money = 500;
