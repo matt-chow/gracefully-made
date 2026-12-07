@@ -9,6 +9,8 @@ import { blocked, distToRect, inRect, ZONES } from './world.ts';
 /** How many baristas a café room seats: the host picks when opening it; rooms from before the choice keep 2.
  *  shortcut: capped at 5 until seating and guest pacing are tuned for bigger crews; raise CAP_MAX then. */
 export const CAP_MIN = 2, CAP_MAX = 5, CAP_DEFAULT = 2;
+/** Seconds a guest waits in line to order, then at the pickup for their drink, before giving up. */
+export const QUEUE_PATIENCE = 120, WAIT_PATIENCE = 200;
 export const capOf = (s: Pick<State, 'cap'>) => Math.min(CAP_MAX, Math.max(CAP_MIN, Math.round(Number.isFinite(s.cap) ? s.cap! : CAP_DEFAULT)));
 import { SLOTS } from './cafe.ts';
 export { SLOTS };
@@ -93,7 +95,7 @@ function guests(s: State, dt: number) {
       const spot = g.st === 'queue' ? QUEUE(queue.indexOf(g)) : PICKUP_SPOT(waiting.indexOf(g));
       const goal = g.path.at(-1) ?? g;
       if (Math.hypot(goal.x - spot.x, goal.y - spot.y) > 0.01) g.path = g.y > DOOR.y ? [DOOR, spot] : [spot]; // still outside: in through the door first
-      if ((g.t += dt) > (g.st === 'queue' ? 120 : 200)) leave(s, g, false);
+      if ((g.t += dt) > (g.st === 'queue' ? QUEUE_PATIENCE : WAIT_PATIENCE)) leave(s, g, false);
     } else if (g.st === 'drink' && !g.path.length && (g.t -= dt) <= 0) leave(s, g, true);
   }
   for (const g of s.guests) if (g.st === 'leave' && !g.path.length && g.togo && Math.random() < 0.35) stray(s);

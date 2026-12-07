@@ -12,7 +12,7 @@ import { addRun, challengeCode, emptyRecords, parseChallenge, poolKey, recordKey
 import { bookOpen, closeBook, initBook, openBook, renderBook, steps, turn } from './book.ts';
 import { initPause, pauseOpen, togglePause } from './pause.ts';
 import { a11y, announce, held, isUse, setPref } from './a11y.ts';
-import { actAt, cafeProps, drawCup, drawIcon, lookFor } from './cafeView.ts';
+import { actAt, cafeProps, cupIcon, drawCup, drawIcon, lookFor } from './cafeView.ts';
 import { label, T } from './draw.ts';
 import { connect } from './net.ts';
 import { drawGround } from './scene.ts';
@@ -490,10 +490,12 @@ function render(t: number) {
     cy = (H * T - ch / zoom) / 2 - TOP * T;
   } else {
     // a little wider than the café's camera: the TV on the back wall and the customers at the pickup both stay in shot
-    zoom = Math.max(1, Math.round(Math.max(1.5, Math.min(cw / (15 * T), ch / (11 * T))) * dpr) + settings.zoom) / dpr;
-    const vw = cw / zoom, vh = ch / zoom, ox = myRacer()!.bar * BAR_W;
+    // the tickets panel owns the left edge: frame the bar in the space to its right so it never covers the cups and grinder
+    const tk = $('vs-tickets'), inset = tk.offsetParent ? tk.getBoundingClientRect().right + 6 : 0, aw = cw - inset;
+    zoom = Math.max(1, Math.round(Math.max(1.5, Math.min(aw / (15 * T), ch / (11 * T))) * dpr) + settings.zoom) / dpr;
+    const vw = aw / zoom, vh = ch / zoom, ox = myRacer()!.bar * BAR_W;
     const cam = (p: number, view: number, lo: number, hi: number) => (hi - lo < view ? (lo + hi - view) / 2 : Math.min(Math.max(p - view / 2, lo), hi - view));
-    cx = cam((ox + me.x) * T, vw, 0, W * T);
+    cx = cam((ox + me.x) * T, vw, 0, W * T) - inset / zoom;
     cy = cam(2 * T, vh, -TOP * T, (FLOOR_H + 1.2) * T); // the bar is shallow: frame all of it, follow only sideways
   }
   ctx.setTransform(zoom * dpr, 0, 0, zoom * dpr, -Math.round(cx * zoom * dpr), -Math.round(cy * zoom * dpr));
@@ -524,20 +526,6 @@ function banner(s: VsState) {
   bannerT = performance.now() + (s.phase === 'prep' ? 2600 : s.phase === 'paused' ? 1e9 : 1300);
 }
 
-const ticketIcons = new Map<string, string>();
-/** A data URL of the drink's cup, drawn once per drink. */
-function cupIcon(drink: string) {
-  if (!ticketIcons.has(drink) && iconsReady()) {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 40;
-    const g = cv.getContext('2d')!;
-    g.imageSmoothingEnabled = false;
-    g.scale(2, 2);
-    drawCup(g, 5, 14, DRINKS[drink].parts);
-    ticketIcons.set(drink, cv.toDataURL());
-  }
-  return ticketIcons.get(drink) ?? '';
-}
 
 let lastCount = -1, lastTick = -1;
 function ui() {

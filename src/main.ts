@@ -1,11 +1,11 @@
 /// <reference types="vite/client" />
-import { attraction, hotkey, BOOK, BOOK_LABEL, unlocked, cleanliness, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
+import { attraction, DRINKS, hotkey, BOOK, BOOK_LABEL, unlocked, cleanliness, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
-import { SLOTS } from '../shared/sim.ts';
+import { SLOTS, WAIT_PATIENCE } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
 import { EMOTES, type Dir, type ClientMsg, type Held, type ServerMsg, type State, type ZoneId } from '../shared/state.ts';
 import { inRect, move, towards, ZONES } from '../shared/world.ts';
-import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
+import { actAt, cafeProps, cupIcon, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
 import { label, T } from './draw.ts';
 import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
@@ -283,11 +283,22 @@ function local(): State {
   return { ...S!, players: { ...S!.players, [myId]: { ...S!.players[myId], x: me.x, y: me.y, zone: me.zone } } };
 }
 
+/** Orders waiting at the pickup, oldest first, numbered like the bubbles over their heads (cafeView bubble()). */
+const ORDERS_SHOWN = 6;
+function orders(s: State) {
+  const wait = s.guests.filter((g) => g.st === 'wait' && g.drink), line = s.guests.filter((g) => g.st === 'queue').length;
+  const el = html('orders', !wait.length && !line ? '' : `<h4>Orders</h4>${wait.slice(0, ORDERS_SHOWN).map((g, i) => {
+    const left = Math.max(0, 1 - g.t / WAIT_PATIENCE), pct = Math.round(left * 20) * 5; // 5% steps: the DOM only changes now and then
+    return `<div class="order${left < 0.25 ? ' late' : ''}"><span class="num">${i + 1}</span><img src="${cupIcon(g.drink!)}" alt="" width="28" height="28"><b>${DRINKS[g.drink!].name}</b><span class="wait" title="Patience left"><i style="width:${pct}%"></i></span></div>`;
+  }).join('')}${wait.length > ORDERS_SHOWN ? `<small>+${wait.length - ORDERS_SHOWN} more</small>` : ''}${line ? `<small>${line} waiting to order</small>` : ''}`);
+  el.classList.toggle('hidden', !el.innerHTML);
+}
 const LOW = 3;
 const SUPPLY_ICON = { beans: '☕', milk: '🥛', choc: '🍫', vanilla: '🍦', caramel: '🍮', matcha: '🍵', tea: '🍃', chai: '🍂', cups: '🥤' };
 function hud() {
   if (!S) return;
   html('money', `$${Math.floor(S.money)}`);
+  orders(S);
   const inv = S.inv;
   const clean = Math.round(cleanliness(S) * 100);
   html('extra-stats', `${S.test ? '<span class="stat" title="Test room: endless money and stock">🧪 Test</span>' : ''}<span class="stat" title="Rating (attraction)">✨ ${attraction(S)}</span>${clean < 80 ? `<span class="stat warn" title="Cleanliness: wash mugs and scrub spills">🧽 ${clean}%</span>` : ''}`);

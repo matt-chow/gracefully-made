@@ -225,7 +225,7 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .vs-racers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .vs-racers li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #fffaf0; border: 2px solid var(--ink); border-radius: 8px; font-weight: 600; }
 .vs-racers li.empty { opacity: .55; border-style: dashed; font-weight: 400; }
-.vs-racers li .tag { margin-left: auto; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 6px; background: var(--cream-2); }
+.vs-racers li .tag { margin-left: auto; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 4px; background: rgba(15, 14, 28, .35); }
 .vs-racers li .tag.ok { background: var(--moss); color: var(--cream); }
 .vs-racers li .tag.off { background: #6b5a50; color: var(--cream); }
 .vs-prefs { display: grid; gap: 4px; margin-top: 12px; font-size: 14px; }
@@ -332,3 +332,21 @@ body.calm *, body.calm *::before, body.calm *::after { animation: none !importan
 .touch-btns { pointer-events: auto; display: grid; grid-template-columns: repeat(3, auto); gap: 8px; align-items: end; touch-action: none; }
 .touch-btns button { width: 52px; height: 44px; border-radius: 10px; border: 3px solid var(--ink); background: var(--cream-2); font-weight: 700; user-select: none; -webkit-user-select: none; }
 .touch-btns .use { grid-column: 1 / -1; justify-self: end; width: 76px; height: 76px; border-radius: 50%; background: var(--brick); color: var(--cream); font-size: 26px; }
+
+/* code boxes: a pasted invite link shrinks to its code, so keep the box text modest */
+#code, #vs-code { font-size: 15px; letter-spacing: 1px; padding: 5px 8px; }
+#code::placeholder, #vs-code::placeholder { font-size: 13px; letter-spacing: 0; text-transform: none; }
+
+/* café orders: oldest first, numbered like the bubbles over the guests */
+.orders { position: absolute; left: 10px; top: 58px; width: 190px; padding: 6px 8px; display: grid; gap: 4px; }
+.orders h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: .8; }
+.order { display: grid; grid-template-columns: 18px 28px 1fr; grid-template-rows: auto 4px; column-gap: 6px; align-items: center; padding: 2px 4px; border-radius: 4px; background: rgba(15, 14, 28, .35); }
+.order .num { grid-row: span 2; width: 18px; height: 18px; border-radius: 50%; background: #9c4630; color: #fffaf0; font: 700 11px/18px Fredoka, system-ui, sans-serif; text-align: center; }
+.order img { grid-row: span 2; width: 28px; height: 28px; image-rendering: pixelated; }
+.order b { font-size: 14px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order .wait { height: 4px; border-radius: 2px; background: rgba(255, 250, 240, .2); overflow: hidden; }
+.order .wait i { display: block; height: 100%; background: #8fd18a; }
+.order.late .wait i { background: #e0664a; }
+.order.late b::after { content: ' ⌛'; }
+.orders small { font-size: 12px; opacity: .8; }
+@media (max-width: 700px) { .orders { width: 150px; } }

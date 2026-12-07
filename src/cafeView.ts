@@ -5,7 +5,7 @@ import { randomLook, type Held, type Look, type State, type Station, type ZoneId
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
 import { a11y } from './a11y.ts';
-import { band, CharacterSpriteRenderer, env, icon, iconFor, prop, slab, type Act } from './sprites.ts';
+import { band, CharacterSpriteRenderer, env, icon, iconFor, iconsReady, prop, slab, type Act } from './sprites.ts';
 
 /** A player standing at a station that's running works it with their hands. */
 export const actAt = (s: State, x: number, y: number): Act | null =>
@@ -72,6 +72,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     } });
   }
 
+  const waiting = s.guests.filter((g) => g.st === 'wait'); // numbered like the orders list (see orders())
   for (const g of s.guests) {
     const to = g.path[0], p = smooth(g, t);
     const moving = !!to || p.moving;
@@ -79,7 +80,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
     out.push({ y: p.y, draw: () => {
       const sipping = g.st === 'drink' && !moving, holding = sipping || (g.togo && g.st === 'leave');
       CharacterSpriteRenderer.draw(c, p.x * T, p.y * T, lookFor(g.seed), dir, t + g.id, moving, { role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, act: 'drink', held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null, persona: persona(g.seed) });
-      if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!);
+      if (g.st === 'wait') bubble(c, p.x * T, p.y * T - 50, g.drink!, waiting.indexOf(g) + 1);
       if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) bubble(c, p.x * T, p.y * T - 50, null);
     } });
   }
@@ -238,6 +239,21 @@ function portafilter(c: Ctx, x: number, y: number) {
   rr(c, x + 6, y - 6, 10, 4, 2, INK);
 }
 
+const cupIcons = new Map<string, string>();
+/** A data URL of the drink's cup for HTML lists, drawn once per drink. */
+export function cupIcon(drink: string) {
+  if (!cupIcons.has(drink) && iconsReady()) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 40;
+    const g = cv.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    g.scale(2, 2);
+    drawCup(g, 5, 14, DRINKS[drink].parts);
+    cupIcons.set(drink, cv.toDataURL());
+  }
+  return cupIcons.get(drink) ?? '';
+}
+
 export function drawCup(c: Ctx, x: number, y: number, parts: string[]) {
   icon(c, iconFor({ k: 'cup', parts }), x - 8, y - 15, 16); // the same per-drink art as the hotbar
 }
@@ -258,10 +274,16 @@ function bevel(c: Ctx, x: number, y: number, w: number, h: number) {
   c.fillStyle = '#7EA2C4'; c.fillRect(x + 3, y + 3, w - 6, (h - 6) / 2);
 }
 
-function bubble(c: Ctx, x: number, y: number, drink: string | null) {
+function bubble(c: Ctx, x: number, y: number, drink: string | null, n = 0) {
   ink(c);
   rr(c, x - 13, y - 22, 26, 20, 7, '#fffaf0');
   c.beginPath(); c.moveTo(x - 4, y - 3); c.lineTo(x, y + 3); c.lineTo(x + 4, y - 3); c.fillStyle = '#fffaf0'; c.fill();
+  if (n) { // order number, matching the orders list
+    ink(c);
+    c.beginPath(); c.arc(x - 14, y - 21, 6.5, 0, 7); c.fillStyle = '#9c4630'; c.fill(); c.stroke();
+    c.fillStyle = '#fffaf0'; c.font = '700 9px Fredoka, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(String(n), x - 14, y - 20.5);
+  }
   if (drink) {
     drawCup(c, x, y - 6, DRINKS[drink].parts);
     label(c, DRINKS[drink].name, x, y - 24);
