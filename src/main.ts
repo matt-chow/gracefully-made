@@ -9,6 +9,7 @@ import { actAt, cafeProps, drawIcon, drawPlaced, drawStains, furnitureProps } fr
 import { label, T } from './draw.ts';
 import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
+import { initPause, pauseOpen, togglePause } from './pause.ts';
 import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { connectSolo } from './solo.ts';
@@ -112,7 +113,8 @@ addEventListener('pointerdown', wake);
 
 let vsMode = false; // Barista VS has its own screen and keys (src/vsGame.ts)
 addEventListener('keydown', (e) => {
-  if (vsMode) return;
+  if (vsMode || !S) return;
+  if (pauseOpen()) { if (e.key === 'Escape') togglePause(false); return; } // paused: only Esc (or the buttons) gets you out
   // Only text fields eat keys: a focused checkbox (the phone's Auto-restock) used to swallow every hotkey.
   if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') return;
   const k = e.key.toLowerCase();
@@ -120,7 +122,10 @@ addEventListener('keydown', (e) => {
   wake();
   startAudio();
   if (k === 'i' && !wasAmbient) ambientOn = true;
-  if (k === 'escape') { closeTablet(); closeBook(); toggleHelp(false); toggleSettings(false); build = null; }
+  if (k === 'escape') {
+    if (!tabletOpen() && !bookOpen() && !helpOpen() && !settingsOpen() && !build) { keys.clear(); return togglePause(true); }
+    closeTablet(); closeBook(); toggleHelp(false); toggleSettings(false); build = null;
+  }
   if ((k === 't' || k === 'p') && S) tabletOpen() ? closeTablet() : openTablet();
   if (k === 'b' && S) bookOpen() ? closeBook() : openBook(S.drinks.at(-1));
   if (k === 'h' || k === '?') toggleHelp();
@@ -562,6 +567,7 @@ lobby().then(({ code, name, look, solo, vs, cap }) => {
   initSettings(() => toggleSettings(false));
   // a fresh page load is the menu; solo saves on pagehide, and dropping ?room= keeps the invite from re-picking multiplayer
   $('main-menu').onclick = () => location.assign(location.pathname);
+  initPause(solo ? 'Your café is on hold until you resume.' : 'Your teammates keep the café running while you’re away.');
   $('reset-btn').onclick = () => {
     if (confirm(`Reset this café${solo ? '' : ' for everyone'}? Money, recipes, furniture, staff and unlocked rooms will be wiped. This cannot be undone.`)) send({ t: 'reset' });
   };

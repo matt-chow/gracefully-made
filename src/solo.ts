@@ -1,4 +1,5 @@
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
+import { pauseOpen } from './pause.ts';
 import { loadState, type ClientMsg, type ServerMsg } from '../shared/state.ts';
 import { tidyFurniture } from '../shared/shop.ts';
 
@@ -23,6 +24,7 @@ export function connectSolo(hello: () => ClientMsg, onMsg: (m: ServerMsg) => voi
 
   let ticks = 0;
   setInterval(() => {
+    if (pauseOpen()) return; // the pause menu really stops a solo café
     const fx: Fx = { toasts: [] };
     step(s, TICK_MS / 1000, fx);
     flush(fx);

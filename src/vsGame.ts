@@ -10,6 +10,7 @@ import {
 } from '../shared/vs.ts';
 import { addRun, challengeCode, emptyRecords, parseChallenge, poolKey, recordKey, runFrom, type Records, type RunMode } from '../shared/vsPractice.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, steps, turn } from './book.ts';
+import { initPause, pauseOpen, togglePause } from './pause.ts';
 import { actAt, cafeProps, drawCup, drawIcon, lookFor } from './cafeView.ts';
 import { label, T } from './draw.ts';
 import { connect } from './net.ts';
@@ -217,7 +218,11 @@ function emote(k: string) {
 function onKey(e: KeyboardEvent) {
   if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') return;
   const k = e.key.toLowerCase();
-  if (k === 'escape') { closeBook(); $('vs-chat').classList.add('hidden'); }
+  if (pauseOpen()) { if (k === 'escape') togglePause(false); return; }
+  if (k === 'escape') {
+    if (S && S.phase !== 'lobby' && !bookOpen() && $('vs-chat').classList.contains('hidden')) { keys.clear(); return togglePause(true); }
+    closeBook(); $('vs-chat').classList.add('hidden');
+  }
   if (!S || S.phase === 'lobby' || S.phase === 'done') return;
   if (k === 'tab') { e.preventDefault(); fullView = !fullView; }
   if (k === 'b') bookOpen() ? closeBook() : openBook(myRacer()?.cafe.vs?.tickets[0]?.drink);
@@ -763,6 +768,7 @@ function initUi(o: { code: string }) {
   $('vs-copy').onclick = () => navigator.clipboard.writeText(`${location.origin}${location.pathname}?vs=${o.code}`).then(() => toast('Invite link copied!'));
   const home = () => location.assign(location.pathname);
   $('vs-leave').onclick = $('vs-podium-leave').onclick = home;
+  initPause(practice ? 'Practice is still running: the clock keeps ticking.' : 'The race keeps going without you, so be quick.');
   $('vs-ready').onclick = $('vs-podium-ready').onclick = () => send({ t: 'ready', on: !myRacer()?.ready });
   $('vs-start').onclick = () => { if (practice) startPractice(); else send({ t: 'start' }); };
   $('vs-podium-next').onclick = () => {
