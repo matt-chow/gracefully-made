@@ -5,7 +5,7 @@ import { HAIRS, PANTS, SHIRTS, SKINS, type Dir, type Held, type Look } from '../
 import type { Ctx } from './draw.ts';
 
 type Rect4 = [number, number, number, number];
-interface Atlas { img: HTMLImageElement; map: { sprites: Record<string, Rect4>; anchors?: Record<string, [number, number]>; origin?: [number, number]; hand?: [number, number][][] } | null }
+interface Atlas { img: HTMLImageElement; map: { sprites: Record<string, Rect4>; anchors?: Record<string, [number, number]>; origin?: [number, number]; hand?: [number, number][][]; cell?: [number, number]; frames?: number } | null }
 
 // Node tests import the client modules too; there the atlases simply never become ready.
 function load(name: string): Atlas {
@@ -15,10 +15,16 @@ function load(name: string): Atlas {
   fetch(`/assets/${name}.json`).then((r) => r.json()).then((m) => (a.map = m), () => {});
   return a;
 }
-const A = { icons: load('icons'), chars: load('chars'), tiles: load('tiles'), props: load('props'), env: load('env') };
+const A = { icons: load('icons'), chars: load('chars'), tiles: load('tiles'), props: load('props'), env: load('env'), iso: load('iso'), ichars: load('ichars') };
 const ready = (a: Atlas) => !!a.map && a.img.complete && a.img.naturalWidth > 0;
 export const iconsReady = () => ready(A.icons);
 export const envReady = () => ready(A.env);
+export const isoReady = () => ready(A.iso);
+/** v2.1 iso sprite `name`: atlas image, source rect and anchor, or null until loaded / if the art doesn't exist yet. */
+export function isoSprite(name: string) {
+  const r = ready(A.iso) ? A.iso.map!.sprites[name] : undefined;
+  return r ? { img: A.iso.img, r, a: A.iso.map!.anchors?.[name] ?? [r[2] >> 1, r[3]] } : null;
+}
 
 /** v2 environment sprite `name` with its ground anchor at (x, y); `flip` mirrors it about the anchor. */
 export function env(c: Ctx, name: string, x: number, y: number, flip = false) {
@@ -169,15 +175,15 @@ export function car(c: Ctx, i: number, x: number, y: number, left: boolean) {
 // ───────── CharacterSpriteRenderer: players, staff and visitors share one layered rig ─────────
 
 export type Role = 'player' | 'barista' | 'cleaner' | 'visitor';
-const CELL_W = 32, CELL_H = 40;
-const frames = () => (A.chars.map as { frames?: number } | undefined)?.frames ?? 5;
+const frames = (a: Atlas) => a.map?.frames ?? 5;
+const cellOf = (a: Atlas) => a.map?.cell ?? [32, 40];
 const GARMENTS = ['hoodie', 'jacket', 'sweater'];
 // Off-palette colours (old saves, hand-edited looks) fall back to the first swatch.
 const idx = (a: readonly string[], v: string) => Math.max(0, a.indexOf(v));
 const rigs = new Map<string, HTMLCanvasElement>();
 
 /** Composites the layer strips for one look + role into a single 20-cell strip, cached. */
-function rig(look: Look, role: Role, seed: number, persona = '') {
+function rig(at: Atlas, look: Look, role: Role, seed: number, persona = '') {
   const s = idx(SHIRTS, look.shirt);
   const bottom = [`legs/${idx(PANTS, look.pants)}`, `skirt/${idx(PANTS, look.pants)}`, `dress/${s}`][look.fit ?? 0];
   const top = role === 'visitor' ? `${GARMENTS[seed % 3]}/${s}` : `shirt/${s}`;
@@ -190,14 +196,15 @@ function rig(look: Look, role: Role, seed: number, persona = '') {
     `hair/${look.style}/${idx(HAIRS, look.hair)}`,
     persona && `hat/${persona}`,
   ];
-  const key = layers.join();
+  const key = (at === A.ichars ? 'i:' : '') + layers.join();
   let cv = rigs.get(key);
   if (!cv) {
     cv = document.createElement('canvas');
-    cv.width = CELL_W * frames() * 4;
-    cv.height = CELL_H;
+    const [cw, ch] = cellOf(at);
+    cv.width = cw * frames(at) * 4;
+    cv.height = ch;
     const g = cv.getContext('2d')!;
-    for (const l of layers) if (l) spr(g, A.chars, l, 0, 0);
+    for (const l of layers) if (l) spr(g, at, l, 0, 0);
     rigs.set(key, cv);
   }
   return cv;
@@ -205,26 +212,28 @@ function rig(look: Look, role: Role, seed: number, persona = '') {
 
 /** craft: hands busy at a station · clean: scrubbing · drink: sips now and then (seated). */
 export type Act = 'craft' | 'clean' | 'drink';
-export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean; persona?: string; act?: Act | null }
+/** `iso`: the outdoor street, drawn with the diagonal-facing ichars atlas once it has loaded. */
+export interface CharOpts { role: Role; seed?: number; held?: Held | null; sit?: boolean; persona?: string; act?: Act | null; iso?: boolean }
 
 export const CharacterSpriteRenderer = {
   /** Character standing (or sitting) with feet at (x, y), plus its held item in hand. */
   draw(c: Ctx, x: number, y: number, look: Look, dir: Dir, t: number, moving: boolean, o: CharOpts) {
-    if (!ready(A.chars)) return false;
-    const F = frames(), rich = F > 5, ph = t + (o.seed ?? 0) * 0.37; // phase-shift so a crowd doesn't move in lockstep
+    const at = o.iso && ready(A.ichars) ? A.ichars : A.chars;
+    if (!ready(at)) return false;
+    const F = frames(at), rich = F > 5, [CW, CH] = cellOf(at), ph = t + (o.seed ?? 0) * 0.37; // phase-shift so a crowd doesn't move in lockstep
     const frame = !rich ? (o.sit ? 4 : moving ? Math.floor(t * 8) % 4 : 0)
       : o.sit ? (o.act === 'drink' && ph % 5 < 1.2 ? 10 : 4)
       : moving ? Math.floor(t * 8) % 4
       : o.act === 'craft' ? 6 + (Math.floor(ph * 4) % 2)
       : o.act === 'clean' ? 8 + (Math.floor(ph * 5) % 2)
       : ph % 3 < 1.5 ? 0 : 5; // breathing
-    const [ox, oy] = A.chars.map!.origin ?? [16, 37];
+    const [ox, oy] = at.map!.origin ?? [16, 37];
     const left = Math.round(x) - ox, top = Math.round(y) - oy;
-    const [hx, hy] = A.chars.map!.hand?.[dir][frame] ?? [16, 28];
+    const [hx, hy] = at.map!.hand?.[dir][frame] ?? [16, 28], away = at === A.ichars ? dir === 1 || dir === 3 : dir === 3;
     const item = () => o.held && icon(c, iconFor(o.held), left + hx - 8, top + hy - 14, 16);
-    if (dir === 3) item(); // facing away: the item is tucked behind the body
-    c.drawImage(rig(look, o.role, o.seed ?? 0, o.persona), (dir * F + frame) * CELL_W, 0, CELL_W, CELL_H, left, top, CELL_W, CELL_H);
-    if (dir !== 3) item();
+    if (away) item(); // facing away: the item is tucked behind the body
+    c.drawImage(rig(at, look, o.role, o.seed ?? 0, o.persona), (dir * F + frame) * CW, 0, CW, CH, left, top, CW, CH);
+    if (!away) item();
     return true;
   },
 };

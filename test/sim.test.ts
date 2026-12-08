@@ -6,7 +6,10 @@ import { ADDONS, attraction, BACK_SPOTS, BOOK_LABEL, DRINKS, hotkey } from '../s
 import { blocked, inRect, R, ROW, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
-import { doorOut, DOORS, STRAY_SPOTS } from '../shared/townMap.ts';
+import { doorOut, DOORS, isoFacing, STRAY_SPOTS } from '../shared/townMap.ts';
+// street facing: dominant axis wins; a straight screen move keeps a matching diagonal, else faces the camera
+assert.deepEqual([isoFacing(1, 0.1), isoFacing(-1, 0), isoFacing(0, 1), isoFacing(0.1, -1)], [2, 1, 0, 3]);
+assert.deepEqual([isoFacing(1, -1, 3), isoFacing(1, -1, 0), isoFacing(-1, 1, 1), isoFacing(-1, 1), isoFacing(-1, -1)], [3, 2, 1, 0, 3]);
 
 const fx = (): Fx => ({ toasts: [] });
 const run = (s: State, secs: number) => { for (let t = 0; t < secs; t += 0.2) step(s, 0.2, fx()); };

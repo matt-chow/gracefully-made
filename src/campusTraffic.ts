@@ -4,7 +4,7 @@
 import { absMinute, advanceMinutes, isExamWeek, newCampus, postFlyer, weekday } from '../campus/simulation.ts';
 import type { CampusState, NodeId, WingId } from '../campus/types.ts';
 import { unlocked } from '../shared/cafe.ts';
-import { EDGE_PATHS, type Pt } from '../shared/townMap.ts';
+import { EDGE_PATHS, isoFacing, type Pt } from '../shared/townMap.ts';
 import type { State, ZoneId } from '../shared/state.ts';
 import { lookFor } from './cafeView.ts';
 import { CharacterSpriteRenderer } from './sprites.ts';
@@ -30,8 +30,7 @@ function along(p: Pt[], d: number) {
     const a = p[i - 1], b = p[i], len = Math.hypot(b.x - a.x, b.y - a.y);
     if (d <= len || i === p.length - 1) {
       const k = len ? Math.min(1, d / len) : 1;
-      const fx = (b.x - a.x) - (b.y - a.y), fy = (b.x - a.x + b.y - a.y) / 2; // facing follows the screen (iso)
-      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir: Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : fy < 0 ? 3 : 0 };
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir: isoFacing(b.x - a.x, b.y - a.y) };
     }
     d -= len;
   }
@@ -73,6 +72,6 @@ export function walkerActors(now: number, t: number): Actor[] {
   for (let i = walkers.length - 1; i >= 0; i--) if ((now - walkers[i].start) * SPEED > walkers[i].len) walkers.splice(i, 1);
   return walkers.map((w) => {
     const p = along(w.pts, (now - w.start) * SPEED);
-    return { x: p.x, y: p.y, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, lookFor(w.seed), p.dir as 0, t + w.seed, true, { role: 'visitor', seed: w.seed }) };
+    return { x: p.x, y: p.y, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, lookFor(w.seed), p.dir as 0, t + w.seed, true, { role: 'visitor', seed: w.seed, iso: true }) };
   });
 }

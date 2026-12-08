@@ -69,6 +69,15 @@ export const DOORS: Door[] = [
 export const doorRect = (d: Door): Rect => d.face === 's' ? { x: d.x - 0.8, y: d.y, w: 1.6, h: 0.6 } : { x: d.x, y: d.y - 0.8, w: 0.6, h: 1.6 };
 /** Where you come out of a door, and which way you face. */
 export const doorOut = (d: Door): Pt & { dir: Dir } => d.face === 's' ? { x: d.x, y: d.y + 0.9, dir: 0 } : { x: d.x + 0.9, y: d.y, dir: 2 };
+/** Which diagonal a street sprite faces when moving by (dx, dy) tiles: 0 +y (SW), 1 −x (NW), 2 +x (SE), 3 −y (NE).
+ *  Straight screen moves sit between two diagonals: keep `prev` if it's one of them, else prefer facing the camera. */
+export function isoFacing(dx: number, dy: number, prev: Dir = 0): Dir {
+  const xd: Dir = dx < 0 ? 1 : 2, yd: Dir = dy < 0 ? 3 : 0;
+  if (Math.abs(dx) > Math.abs(dy) * 1.25) return xd;
+  if (Math.abs(dy) > Math.abs(dx) * 1.25) return yd;
+  if (prev === xd || prev === yd) return prev;
+  return yd === 0 ? 0 : xd === 2 ? 2 : 3;
+}
 /** The café's main (street) door: where people spawn. */
 export const CAFE_DOOR = DOORS[1];
 export const CAFE_OUT = doorOut(CAFE_DOOR);

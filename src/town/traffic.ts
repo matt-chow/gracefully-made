@@ -72,7 +72,7 @@ export const carActors = (): Actor[] => cars.map((car) => {
   const p = along(car.r, car.s), n = along(car.r, car.s + 0.4), dx = n.x - p.x, dy = n.y - p.y, alongX = Math.abs(dx) >= Math.abs(dy);
   return {
     x: p.x, y: p.y, hw: alongX ? 1.25 : 0.6, hd: alongX ? 0.6 : 1.25, h: 28,
-    draw: (c, sx, sy) => drawProp(c, `${alongX ? 'carX' : 'carY'}/${car.skin}`, sx, sy),
+    draw: (c, sx, sy) => drawProp(c, `car/${alongX ? (dx > 0 ? 'E' : 'W') : dy > 0 ? 'S' : 'N'}/${car.skin}`, sx, sy, `${alongX ? 'carX' : 'carY'}/${car.skin}`),
     lights: (l, dark) => {
       if (dark < 0.2 && !car.brake) return;
       const m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m;

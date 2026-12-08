@@ -3,11 +3,12 @@
 // projects it: +x runs to the lower right, +y to the lower left, z (px) straight up. Light comes from the upper left,
 // so south faces are lit and east faces fall into cool shade.
 //
-// GATE-1 BLOCKOUT: buildings, props and cars are drawn from flat-shaded primitives so the map can be judged before
-// any detailed art. Sprites from the Codex pipeline replace `propSprite`/`buildingSprite` bodies in gate 2.
+// Art comes from the `iso` atlas (scripts/iso/*, names in docs/iso/ART_CONTRACT.md) once it has loaded; anything without
+// art yet falls back to the gate-1 blockout primitives below.
 import type { ZoneId } from '../../shared/state.ts';
 import { BUILDINGS, CROSSINGS, DOORS, HANGBOARD, STREET_GRID, STREET_H, STREET_LIGHTS, STREET_PROPS, STREET_W, footOf, type Building, type Prop } from '../../shared/townMap.ts';
 import { a11y } from '../a11y.ts';
+import { isoReady, isoSprite } from '../sprites.ts';
 import { drift, grade, rain, SEASON, sky, type Actor, type Frame } from './render.ts';
 
 type C2 = CanvasRenderingContext2D;
@@ -120,9 +121,10 @@ function edge(g: C2, x0: number, y0: number, x1: number, y1: number, c: string, 
   g.lineTo(Math.round(isoX(x1, y1) - GX0) + 0.5, Math.round(isoY(x1, y1) - GY0) + 0.5 + dy);
   g.stroke();
 }
-let groundCv: HTMLCanvasElement | null = null;
+let groundCv: HTMLCanvasElement | null = null, groundArt = false;
 function ground() {
-  if (groundCv) return groundCv;
+  if (groundCv && groundArt === isoReady()) return groundCv;
+  groundArt = isoReady();
   groundCv = document.createElement('canvas');
   Object.assign(groundCv, { width: GW, height: GH });
   const g = groundCv.getContext('2d')!;
@@ -133,6 +135,12 @@ function ground() {
     if (c === 'g' && h % 5 === 0) col = mix(col, '#8db35e', 0.5);
     if ((c === 'r' || c === 'k') && h % 7 === 0) col = mix(col, '#3e3e48', 0.6);
     if (c === 'f') col = h % 3 ? col : mix(col, '#4f7a3a', 0.7);
+    const tile = isoSprite(`tile/${c}/${h % 4}`);
+    if (tile) {
+      g.drawImage(tile.img, ...tile.r, Math.round(isoX(x, y) - GX0 - tile.a[0]), Math.round(isoY(x, y) - GY0 - tile.a[1]), tile.r[2], tile.r[3]);
+      if (out) { g.fillStyle = `rgba(31,29,46,${Math.min(0.75, out * 0.09)})`; diamond(g, x, y); g.fill(); } // the city fades into the distance off the map
+      continue;
+    }
     g.fillStyle = mix(col, '#1f1d2e', Math.min(0.75, out * 0.09)); // the city fades into the distance off the map
     diamond(g, x, y);
     g.fill();
@@ -457,6 +465,33 @@ interface Item { x0: number; y0: number; x1: number; y1: number; l: number; t: n
 const fades = new Map<string, number>();
 export interface IsoFrame extends Frame { actors: Actor[]; open: (z: ZoneId) => boolean; look?: Look }
 
+/** Lit overlays to add into the light map (so windows and lamp heads glow through the night multiply): name, left, top. */
+const emit: [string, number, number][] = [];
+/** An item drawn from the iso atlas: `base` plus overlays faded by [suffix-or-name, alpha]. Null if there's no art. */
+function artItem(id: string, base: string, sx: number, sy: number, f: [number, number, number, number], tall: boolean, extra: [string, number][] = []): Item | null {
+  const s = isoSprite(base);
+  if (!s) return null;
+  const l = Math.round(sx - s.a[0]), t = Math.round(sy - s.a[1]), [w, h] = [s.r[2], s.r[3]];
+  const layers = [...extra, ['@snow', sky.cover] as [string, number]].map(([n, a]) => [isoSprite(n.startsWith('@') ? base + n : n), a] as const).filter(([o, a]) => o && a > 0.02);
+  const lit = nightK > 0.02 && isoSprite(base + '@lit');
+  return {
+    x0: f[0], y0: f[1], x1: f[2], y1: f[3], l, t, r: l + w, b: t + h, id, tall,
+    draw: (c) => {
+      c.drawImage(s.img, ...s.r, l, t, w, h);
+      const a0 = c.globalAlpha;
+      for (const [o, a] of layers) { c.globalAlpha = a0 * a; c.drawImage(o!.img, ...o!.r, l, t, w, h); }
+      if (lit) { c.globalAlpha = a0 * nightK; c.drawImage(lit.img, ...lit.r, l, t, w, h); emit.push([base + '@lit', l, t]); }
+      c.globalAlpha = a0;
+    },
+  };
+}
+/** Atlas name for a prop key: cars by heading (`carX` parks facing +x, `carY` nosed in facing +y), seasonal kinds first. */
+function artName(k: string) {
+  const [kind, v = '0'] = k.split('/');
+  if (kind === 'carX' || kind === 'carY') return `car/${kind === 'carX' ? 'E' : 'S'}/${v}`;
+  if (kind === 'car') return k;
+  return isoSprite(`${kind}/${sky.season}`) ? `${kind}/${sky.season}` : kind;
+}
 function spr(c: C2, s: Spr, sx: number, sy: number) { c.drawImage(s.cv, Math.round(sx - s.ax), Math.round(sy - s.ay)); }
 function sprItem(id: string, s: Spr, sx: number, sy: number, f: [number, number, number, number], tall: boolean): Item {
   const l = Math.round(sx - s.ax), t = Math.round(sy - s.ay);
@@ -491,7 +526,7 @@ function depthSort(items: Item[]) {
   return out;
 }
 
-let lm: HTMLCanvasElement | null = null, silCv: HTMLCanvasElement | null = null;
+let lm: HTMLCanvasElement | null = null, silCv: HTMLCanvasElement | null = null, maskCv: HTMLCanvasElement | null = null;
 /** Building name signs to draw at screen resolution: [name, art x, art y]. */
 export const signs: [string, number, number][] = [];
 
@@ -516,16 +551,21 @@ export function drawIso(b: C2, f: IsoFrame) {
   const vis = (it: Item) => it.r > cam.x && it.l < cam.x + w && it.b > cam.y && it.t < cam.y + h;
   const items: Item[] = [];
   for (const bd of [...BACKDROP, ...BUILDINGS]) {
-    const open = !bd.zone || f.open(bd.zone);
+    const open = !bd.zone || f.open(bd.zone), foot: [number, number, number, number] = [bd.x, bd.y, bd.x + bd.w, bd.y + bd.d];
+    const look = bd.id === 'cafe' && f.look ? [[`bld/cafe/paint/${f.look.paint}`, 1], [`bld/cafe/awning/${f.look.awning}`, 1]] as [string, number][] : [];
+    const art = artItem(bd.id, `bld/${bd.id}`, isoX(bd.x, bd.y), isoY(bd.x, bd.y), foot, true, [...look, ...(open ? [] : [['@shut', 1]] as [string, number][])]);
+    if (art) { if (vis(art)) items.push(art); continue; }
     const it = sprItem(bd.id, buildingSprite(bd, open, bd.id === 'cafe' ? f.look : undefined), 0, 0, [bd.x, bd.y, bd.x + bd.w, bd.y + bd.d], !bd.id.startsWith('b'));
     if (vis(it)) items.push(it);
   }
-  const over: Item[] = [];
   STREET_PROPS.forEach((p, i) => {
     const [fw, fd] = footOf(p) ?? [0.2, 0.2];
-    const it = sprItem(`p${i}`, propSprite(p), isoX(p.x, p.y), isoY(p.x, p.y), [p.x - fw / 2, p.y - fd / 2, p.x + fw / 2, p.y + fd / 2], TALL.has(p.k.split('/')[0]));
+    // the fountain sorts as its whole basin; a lantern string as the thin line it hangs along (y ± 1)
+    const foot: [number, number, number, number] = p.k === 'spout' ? [31, 24, 35, 28] : p.k === 'lanterns' ? [p.x - 0.05, p.y - 1, p.x + 0.05, p.y + 1] : [p.x - fw / 2, p.y - fd / 2, p.x + fw / 2, p.y + fd / 2];
+    const tall = TALL.has(p.k.split('/')[0]);
+    const it = artItem(`p${i}`, artName(p.k), isoX(p.x, p.y), isoY(p.x, p.y), foot, tall) ?? sprItem(`p${i}`, propSprite(p), isoX(p.x, p.y), isoY(p.x, p.y), foot, tall);
     if (!vis(it)) return;
-    (p.k === 'lanterns' ? over : items).push(it);
+    items.push(it);
   });
   for (const a of f.actors) {
     const sx = isoX(a.x, a.y), sy = isoY(a.x, a.y), hw = a.hw ?? 0.3, hd = a.hd ?? 0.3, top = a.h ?? 46;
@@ -534,6 +574,7 @@ export function drawIso(b: C2, f: IsoFrame) {
     if (vis(it)) items.push(it);
   }
 
+  emit.length = 0;
   const order = depthSort(items);
   // occlusion: whatever is drawn after you and covers your sprite fades (eased); anyone still hidden gets a silhouette
   const meIt = order.find((it) => it.actor?.me);
@@ -548,18 +589,25 @@ export function drawIso(b: C2, f: IsoFrame) {
     it.draw = ((d) => (c: C2) => { const a = fades.get(it.id) ?? 1; c.globalAlpha = a; d(c); c.globalAlpha = 1; })(it.draw);
   }
   for (const it of order) it.draw(b);
-  for (const it of over) it.draw(b);
 
   // silhouettes: players with something drawn over them show through as a soft violet shape
-  const hidden = order.filter((it, i) => it.actor?.player && order.slice(i + 1).some((o) => o.tall && o.l < it.r && o.r > it.l && o.t < it.b - 8 && o.b > it.t + 12 && o.b > it.b - 4));
+  const covers = (o: Item, it: Item) => o.tall && o.l < it.r && o.r > it.l && o.t < it.b - 8 && o.b > it.t + 12 && o.b > it.b - 4;
+  const hidden = order.filter((it, i) => it.actor?.player && order.slice(i + 1).some((o) => covers(o, it)));
   if (hidden.length) {
+    // only where an occluder's pixels really sit over the player (bounding boxes alone would tint uncovered players)
+    maskCv ??= document.createElement('canvas');
+    if (maskCv.width !== w || maskCv.height !== h) Object.assign(maskCv, { width: w, height: h });
+    const m = maskCv.getContext('2d')!;
+    m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, w, h); m.setTransform(1, 0, 0, 1, -cam.x, -cam.y);
+    for (const it of hidden) for (const o of order.slice(order.indexOf(it) + 1)) if (covers(o, it)) { o.draw(m); m.globalAlpha = 1; }
     silCv ??= document.createElement('canvas');
     if (silCv.width !== w || silCv.height !== h) Object.assign(silCv, { width: w, height: h });
     const s = silCv.getContext('2d')!;
     s.setTransform(1, 0, 0, 1, 0, 0); s.clearRect(0, 0, w, h); s.globalCompositeOperation = 'source-over';
     s.setTransform(1, 0, 0, 1, -cam.x, -cam.y);
     for (const it of hidden) it.draw(s);
-    s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#b9a8ff'; s.fillRect(0, 0, w, h);
+    s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'destination-in'; s.drawImage(maskCv, 0, 0);
+    s.globalCompositeOperation = 'source-in'; s.fillStyle = '#b9a8ff'; s.fillRect(0, 0, w, h);
     b.save(); b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 0.5; b.drawImage(silCv, 0, 0); b.restore();
   }
 
@@ -597,8 +645,10 @@ function light(b: C2, f: IsoFrame) {
     l.globalAlpha = Math.min(1, dark) * (s.r < 2 ? 0.85 + 0.15 * Math.sin(t * 9 + s.x) : 1);
     l.fillStyle = g;
     l.beginPath(); l.ellipse(sx, sy, r, r / 2, 0, 0, Math.PI * 2); l.fill();
-    if (s.r > 3) { l.globalAlpha = Math.min(1, dark); l.fillStyle = '#fff0c8'; l.fillRect(Math.round(sx) - 3, Math.round(sy) - 52, 7, 12); } // the lamp head stays bright
+    if (s.r > 3 && !isoSprite('lamp@lit')) { l.globalAlpha = Math.min(1, dark); l.fillStyle = '#fff0c8'; l.fillRect(Math.round(sx) - 3, Math.round(sy) - 52, 7, 12); } // the lamp head stays bright
   }
+  l.globalAlpha = Math.min(1, dark * 1.3);
+  for (const [n, x, y] of emit) { const s = isoSprite(n)!; l.drawImage(s.img, ...s.r, x, y, s.r[2], s.r[3]); } // lit windows and lamp heads shine through the dark
   l.globalAlpha = 1;
   for (const a of f.actors) a.lights?.(l, dark, isoX(a.x, a.y), isoY(a.x, a.y));
   b.save();
@@ -622,5 +672,8 @@ function light(b: C2, f: IsoFrame) {
 /** The camera's reach in art px (the map's projected bounds, a little past the edges). */
 export const BOUNDS = { l: isoX(-3, STREET_H + 1), r: isoX(STREET_W + 1, -3), t: isoY(-3, -3) - 120, b: isoY(STREET_W + 1, STREET_H + 1) };
 export { spr };
-/** A blockout prop by kind (e.g. `carX/3`), feet at (sx, sy) art px. */
-export const drawProp = (c: C2, k: string, sx: number, sy: number) => spr(c, propSprite({ k, x: 0, y: 0 }), sx, sy);
+/** A prop by kind (e.g. `car/E/3`, or the blockout `carX/3`), feet at (sx, sy) art px: atlas art when there is some. */
+export function drawProp(c: C2, k: string, sx: number, sy: number, fallback = k) {
+  const it = artItem('', artName(k), sx, sy, [0, 0, 0, 0], false);
+  if (it) it.draw(c); else spr(c, propSprite({ k: fallback, x: 0, y: 0 }), sx, sy);
+}

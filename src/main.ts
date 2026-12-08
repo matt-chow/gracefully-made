@@ -17,7 +17,7 @@ import { connect } from './net.ts';
 import { connectSolo } from './solo.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
 import { stepTraffic, walkerActors } from './campusTraffic.ts';
-import { DOORS, doorOut, STRAY_SPOTS } from '../shared/townMap.ts';
+import { DOORS, doorOut, isoFacing, STRAY_SPOTS } from '../shared/townMap.ts';
 import { stepSky, type Actor } from './town/render.ts';
 import { BOUNDS, drawIso, isoX, isoY, signs, unIso } from './town/iso.ts';
 import { hourNow, phaseAt, save, seasonNow, settings, weatherNow } from './settings.ts';
@@ -242,8 +242,7 @@ function update(dt: number) {
     const step = Math.min(SPEED * dt, goal ? n : Infinity); // don't overshoot a clicked spot
     dx = (dx / n) * step;
     dy = (dy / n) * step;
-    const [fx, fy] = me.zone === 'street' ? [dx - dy, (dx + dy) / 2] : [dx, dy]; // face the way you move on screen
-    me.dir = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : fy < 0 ? 3 : 0;
+    me.dir = me.zone === 'street' ? isoFacing(dx, dy, me.dir) : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
     const zone = ZONES[me.zone];
     const from = { x: me.x, y: me.y };
     Object.assign(me, move(zone, solids(S!, me.zone), me.x, me.y, dx, dy));
@@ -385,7 +384,7 @@ function street(t: number, dpr: number) {
   for (const p of people) {
     const pl = s.players[p.id];
     if (!pl) continue;
-    actors.push({ x: p.x, y: p.y, me: p.id === myId, player: true, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held }) });
+    actors.push({ x: p.x, y: p.y, me: p.id === myId, player: true, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held, iso: true }) });
     tags.push([pl.name, isoX(p.x, p.y), isoY(p.x, p.y, 50), p.id]);
   }
   for (const m of s.strays) {
