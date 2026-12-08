@@ -185,7 +185,7 @@ const lens = { x: 0, y: 0, t: 0, on: false }; // street camera (art px), eased
 
 canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy = e.clientY; });
 // outdoors the wheel steps the zoom (whole pixels only, so the art stays crisp); not saved, the Settings slider is
-canvas.addEventListener('wheel', (e) => { if (me.zone === 'street' && e.deltaY) settings.zoom = Math.max(-1, Math.min(2, settings.zoom - Math.sign(e.deltaY))); }, { passive: true });
+canvas.addEventListener('wheel', (e) => { if (me.zone === 'street' && e.deltaY) settings.zoom = Math.max(-3, Math.min(2, settings.zoom - Math.sign(e.deltaY))); }, { passive: true });
 canvas.addEventListener('pointerdown', (e) => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   toWorld();
@@ -363,7 +363,7 @@ const sbuf = document.createElement('canvas'), sb = sbuf.getContext('2d')!;
 let viewpoint = -1;
 
 function street(t: number, dpr: number) {
-  const s = S!, z = Math.max(1, Math.round(canvas.width / 1000) + settings.zoom); // device px per art px; wide by default
+  const s = S!, z = Math.max(1, Math.round(canvas.width / 480) + settings.zoom); // device px per art px: about 15 tiles across, close to the street
   const vw = Math.ceil(canvas.width / z), vh = Math.ceil(canvas.height / z);
   if (sbuf.width !== vw || sbuf.height !== vh) Object.assign(sbuf, { width: vw, height: vh });
   const clamp = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
