@@ -73,3 +73,7 @@ The rules every environment, prop and character sprite follows. If a sprite brea
 - All art is code: `scripts/generate-pixel-assets.mjs` + `scripts/env/*.mjs`, deterministic (seeded), output to
   `public/assets/*.png|json`. Each atlas also writes a 2× contact sheet to `docs/contact/` for review.
 - Sprites carry an **anchor** (the foot/ground contact point) in the atlas JSON; the renderer y-sorts by anchor.
+
+## Outdoor street (v2.1 iso)
+
+The street is a 2:1 isometric neighbourhood with its own atlases (`iso`, `ichars`). Projection, light direction, outline rule, scale and sprite names are in [iso/ART_CONTRACT.md](iso/ART_CONTRACT.md); the pipeline and runtime notes are in [iso/README.md](iso/README.md). Interiors and Barista VS follow the rest of this bible unchanged.
