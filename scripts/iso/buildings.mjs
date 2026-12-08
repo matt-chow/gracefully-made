@@ -4,7 +4,7 @@ import {
   GLASS, IRON, LIMESTONE, PAINT_WHITE, POST_RED, SANDSTONE, SHOPFRONT_GREEN, SLATE, WARM_LIGHT,
 } from '../env/palette.mjs';
 import {
-  archedWindow, awning, bays, brickWall, buildingStates, door, elevation, flowers, glazing,
+  archedWindow, awning, bays, brickWall, BUILDING_Z, buildingStates, door, elevation, flowers, glazing,
   projectingTrim, shutter, wallPoint,
 } from './architecture.mjs';
 import { box, dot, edge3, face, mix } from './lib.mjs';
@@ -219,8 +219,9 @@ function gym(c, b, options) {
     entry(c, b, options, mustard);
     const x = HANGBOARD.x - b.x, y = HANGBOARD.y - b.y;
     const left = x - HANGBOARD.w / 2, right = x + HANGBOARD.w / 2;
-    for (const u of [left, right - 0.12]) box(c, u, y, u + 0.12, y + 0.32, 40, 48, IRON);
-    box(c, left, y + 0.23, right, y + 0.36, 42, 45, BRASS);
+    const k = 1 / BUILDING_Z; // the pull-up bar stays at reach height for people
+    for (const u of [left, right - 0.12]) box(c, u, y, u + 0.12, y + 0.32, 40 * k, 48 * k, IRON);
+    box(c, left, y + 0.23, right, y + 0.36, 42 * k, 45 * k, BRASS);
     const colors = [POST_RED, CAR_PAINT[1], mustard, BLOOM.violet, CAR_PAINT[5]];
     for (const [i, [u, z]] of [[4.7, 51], [5.21, 60], [5.83, 54], [6.16, 66], [6.8, 55], [7.3, 63],
       [7.87, 52], [8.39, 61], [8.54, 69], [4.78, 67], [7.35, 70], [5.65, 68]].entries()) {

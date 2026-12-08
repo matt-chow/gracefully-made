@@ -18,12 +18,13 @@ deterministic pipeline: no hand-edited PNGs, no randomness without `seeded()`.
   - A darkened neighbour on the lit side.
   - Interior detail lines are coloured, never black.
 - Pixels are crisp: no anti-aliasing and no gradients. Use ramps from `scripts/env/palette.mjs` (dark → light, hue-shifted).
-- Scale:
+- Scale (building art is drawn in design px, then `buildingStates` stretches heights by `BUILDING_Z` = 1.2; the numbers below are design px):
   - A door is about 30 px tall.
   - A person is about 44 px tall.
   - A shopfront floor is about 36 px.
   - Upper storeys are about 28 px each.
-  - A building's `h` (eaves height in px) comes from `BUILDINGS` in `shared/townMap.ts`.
+  - On screen that makes a door about 36 px and a shopfront about 43 px, so buildings stand tall over people.
+  - A building's `h` (eaves height in design px) comes from `BUILDINGS` in `shared/townMap.ts`.
 
 ## Atlas `iso` (`scripts/iso/*.mjs` → `public/assets/iso.png|json`)
 

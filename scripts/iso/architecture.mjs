@@ -163,10 +163,13 @@ export function archedWindow(c, side, at, u, width, sill, height, options = {}) 
   projectingTrim(c, side, at, u - 0.09, u + width + 0.09, sill - 2, sill, frame, 0.12);
 }
 
+/** Buildings are drawn in design px and stretched this much upward, so storeys stand tall over the street characters. */
+export const BUILDING_Z = 1.2;
+
 export function buildingStates(name, b, paint, variants) {
-  const ox = Math.ceil((b.d + 2) * 16);
+  const ox = Math.ceil((b.d + 2) * 16), up = Math.ceil((b.h + 105) * BUILDING_Z);
   return states(name, paint, variants, undefined,
-    () => canvas(ox + Math.ceil((b.w + 2) * 16), b.h + (b.w + b.d) * 8 + 132, ox, b.h + 105));
+    () => canvas(ox + Math.ceil((b.w + 2) * 16), up + (b.w + b.d) * 8 + 27, ox, up, BUILDING_Z));
 }
 
 export function bays(span, count, width) {

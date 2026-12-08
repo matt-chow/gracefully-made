@@ -540,7 +540,7 @@ function depthSort(items: Item[]) {
   return out;
 }
 
-let lm: HTMLCanvasElement | null = null, silCv: HTMLCanvasElement | null = null, maskCv: HTMLCanvasElement | null = null;
+let lm: HTMLCanvasElement | null = null, silCv: HTMLCanvasElement | null = null, maskCv: HTMLCanvasElement | null = null, probeCv: HTMLCanvasElement | null = null;
 /** Building name signs to draw at screen resolution: [name, art x, art y]. */
 export const signs: [string, number, number][] = [];
 
@@ -597,7 +597,17 @@ export function drawIso(b: C2, f: IsoFrame) {
   const order = depthSort(items);
   // occlusion: whatever is drawn after you and covers your sprite fades (eased); anyone still hidden gets a silhouette
   const meIt = order.find((it) => it.actor?.me);
-  const hides = (it: Item, a: Item) => it.tall && it.l < a.r - 8 && it.r > a.l + 8 && it.t < a.b - 6 && it.b > a.t + 10 && it.b > a.b - 4;
+  const box = (it: Item, a: Item) => it.tall && it.l < a.r - 8 && it.r > a.l + 8 && it.t < a.b - 6 && it.b > a.t + 10 && it.b > a.b - 4;
+  // a box overlap is only a hint (tall art has wide empty corners): confirm real pixels sit over the body
+  const hides = (it: Item, a: Item) => {
+    if (!box(it, a)) return false;
+    const cx = Math.round((a.l + a.r) / 2), x0 = cx - 10, y0 = Math.round(a.t + 6), ph = Math.round(a.b - 12) - y0;
+    probeCv ??= document.createElement('canvas');
+    Object.assign(probeCv, { width: 20, height: ph });
+    const p = probeCv.getContext('2d', { willReadFrequently: true })!;
+    p.setTransform(1, 0, 0, 1, -x0, -y0); it.draw(p);
+    return p.getImageData(0, 0, 20, ph).data.some((v, i) => i % 4 === 3 && v > 0);
+  };
   const after = new Set<Item>();
   if (meIt) for (let i = order.indexOf(meIt) + 1; i < order.length; i++) if (hides(order[i], meIt)) after.add(order[i]);
   const k = a11y.calm ? 1 : 0.18;
@@ -634,7 +644,7 @@ export function drawIso(b: C2, f: IsoFrame) {
   signs.length = 0;
   for (const bd of BUILDINGS) {
     const d = DOORS.find((q) => q.zone === bd.zone && q.face === 's') ?? { x: bd.x + bd.w / 2, y: bd.y + bd.d };
-    signs.push([bd.name, isoX(d.x, d.y), isoY(d.x, d.y, 40)]);
+    signs.push([bd.name, isoX(d.x, d.y), isoY(d.x, d.y, 48)]);
   }
   grade(b, f);
   if (sky.rain > 0.02) rain(b, f);

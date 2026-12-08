@@ -7,10 +7,10 @@ export const HW = 16, HH = 8;
 export const isoX = (x, y) => (x - y) * HW;
 export const isoY = (x, y, z = 0) => (x + y) * HH - z;
 
-/** A drawing surface whose origin (0,0,0 in logical space) sits at pixel (ox, oy). `P` projects to pixels. */
-export function canvas(w, h, ox, oy) {
+/** A drawing surface whose origin (0,0,0 in logical space) sits at pixel (ox, oy). `P` projects to pixels; `zs` stretches heights. */
+export function canvas(w, h, ox, oy, zs = 1) {
   const img = image(w, h);
-  const P = (x, y, z = 0) => [Math.round(ox + isoX(x, y)), Math.round(oy + isoY(x, y, z))];
+  const P = (x, y, z = 0) => [Math.round(ox + isoX(x, y)), Math.round(oy + isoY(x, y, z * zs))];
   return { img, ox, oy, P };
 }
 
