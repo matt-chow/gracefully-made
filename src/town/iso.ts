@@ -644,7 +644,7 @@ export function drawIso(b: C2, f: IsoFrame) {
   signs.length = 0;
   for (const bd of BUILDINGS) {
     const d = DOORS.find((q) => q.zone === bd.zone && q.face === 's') ?? { x: bd.x + bd.w / 2, y: bd.y + bd.d };
-    signs.push([bd.name, isoX(d.x, d.y), isoY(d.x, d.y, 48)]);
+    signs.push([bd.name, isoX(d.x, d.y), isoY(d.x, d.y, 56)]);
   }
   grade(b, f);
   if (sky.rain > 0.02) rain(b, f);

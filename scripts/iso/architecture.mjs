@@ -164,7 +164,7 @@ export function archedWindow(c, side, at, u, width, sill, height, options = {}) 
 }
 
 /** Buildings are drawn in design px and stretched this much upward, so storeys stand tall over the street characters. */
-export const BUILDING_Z = 1.2;
+export const BUILDING_Z = 1.4;
 
 export function buildingStates(name, b, paint, variants) {
   const ox = Math.ceil((b.d + 2) * 16), up = Math.ceil((b.h + 105) * BUILDING_Z);
