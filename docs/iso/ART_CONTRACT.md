@@ -20,7 +20,7 @@ deterministic pipeline: no hand-edited PNGs, no randomness without `seeded()`.
 - Pixels are crisp: no anti-aliasing and no gradients. Use ramps from `scripts/env/palette.mjs` (dark → light, hue-shifted).
 - Scale (building art is drawn in design px, then `buildingStates` stretches heights by `BUILDING_Z` = 1.2; the numbers below are design px):
   - A door is about 30 px tall.
-  - A person is about 44 px tall.
+  - A person is about 37 px tall (the original `chars` design; people are not stretched).
   - A shopfront floor is about 36 px.
   - Upper storeys are about 28 px each.
   - On screen that makes a door about 36 px and a shopfront about 43 px, so buildings stand tall over people.
@@ -76,4 +76,4 @@ These are the outdoor (street) characters. The interiors keep `chars`.
   - 8–9 clean (scrubbing sweep).
   - 10 sit and sip.
 - **Metadata:** `cell: [w, h]`, `frames: 11`, `origin: [x, y]` (feet in the cell), `hand[dir][frame] = [x, y]` (the held-item point), and `order`.
-- **Proportions:** non-chibi, about 5½ heads tall, about 44 px from the soles to the top of the head. Faces read at three-quarter view.
+- **Design:** the original `chars` people, painted by the shared painters in `scripts/character-art.mjs` and turned to three-quarter diagonals: big round head, about 37 px tall, cell 32×40, feet at 16,37. `chars` must stay byte-identical when these change.

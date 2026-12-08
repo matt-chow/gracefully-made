@@ -38,5 +38,5 @@ You'll need `npm run dev` running.
 - The camera is wide by default. Mouse wheel / Settings zoom move in whole-pixel steps only, so the image stays crisp. Click-to-move projects back through `unIso`.
 - Art lookups: buildings `bld/<id>` (+ café paint/awning, `@shut`), props `<kind>` or `<kind>/<season>`, cars `car/<E|W|S|N>/<skin>`, ground `tile/<code>/<v>`. `@lit` overlays fade in with darkness and are also added into the light map so windows glow; `@snow` fades in with snow cover.
 - Backdrop slots pick the biggest `bg/<n>` that fits (footprints in `scripts/iso/backdrop.json`), pushed to the map-facing side.
-- Street characters use `ichars` (cell 32×56, feet at 16,51); `isoFacing()` in `shared/townMap.ts` turns movement into the 4 diagonal facings with hysteresis. Interiors and Barista VS keep `chars`.
+- Street characters use `ichars` (the original design turned to the diagonals, cell 32×40, feet at 16,37; compare `chars-sheet.png` with `chars-original.png`); `isoFacing()` in `shared/townMap.ts` turns movement into the 4 diagonal facings with hysteresis. Interiors and Barista VS keep `chars`.
 - Silhouettes are masked to the pixels of whatever is really drawn over you.
