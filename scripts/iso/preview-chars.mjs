@@ -1,9 +1,10 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { image, line, rect } from '../pixel.mjs';
+import { image, line, px, rect } from '../pixel.mjs';
 import { art as cafeSprites } from './cafe.mjs';
-import { art as propSprites } from './props.mjs';
-import { PAVER } from '../env/palette.mjs';
+import { art as propSprites, streetDetails } from './props.mjs';
+import { decals } from './decals.mjs';
+import { ASPHALT, CREAM, PAVER } from '../env/palette.mjs';
 
 // Garment, colour, fit, bottom colour, skin, hairstyle, hair colour, role overlay, persona.
 const looks = [
@@ -111,4 +112,63 @@ export function scalePreview(atlas, iso) {
     compose(sheet, atlas, looks[look], dir, frame, x - ox, y - oy);
   }
   return enlarge(sheet, 3);
+}
+
+// Three-pixel-wide lettering keeps the captions at the same scale as the art.
+const glyphs = {
+  a: '25755', b: '65656', c: '31113', d: '65556', e: '71617', f: '71611',
+  g: '31553', h: '55755', i: '72227', j: '44453', k: '55355', l: '11117',
+  m: '57755', n: '57775', o: '25552', p: '35311', q: '25536', r: '35355',
+  s: '31643', t: '72222', u: '55557', v: '55552', w: '55775', x: '55255',
+  y: '55222', z: '74217', 0: '25752', 1: '23227', 2: '34417', '/': '44211',
+};
+
+function caption(sheet, label, center, top) {
+  const left = center - Math.floor((label.length * 4 - 1) / 2);
+  for (const [i, letter] of [...label.toLowerCase()].entries()) {
+    const rows = glyphs[letter] ?? '';
+    for (const [y, bits] of [...rows].entries()) {
+      for (let x = 0; x < 3; x++) {
+        if (Number(bits) & (1 << x)) px(sheet, left + i * 4 + x, top + y, CREAM[3]);
+      }
+    }
+  }
+}
+
+export function detailsPreview(atlas, scale = 3) {
+  const props = streetDetails.filter(({ name }) => !name.endsWith('@snow'));
+  const entries = [...props, ...decals, { name: 'street character' }];
+  const columns = 5, w = 91, h = 71;
+  const sheet = image(columns * w, Math.ceil(entries.length / columns) * h);
+  rect(sheet, 0, 0, sheet.w, sheet.h, PAVER[0]);
+  const draw = (sprite, x, y) => {
+    const { img, anchor } = sprite;
+    composite(sheet, img, [0, 0, img.w, img.h], x - anchor[0], y - anchor[1]);
+  };
+  for (const [i, sprite] of entries.entries()) {
+    const x = (i % columns) * w, y = Math.floor(i / columns) * h;
+    const bikeLane = sprite.name.startsWith('decal/bikeLane');
+    rect(sheet, x + 1, y + 1, w - 2, h - 10, bikeLane ? ASPHALT[3] : PAVER[3]);
+    if (!bikeLane) {
+      for (let row = 7; row < 60; row += 9) {
+        line(sheet, x + 1, y + row, x + w - 2, y + row, PAVER[2]);
+        for (let dx = row % 2 ? 10 : 22; dx < w - 6; dx += 23) {
+          line(sheet, x + dx, y + row - 6, x + dx + 4, y + row, PAVER[2]);
+        }
+      }
+    }
+    const foot = y + 48;
+    if (i < props.length) {
+      draw(sprite, x + 22, foot);
+      draw(sprite, x + 66, foot);
+      draw(streetDetails.find(({ name }) => name === sprite.name + '@snow'), x + 66, foot);
+    } else if (sprite.img) {
+      draw(sprite, x + 45, foot);
+    } else {
+      const [ox, oy] = atlas.metadata.origin;
+      compose(sheet, atlas, looks[0], 0, 0, x + 45 - ox, foot - oy);
+    }
+    caption(sheet, sprite.name, x + 45, y + 63);
+  }
+  return scale === 1 ? sheet : enlarge(sheet, scale);
 }

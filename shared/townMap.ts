@@ -90,6 +90,8 @@ export const FOOT: Record<string, [number, number]> = {
   planter: [1.8, 0.6], planterY: [0.6, 1.8], hedge: [3, 0.7], hedgeY: [0.7, 3], bin: [0.5, 0.5], hydrant: [0.4, 0.4], chess: [1, 1],
   bikeRack: [1.8, 0.4], buckets: [1.8, 0.6], sign: [0.5, 0.3], spout: [0, 0], postBox: [0.5, 0.5], shelter: [3, 1.1],
   carX: [2.6, 1.3], carY: [1.3, 2.6], crashPad: [1.8, 1], kiosk: [0.8, 0.8], dumpster: [1.6, 0.8], crates: [0.8, 0.8], statue: [1, 1],
+  bollard: [0.3, 0.3], flowerPot: [0.4, 0.4], topiary: [0.6, 0.6], planterCube: [0.7, 0.7], noticeBoard: [1.3, 0.4], flowerCart: [1.4, 0.7],
+  bookReturn: [0.6, 0.5], streetSign: [0.2, 0.2], padStack: [1, 0.6], bicycle: [1.5, 0.3], bicycleY: [0.3, 1.5], newsBox: [0.5, 0.4],
 };
 const P = (k: string, x: number, y: number, extra: Partial<Prop> = {}): Prop => ({ k, x, y, ...extra });
 const row = (k: string, xs: number[], y: number) => xs.map((x) => P(k, x, y));
@@ -128,8 +130,27 @@ export const STREET_PROPS: Prop[] = [
   ...[[16.5, 48, 3], [20.5, 48, 6], [24.5, 48, 0], [18.5, 52, 8], [26.5, 52, 4]].map(([x, y, s]) => P(`carY/${s}`, x, y)),
   // pocket garden: hedges for privacy, hidden benches, trees
   P('hedge', 36, 45.9), P('hedge', 43, 45.9), P('benchY', 37.2, 50), P('bench', 42.5, 51.4), ...[[35, 53.5], [44, 53], [33.6, 49.6]].map(([x, y]) => P('tree', x, y)),
+  // small details: pots by the doors, bikes in the racks, signs at the corners
+  P('topiary', 17.3, 29.65), P('topiary', 19.7, 29.65), // either side of the café door
+  P('flowerPot', 17.6, 20.6), P('flowerPot', 19.4, 20.6), P('flowerPot', 29.8, 19.9), P('flowerPot', 41.6, 19.8), P('flowerPot', 43.4, 19.8),
+  P('bookReturn', 32.3, 20), P('planterCube', 33.6, 19.8), P('planterCube', 40, 19.8),
+  P('bicycleY/1', 13, 31.2), P('bicycleY/0', 14.1, 31.2), P('bicycleY/2', 44, 20.2),
+  P('noticeBoard', 31.2, 21.9), P('flowerCart', 42.9, 32.9), P('chalkBucket', 63.2, 31.2), P('padStack', 66.6, 31.4),
+  P('bollard', 13.3, 20.3), P('bollard', 13.3, 21.7), P('newsBox', 48.3, 43.6),
+  P('streetSign', 12.6, 35.4), P('streetSign', 48.4, 35.4), P('streetSign', 12.6, 10.6), P('streetSign', 48.4, 10.6),
   // the green strips
   ...[[60, 47], [65, 46], [62, 52], [66, 54], [9, 53]].map(([x, y]) => P('tree', x, y)).filter((t) => grid[Math.floor(t.y)][Math.floor(t.x)] === 'g'),
+];
+
+/** Flat ground details painted into the street's ground layer (atlas `decal/<k>`, tiles). `leaves` swaps per season. */
+export const DECALS: { k: string; x: number; y: number }[] = [
+  ...[[20, 38.6], [44, 39.6], [8.6, 25], [51.6, 18], [30, 6.6], [52, 44]].map(([x, y]) => ({ k: 'manhole', x, y })),
+  ...[[22, 36.15], [38, 36.15], [28, 41.85], [34, 9.85], [20, 4.15]].map(([x, y]) => ({ k: 'drain', x, y })),
+  ...[[11.85, 28], [6.15, 16], [49.15, 24], [54.85, 30]].map(([x, y]) => ({ k: 'drainY', x, y })),
+  ...STREET_PROPS.filter((p) => p.k === 'tree' && grid[Math.floor(p.y)]?.[Math.floor(p.x)] === 's').map((p) => ({ k: 'treeGrate', x: p.x, y: p.y })),
+  ...[[18, 33], [26.5, 34.2], [42.5, 34.5], [5, 22], [57.5, 38], [28, 13.2], [33.5, 31], [61, 33.5]].map(([x, y]) => ({ k: 'leaves', x, y })),
+  { k: 'bikeLane', x: 26, y: 41.3 }, { k: 'bikeLane', x: 44, y: 36.7 }, { k: 'bikeLaneY', x: 6.7, y: 28 }, { k: 'bikeLaneY', x: 54.3, y: 22 },
+  ...[[12.5, 24], [46, 11.5], [30.5, 34.8], [58, 41.5]].map(([x, y]) => ({ k: 'crack', x, y })),
 ];
 
 /** Street seats (tiles): every bistro chair and two places on each bench. `dir` is the way you face sitting down; keys are

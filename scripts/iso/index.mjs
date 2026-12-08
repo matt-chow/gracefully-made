@@ -6,6 +6,7 @@ import { art as cafe } from './cafe.mjs';
 
 import { art as buildings } from './buildings.mjs';
 import { art as backdrop } from './backdrop.mjs';
+import { decals } from './decals.mjs';
 
-export const ISO = [...tiles, ...props, ...trees, ...cars, ...cafe, ...buildings, ...backdrop];
+export const ISO = [...tiles, ...props, ...trees, ...cars, ...cafe, ...buildings, ...backdrop, ...decals];
 

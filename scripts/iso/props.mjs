@@ -1,7 +1,7 @@
-import { box, edge3, face, onWall } from './lib.mjs';
+import { box, dot, edge3, face, onWall } from './lib.mjs';
 import { ellipse, line, px, seeded } from '../pixel.mjs';
 import {
-  BARK, BLOOM, BRASS, CAR_PAINT, CERAMIC, CHROME, CREAM, FOLIAGE, GLASS, GRANITE, IRON, LIMESTONE,
+  BARK, BLOOM, BRASS, BRICK, CAR_PAINT, CERAMIC, CHROME, CREAM, FABRIC_TEAL, FOLIAGE, GLASS, GRANITE, IRON, LIMESTONE,
   OAK, PAINT_YELLOW, POST_RED, SHOPFRONT_GREEN, SOIL, VERDIGRIS, WARM_LIGHT,
 } from '../env/palette.mjs';
 import { states } from './states.mjs';
@@ -334,6 +334,202 @@ function lanterns(c, { lit, snow }) {
 
 const lit = { '@lit': { lit: true } };
 const snow = { '@snow': { snow: true } };
+
+function bollard(c, { snow }) {
+  groundBox(c, 0.26, 0.26, 0, 2, IRON);
+  groundBox(c, 0.17, 0.17, 2, 11, IRON);
+  groundBox(c, 0.19, 0.19, 8, 10, BRASS);
+  groundBox(c, 0.22, 0.22, 10, 12, IRON, snow ? CERAMIC[3] : IRON[4]);
+}
+
+function flowerCluster(c, x, y, z, radius, bloom, snow) {
+  const [sx, sy] = c.P(x, y, z);
+  ellipse(c.img, sx, sy, radius, radius - 1, FOLIAGE[1]);
+  ellipse(c.img, sx - 1, sy - 1, radius - 1, radius - 2, FOLIAGE[3]);
+  px(c.img, sx, sy - 2, bloom[1]);
+  px(c.img, sx - 1, sy - 3, snow ? CERAMIC[3] : bloom[2]);
+  px(c.img, sx + 1, sy - 2, snow ? CERAMIC[1] : bloom[1]);
+}
+
+function flowerPot(c, { snow }) {
+  const [x, y] = c.P(0, 0, 0);
+  ellipse(c.img, x, y - 2, 4, 2, BRICK[1]);
+  ellipse(c.img, x, y - 4, 5, 4, BRICK[3]);
+  ellipse(c.img, x, y - 7, 6, 3, BRICK[2]);
+  ellipse(c.img, x - 1, y - 8, 5, 2, BRICK[4]);
+  ellipse(c.img, x, y - 8, 4, 1, SOIL[0]);
+  flowerCluster(c, -0.14, 0, 11, 3, BLOOM.pink, snow);
+  flowerCluster(c, 0.13, -0.07, 12, 3, BLOOM.yellow, snow);
+  flowerCluster(c, 0, 0.14, 11, 3, BLOOM.white, snow);
+}
+
+function topiary(c, { snow }) {
+  groundBox(c, 0.56, 0.56, 0, 7, OAK);
+  for (const x of [-0.15, 0.05, 0.22]) edge3(c, [x, 0.28, 1], [x, 0.28, 6], OAK[2]);
+  groundBox(c, 0.64, 0.64, 6, 9, OAK, snow ? CERAMIC[2] : OAK[4]);
+  flat(c, -0.23, -0.23, 0.23, 0.23, 9, SOIL[1]);
+  groundBox(c, 0.10, 0.10, 9, 17, BARK);
+  const [x, y] = c.P(0, 0, 19);
+  ellipse(c.img, x, y, 8, 7, FOLIAGE[1]);
+  ellipse(c.img, x - 1, y - 1, 7, 6, FOLIAGE[2]);
+  for (const [dx, dy, r] of [[-4, -2, 3], [0, -4, 3], [3, -1, 3], [-2, 2, 3], [2, 3, 2]]) {
+    ellipse(c.img, x + dx, y + dy, r, r - 1, FOLIAGE[3]);
+  }
+  ellipse(c.img, x - 2, y - 4, 4, 2, snow ? CERAMIC[2] : FOLIAGE[4]);
+  ellipse(c.img, x - 3, y - 5, 2, 1, snow ? CERAMIC[3] : FOLIAGE[5]);
+}
+
+function planterCube(c, { snow }) {
+  groundBox(c, 0.64, 0.64, 0, 7, LIMESTONE);
+  groundBox(c, 0.70, 0.70, 6, 8, LIMESTONE, snow ? CERAMIC[2] : LIMESTONE[4]);
+  flat(c, -0.27, -0.27, 0.27, 0.27, 8, SOIL[0]);
+  flowerCluster(c, -0.15, -0.12, 10, 4, BLOOM.violet, snow);
+  flowerCluster(c, 0.17, -0.09, 10, 4, BLOOM.pink, snow);
+  flowerCluster(c, -0.16, 0.22, 9, 4, BLOOM.white, snow);
+  edge3(c, [0.12, 0.35, 8], [0.22, 0.35, 3], FOLIAGE[2]);
+  dot(c, [0.19, 0.35, 5], BLOOM.pink[1]);
+  dot(c, [0.09, 0.35, 7], FOLIAGE[4]);
+}
+
+function noticeBoard(c, { snow }) {
+  for (const x of [-0.52, 0.52]) box(c, x - 0.06, -0.10, x + 0.06, 0.04, 0, 26, OAK);
+  box(c, -0.60, -0.08, 0.60, 0.08, 9, 25, OAK);
+  const front = (x0, x1, z0, z1, color) => onWall(c, 's', 0.08, x0, x1, z0, z1, color);
+  front(-0.52, 0.52, 11, 24, BRASS[2]);
+  for (const [x, z, width, height, color] of [
+    [-0.45, 17, 0.22, 5, CREAM[3]], [-0.16, 18, 0.19, 5, BLOOM.pink[2]],
+    [0.12, 15, 0.30, 7, VERDIGRIS[4]], [-0.37, 12, 0.21, 4, BLOOM.yellow[2]],
+    [-0.07, 12, 0.17, 3, CERAMIC[2]],
+  ]) {
+    front(x, x + width, z, z + height, color);
+    dot(c, [x + width / 2, 0.08, z + height - 1], OAK[1]);
+  }
+  groundBox(c, 1.38, 0.48, 25, 28, SHOPFRONT_GREEN, snow ? CERAMIC[2] : SHOPFRONT_GREEN[4]);
+  box(c, -0.64, -0.22, 0.64, 0.03, 28, 30, SHOPFRONT_GREEN, snow ? CERAMIC[3] : SHOPFRONT_GREEN[4]);
+}
+
+function flowerCart(c, { snow }) {
+  const wheel = (y) => {
+    rim(c, (u, z) => [u - 0.12, y, z + 5], 0.23, 5, IRON[2], OAK[2]);
+    edge3(c, [-0.26, y, 2], [0.02, y, 8], OAK[3]);
+    edge3(c, [-0.27, y, 5], [0.03, y, 5], OAK[3]);
+    dot(c, [-0.12, y, 5], BRASS[2]);
+  };
+  wheel(-0.33);
+  box(c, 0.34, -0.13, 0.45, 0.13, 0, 7, OAK);
+  box(c, -0.68, -0.29, 0.47, 0.29, 6, 11, OAK, snow ? CERAMIC[2] : OAK[4]);
+  edge3(c, [-0.68, 0.29, 8], [0.47, 0.29, 8], OAK[1]);
+  for (const y of [-0.23, 0.23]) edge3(c, [0.42, y, 9], [0.72, y, 14], OAK[3]);
+  edge3(c, [0.72, -0.23, 14], [0.72, 0.23, 14], snow ? CERAMIC[3] : OAK[4]);
+  wheel(0.33);
+  for (const [x, y, bloom] of [[-0.46, -0.10, BLOOM.yellow], [0.24, -0.09, BLOOM.violet], [-0.15, 0.10, BLOOM.pink]]) {
+    box(c, x - 0.12, y - 0.12, x + 0.12, y + 0.12, 11, 16, CHROME);
+    flowerCluster(c, x, y, 18, 4, bloom, snow);
+  }
+}
+
+function bookReturn(c, { snow }) {
+  groundBox(c, 0.65, 0.51, 0, 2, IRON);
+  groundBox(c, 0.61, 0.47, 2, 16, SHOPFRONT_GREEN);
+  groundBox(c, 0.68, 0.54, 16, 18, SHOPFRONT_GREEN, snow ? CERAMIC[3] : SHOPFRONT_GREEN[4]);
+  onWall(c, 's', 0.235, -0.23, 0.23, 10, 15, BRASS[2]);
+  onWall(c, 's', 0.235, -0.19, 0.19, 11, 13, IRON[0]);
+  onWall(c, 's', 0.235, -0.14, 0.14, 4, 8, SHOPFRONT_GREEN[1]);
+  edge3(c, [-0.08, 0.235, 6], [0.08, 0.235, 6], CREAM[2]);
+}
+
+function streetSign(c, { snow }) {
+  groundBox(c, 0.20, 0.20, 0, 2, IRON);
+  groundBox(c, 0.09, 0.09, 2, 40, CHROME, snow ? CERAMIC[3] : CHROME[3]);
+  for (const [side, lo, hi, z] of [['e', -0.59, 0.47, 28], ['s', -0.46, 0.65, 34]]) {
+    const blade = (a, b, low, high, color) => onWall(c, side, 0.05, a, b, low, high, color);
+    blade(lo, hi, z, z + 6, snow ? CERAMIC[3] : CERAMIC[2]);
+    blade(lo + 0.06, hi - 0.06, z + 1, z + 5, SHOPFRONT_GREEN[side === 's' ? 3 : 2]);
+    const point = (u) => side === 's' ? [u, 0.05, z + 3] : [0.05, u, z + 3];
+    edge3(c, point(lo + 0.16), point(hi - 0.23), CREAM[2]);
+  }
+}
+
+function chalkBucket(c, { snow }) {
+  const [x, y] = c.P(0, 0, 0);
+  ellipse(c.img, x, y - 2, 3, 2, CHROME[1]);
+  ellipse(c.img, x, y - 4, 4, 2, CHROME[2]);
+  ellipse(c.img, x - 1, y - 5, 3, 1, snow ? CERAMIC[3] : CERAMIC[2]);
+  px(c.img, x, y - 6, CERAMIC[3]);
+  px(c.img, x + 2, y - 3, snow ? CERAMIC[2] : CHROME[0]);
+}
+
+function padStack(c, { snow }) {
+  for (const [i, ramp] of [CAR_PAINT[3], FABRIC_TEAL, POST_RED].entries()) {
+    const w = 1.06 - i * 0.07, d = 0.66 - i * 0.04, z = i * 4;
+    groundBox(c, w, d, z, z + 4, ramp, i === 2 && snow ? CERAMIC[2] : ramp.at(-1));
+    edge3(c, [-w / 2 + 0.05, d / 2, z + 1], [w / 2 - 0.05, d / 2, z + 1], ramp[1]);
+    onWall(c, 's', d / 2, -0.10, 0.10, z + 1, z + 2, IRON[0]);
+  }
+  edge3(c, [0.07, -0.26, 12], [0.07, 0.26, 12], snow ? CERAMIC[1] : POST_RED[1]);
+}
+
+// Sample a circle in the wheel's vertical plane, then project each segment.
+function rim(c, point, width, height, dark, light, snow) {
+  const ring = Array.from({ length: 16 }, (_, i) => {
+    const angle = i * Math.PI / 8;
+    return point(width * Math.cos(angle), height * Math.sin(angle));
+  });
+  ring.forEach((p, i) => {
+    const color = i >= 2 && i <= 5 ? (snow ? CERAMIC[3] : light) : dark;
+    edge3(c, p, ring[(i + 1) % ring.length], color);
+  });
+}
+
+function bicycle(c, { snow }, turned, paint) {
+  const point = (u, z, v = 0) => turned ? [v, u, z] : [u, v, z];
+  const tube = (a, b, color) => edge3(c, point(...a), point(...b), color);
+  const rear = [-0.51, 5], front = [0.51, 5], crank = [-0.02, 5];
+  const saddle = [-0.22, 12], head = [0.35, 13];
+  for (const [u, z] of [rear, front]) {
+    rim(c, (du, dz) => point(u + du, z + dz), 0.28, 5, IRON[1], CHROME[2], snow);
+    tube([u - 0.17, z - 1], [u + 0.17, z + 1], CHROME[1]);
+  }
+  for (const [a, b] of [[rear, saddle], [rear, crank], [crank, saddle], [crank, head], [head, front]]) tube(a, b, paint[2]);
+  tube(saddle, head, snow ? CERAMIC[2] : paint[3]);
+  tube([-0.32, 13], [-0.15, 13], snow ? CERAMIC[3] : OAK[1]);
+  tube(head, [0.32, 16], CHROME[2]);
+  tube([0.30, 16, -0.12], [0.38, 16, 0.13], snow ? CERAMIC[3] : CHROME[2]);
+  dot(c, point(...crank), CHROME[2]);
+}
+
+function newsBox(c, { snow }) {
+  groundBox(c, 0.52, 0.41, 0, 2, IRON);
+  groundBox(c, 0.14, 0.14, 2, 7, IRON);
+  groundBox(c, 0.53, 0.45, 7, 20, POST_RED);
+  groundBox(c, 0.58, 0.49, 20, 22, POST_RED, snow ? CERAMIC[3] : POST_RED[3]);
+  onWall(c, 's', 0.225, -0.21, 0.21, 11, 19, IRON[2]);
+  onWall(c, 's', 0.225, -0.15, 0.13, 12, 18, CREAM[3]);
+  edge3(c, [-0.12, 0.225, 16], [0.09, 0.225, 16], SHOPFRONT_GREEN[2]);
+  edge3(c, [-0.12, 0.225, 14], [0.05, 0.225, 14], CREAM[0]);
+  dot(c, [0.19, 0.225, 9], BRASS[3]);
+}
+
+export const streetDetails = [
+  ...states('bollard', bollard, snow, [4, 3]),
+  ...states('flowerPot', flowerPot, snow, [6, 3]),
+  ...states('topiary', topiary, snow, [7, 4]),
+  ...states('planterCube', planterCube, snow, [8, 4]),
+  ...states('noticeBoard', noticeBoard, snow, [11, 4]),
+  ...states('flowerCart', flowerCart, snow, [13, 5]),
+  ...states('bookReturn', bookReturn, snow, [7, 4]),
+  ...states('streetSign', streetSign, snow, [4, 3]),
+  ...states('chalkBucket', chalkBucket, snow, [4, 2]),
+  ...states('padStack', padStack, snow, [10, 5]),
+  ...['bicycle', 'bicycleY'].flatMap((name) => {
+    const paint = [POST_RED, VERDIGRIS, CAR_PAINT[3]];
+    const turned = name === 'bicycleY';
+    const variant = (suffix, ramp) => states(name + suffix, (c, o) => bicycle(c, o, turned, ramp), snow, [12, 4]);
+    return [...variant('', paint[0]), ...paint.flatMap((ramp, i) => variant('/' + i, ramp))];
+  }),
+  ...states('newsBox', newsBox, snow, [6, 4]),
+];
+
 export const art = [
   ...states('lamp', lamp, { ...lit, ...snow }, [7, 4]),
   ...states('bench', (c, o) => bench(c, o, false), snow, [16, 6]),
@@ -361,4 +557,5 @@ export const art = [
   ...states('crashPad', crashPad, snow, [17, 7]),
   ...states('spout', fountain, snow),
   ...states('lanterns', lanterns, { ...lit, ...snow }),
+  ...streetDetails,
 ];

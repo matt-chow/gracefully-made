@@ -6,7 +6,7 @@
 // Art comes from the `iso` atlas (scripts/iso/*, names in docs/iso/ART_CONTRACT.md) once it has loaded; anything without
 // art yet falls back to the gate-1 blockout primitives below.
 import type { ZoneId } from '../../shared/state.ts';
-import { BUILDINGS, CROSSINGS, DOORS, HANGBOARD, STREET_GRID, STREET_H, STREET_LIGHTS, STREET_PROPS, STREET_W, footOf, type Building, type Prop } from '../../shared/townMap.ts';
+import { BUILDINGS, CROSSINGS, DECALS, DOORS, HANGBOARD, STREET_GRID, STREET_H, STREET_LIGHTS, STREET_PROPS, STREET_W, footOf, type Building, type Prop } from '../../shared/townMap.ts';
 import { a11y } from '../a11y.ts';
 import { isoReady, isoSprite } from '../sprites.ts';
 import BG from '../../scripts/iso/backdrop.json';
@@ -122,10 +122,10 @@ function edge(g: C2, x0: number, y0: number, x1: number, y1: number, c: string, 
   g.lineTo(Math.round(isoX(x1, y1) - GX0) + 0.5, Math.round(isoY(x1, y1) - GY0) + 0.5 + dy);
   g.stroke();
 }
-let groundCv: HTMLCanvasElement | null = null, groundArt = false;
+let groundCv: HTMLCanvasElement | null = null, groundArt = false, groundSeason = '';
 function ground() {
-  if (groundCv && groundArt === isoReady()) return groundCv;
-  groundArt = isoReady();
+  if (groundCv && groundArt === isoReady() && groundSeason === sky.season) return groundCv;
+  groundArt = isoReady(); groundSeason = sky.season;
   groundCv = document.createElement('canvas');
   Object.assign(groundCv, { width: GW, height: GH });
   const g = groundCv.getContext('2d')!;
@@ -184,6 +184,11 @@ function ground() {
   for (let x = 15.5; x < 30; x += 2) { diamond(g, x, 46.4, 0.07, 3.1); g.fill(); diamond(g, x, 50.5, 0.07, 3.1); g.fill(); }
   for (let x = 13; x < 46; x += 3.5) if (!zebra(Math.floor(x), 37)) { diamond(g, x, 37.72, 0.07, -1.6 + 1.7); g.fill(); }
   diamond(g, 13, 37.72, 33, 0.06); g.fill();
+  for (const d of DECALS) { // drains, manholes, grates, fallen leaves (petals in spring and summer, nothing in winter)
+    if (d.k === 'leaves' && sky.season === 'winter') continue;
+    const s = isoSprite(`decal/${d.k === 'leaves' && sky.season !== 'autumn' ? 'leavesGreen' : d.k}`);
+    if (s) g.drawImage(s.img, ...s.r, Math.round(isoX(d.x, d.y) - GX0 - s.a[0]), Math.round(isoY(d.x, d.y) - GY0 - s.a[1]), s.r[2], s.r[3]);
+  }
   return groundCv;
 }
 let snowCv: HTMLCanvasElement | null = null;
@@ -472,7 +477,7 @@ function propSprite(p: Prop): Spr {
   });
 }
 /** Things that rise above head height: these fade when they hide you. */
-const TALL = new Set(['tree', 'lamp', 'shelter', 'umbrella', 'statue', 'kiosk']);
+const TALL = new Set(['tree', 'lamp', 'shelter', 'umbrella', 'statue', 'kiosk', 'streetSign', 'noticeBoard']);
 
 // ───────── the scene ─────────
 interface Item { x0: number; y0: number; x1: number; y1: number; l: number; t: number; r: number; b: number; id: string; draw: (c: C2) => void; tall: boolean; actor?: Actor }
@@ -503,7 +508,7 @@ function artItem(id: string, base: string, sx: number, sy: number, f: [number, n
 function artName(k: string) {
   const [kind, v = '0'] = k.split('/');
   if (kind === 'carX' || kind === 'carY') return `car/${kind === 'carX' ? 'E' : 'S'}/${v}`;
-  if (kind === 'car') return k;
+  if (kind === 'car' || kind === 'bicycle' || kind === 'bicycleY') return k;
   return isoSprite(`${kind}/${sky.season}`) ? `${kind}/${sky.season}` : kind;
 }
 function spr(c: C2, s: Spr, sx: number, sy: number) { c.drawImage(s.cv, Math.round(sx - s.ax), Math.round(sy - s.ay)); }
