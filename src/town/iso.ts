@@ -9,6 +9,7 @@ import type { ZoneId } from '../../shared/state.ts';
 import { BUILDINGS, CROSSINGS, DOORS, HANGBOARD, STREET_GRID, STREET_H, STREET_LIGHTS, STREET_PROPS, STREET_W, footOf, type Building, type Prop } from '../../shared/townMap.ts';
 import { a11y } from '../a11y.ts';
 import { isoReady, isoSprite } from '../sprites.ts';
+import BG from '../../scripts/iso/backdrop.json';
 import { drift, grade, rain, SEASON, sky, type Actor, type Frame } from './render.ts';
 
 type C2 = CanvasRenderingContext2D;
@@ -342,6 +343,19 @@ const BACKDROP: Building[] = [];
   }
 }
 
+/** Backdrop art for a slot: the biggest `bg/<n>` that fits (chosen by hash among equals), pushed to the side facing the
+ *  map so its lit faces line up with the street edge. Null when the atlas has no backdrop art. */
+function backdropArt(bd: Building, i: number) {
+  const north = bd.id.startsWith('bn');
+  const fits = BG.filter((g) => g.w <= bd.w && g.d <= bd.d && isoSprite(g.name));
+  if (!fits.length) return null;
+  const best = Math.max(...fits.map((g) => (north ? g.w : g.d)));
+  const pick = fits.filter((g) => (north ? g.w : g.d) === best);
+  const g = pick[hash(i, 9) % pick.length];
+  const x = north ? bd.x : bd.x + bd.w - g.w, y = north ? bd.y + bd.d - g.d : bd.y;
+  return { name: g.name, x, y, foot: [x, y, x + g.w, y + g.d] as [number, number, number, number] };
+}
+
 // ───────── props (blockout primitives) ─────────
 const LEAF: Record<string, string[]> = { spring: ['#6fa85a', '#93c66e'], summer: ['#4d8a3e', '#6eab4c'], autumn: ['#c8742f', '#e0a33e'], winter: ['#6b5a4c', '#857262'] };
 const CAR = ['#c0473a', '#3a6ea5', '#e8c26a', '#5d8a6a', '#e7e2d6', '#3a3a44', '#8a5a9a', '#d98a4a', '#6e8fa3', '#a83a52'];
@@ -550,7 +564,12 @@ export function drawIso(b: C2, f: IsoFrame) {
 
   const vis = (it: Item) => it.r > cam.x && it.l < cam.x + w && it.b > cam.y && it.t < cam.y + h;
   const items: Item[] = [];
-  for (const bd of [...BACKDROP, ...BUILDINGS]) {
+  BACKDROP.forEach((bd, i) => {
+    const g = backdropArt(bd, i), art = g && artItem(bd.id, g.name, isoX(g.x, g.y), isoY(g.x, g.y), g.foot, false);
+    const it = art ?? sprItem(bd.id, buildingSprite(bd, true), 0, 0, [bd.x, bd.y, bd.x + bd.w, bd.y + bd.d], false);
+    if (vis(it)) items.push(it);
+  });
+  for (const bd of BUILDINGS) {
     const open = !bd.zone || f.open(bd.zone), foot: [number, number, number, number] = [bd.x, bd.y, bd.x + bd.w, bd.y + bd.d];
     const look = bd.id === 'cafe' && f.look ? [[`bld/cafe/paint/${f.look.paint}`, 1], [`bld/cafe/awning/${f.look.awning}`, 1]] as [string, number][] : [];
     const art = artItem(bd.id, `bld/${bd.id}`, isoX(bd.x, bd.y), isoY(bd.x, bd.y), foot, true, [...look, ...(open ? [] : [['@shut', 1]] as [string, number][])]);

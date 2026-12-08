@@ -1,7 +1,8 @@
-# v2.1 iso town — gate 1 (map blockout)
+# v2.1 iso town
 
-Everything here is a **blockout**: primitives in the right places, at the right sizes, at the right 2:1 projection.
-There's no detailed art yet. That waits for map approval.
+The outdoor street is a 2:1 isometric neighbourhood drawn from the deterministic `iso` and `ichars` atlases
+(`scripts/iso/*.mjs`, built by `npm run assets`). Names and anchors follow [ART_CONTRACT.md](ART_CONTRACT.md). Anything
+without art falls back to the gate-1 blockout primitives in `src/town/iso.ts`.
 
 | File | What |
 |---|---|
@@ -10,6 +11,11 @@ There's no detailed art yet. That waits for map approval.
 | `default.png` | Default camera, 1920×1080, summer 11:00, at the café patio |
 | `wide.png` | Zoomed out (`zoom -1`), most of the district in frame |
 | `occlusion.png` | Player behind the library: the building fades, the player shows as a silhouette |
+| `gate2-day.png` / `gate2-night.png` / `gate2-winter.png` | Gate 2: café corner, patio and plaza at 11:00 summer, 22:00 autumn and in settled snow |
+| `chars-sheet.png` / `../contact/ichars.png` | Street characters: 4 diagonal directions, walk, sit, craft, clean, sip |
+| `gate2-sheet.png` / `gate3-sheet.png` / `../contact/iso.png` | Generator previews and the atlas contact sheet |
+| `gate3-golden.png` | Gate 3: the whole district at 17:30 autumn |
+| `gate3-backdrop.png` | The `bg/<n>` backdrop blocks along the north and west edges |
 | `ASSET_REUSE.md` | What's kept, re-projected, retired and needed |
 | baseline | The old top-down street is in `docs/pilot/*.png` and `docs/contact/street.png` |
 
@@ -30,3 +36,7 @@ You'll need `npm run dev` running.
 - Logical tile coordinates stay authoritative (server, collision, saves). Only `src/town/iso.ts` projects them.
 - Depth sort: topological sort over items whose screen boxes overlap. Tall items fade when they cover you, and you get a silhouette.
 - The camera is wide by default. Mouse wheel / Settings zoom move in whole-pixel steps only, so the image stays crisp. Click-to-move projects back through `unIso`.
+- Art lookups: buildings `bld/<id>` (+ café paint/awning, `@shut`), props `<kind>` or `<kind>/<season>`, cars `car/<E|W|S|N>/<skin>`, ground `tile/<code>/<v>`. `@lit` overlays fade in with darkness and are also added into the light map so windows glow; `@snow` fades in with snow cover.
+- Backdrop slots pick the biggest `bg/<n>` that fits (footprints in `scripts/iso/backdrop.json`), pushed to the map-facing side.
+- Street characters use `ichars` (cell 32×56, feet at 16,51); `isoFacing()` in `shared/townMap.ts` turns movement into the 4 diagonal facings with hysteresis. Interiors and Barista VS keep `chars`.
+- Silhouettes are masked to the pixels of whatever is really drawn over you.
