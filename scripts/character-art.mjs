@@ -10,7 +10,6 @@ const OVERLAYS = { apron: '#efe4cc', vestTeal: '#2f8f86', vestNavy: '#2e3b6b' };
 const DIRS = 4;
 // 0–3 walk, 4 sit, 5 idle breath, 6–7 craft (hands working at chest height), 8–9 clean (scrubbing sweep), 10 sit & sip
 const FRAMES = 11;
-export const STRIP = DIRS * FRAMES * 32;
 
 
 export function pose(dir, frame) {
@@ -284,14 +283,14 @@ function straightHandAnchor({ hands }, dir) {
   return [dir === 0 || dir === 3 ? x - 3 : x, y + 1];
 }
 
-function mirrorCell(cell) {
-  // Reflect about the ground anchor at x = 16.
+function mirrorCell(cell, originX) {
+  // Reflect about the ground anchor at the cell center.
   const source = Buffer.from(cell.data);
   cell.data.fill(0);
   for (let y = 0; y < cell.h; y++) {
     for (let x = 1; x < cell.w; x++) {
       const offset = (y * cell.w + x) * 4;
-      source.copy(cell.data, (y * cell.w + cell.w - x) * 4, offset, offset + 4);
+      source.copy(cell.data, (y * cell.w + 2 * originX - x) * 4, offset, offset + 4);
     }
   }
 }
@@ -366,11 +365,17 @@ export const characterNames = [
   ...indexed('skirt', 5), ...indexed('dress', 7),
   ...Object.keys(WEAR).map((p) => 'wear/' + p), ...Object.keys(HATS).map((p) => 'hat/' + p),
 ];
-export function buildCharacters(name, makePose = pose, handAnchor = straightHandAnchor) {
-  const chars = atlas(name, STRIP, 40 * characterNames.length, {
-    cell: [32, 40],
+export function buildCharacters(name, makePose = pose, handAnchor = straightHandAnchor, {
+  cell = [32, 40], origin = [16, 37], outlineWidth = 2,
+  painters = { legs, torso, overlay, head, skirt, hair, wear: WEAR, hats: HATS },
+} = {}) {
+  const [width, height] = cell;
+  const [groundX, groundY] = origin;
+  const stripWidth = DIRS * FRAMES * width;
+  const chars = atlas(name, stripWidth, height * characterNames.length, {
+    cell,
     frames: FRAMES,
-    origin: [16, 37],
+    origin,
     hand: Array.from({ length: DIRS }, (_, dir) => Array.from({ length: FRAMES }, (_, frame) => {
       return handAnchor(makePose(dir, frame), dir);
     })),
@@ -378,41 +383,41 @@ export function buildCharacters(name, makePose = pose, handAnchor = straightHand
   });
 
   function characterStrip(name, draw) {
-    const strip = image(STRIP, 40);
+    const strip = image(stripWidth, height);
     for (let dir = 0; dir < DIRS; dir++) {
       for (let frame = 0; frame < FRAMES; frame++) {
         const state = makePose(dir, frame);
         const cell = draw(state);
-        if (state.mirror && name !== 'shadow') mirrorCell(cell);
-        blit(strip, cell, (dir * FRAMES + frame) * 32);
+        if (state.mirror && name !== 'shadow') mirrorCell(cell, groundX);
+        blit(strip, cell, (dir * FRAMES + frame) * width);
       }
     }
-    place(chars, name, strip, 0, Object.keys(chars.metadata.sprites).length * 40);
+    place(chars, name, strip, 0, Object.keys(chars.metadata.sprites).length * height);
   }
 
   function characterLayer(name, base, draw, variant) {
     const colors = ramp(base);
-    characterStrip(name, (state) => sprite(32, 40, (s) => draw(s, state, colors, variant)));
+    characterStrip(name, (state) => sprite(width, height, (s) => draw(s, state, colors, variant), undefined, outlineWidth));
   }
 
   characterStrip('shadow', () => {
-    const cell = image(32, 40);
-    ellipse(cell, 16, 37, 12, 2, '#14132232');
-    ellipse(cell, 16, 37, 9, 1, SHADOW);
+    const cell = image(width, height);
+    ellipse(cell, groundX, groundY, width / 2 - 4, 2, '#14132232');
+    ellipse(cell, groundX, groundY, width / 2 - 7, 1, SHADOW);
     return cell;
   });
-  PANTS.forEach((base, i) => characterLayer('legs/' + i, base, legs));
+  PANTS.forEach((base, i) => characterLayer('legs/' + i, base, painters.legs));
   for (const name of GARMENTS) {
-    SHIRTS.forEach((base, i) => characterLayer(name + '/' + i, base, torso, name));
+    SHIRTS.forEach((base, i) => characterLayer(name + '/' + i, base, painters.torso, name));
   }
-  for (const [name, base] of Object.entries(OVERLAYS)) characterLayer(name, base, overlay, name);
-  SKINS.forEach((base, i) => characterLayer('head/' + i, base, head));
-  PANTS.forEach((base, i) => characterLayer('skirt/' + i, base, skirt, false));
-  SHIRTS.forEach((base, i) => characterLayer('dress/' + i, base, skirt, true));
+  for (const [name, base] of Object.entries(OVERLAYS)) characterLayer(name, base, painters.overlay, name);
+  SKINS.forEach((base, i) => characterLayer('head/' + i, base, painters.head));
+  PANTS.forEach((base, i) => characterLayer('skirt/' + i, base, painters.skirt, false));
+  SHIRTS.forEach((base, i) => characterLayer('dress/' + i, base, painters.skirt, true));
   for (let style = 0; style < HAIR_STYLE_COUNT; style++) {
-    HAIRS.forEach((base, i) => characterLayer('hair/' + style + '/' + i, base, hair, style));
+    HAIRS.forEach((base, i) => characterLayer('hair/' + style + '/' + i, base, painters.hair, style));
   }
-  for (const [p, draw] of Object.entries(WEAR)) characterStrip('wear/' + p, (state) => sprite(32, 40, (s) => draw(s, state)));
-  for (const [p, draw] of Object.entries(HATS)) characterStrip('hat/' + p, (state) => sprite(32, 40, (s) => draw(s, state)));
+  for (const [p, draw] of Object.entries(painters.wear)) characterStrip('wear/' + p, (state) => sprite(width, height, (s) => draw(s, state), undefined, outlineWidth));
+  for (const [p, draw] of Object.entries(painters.hats)) characterStrip('hat/' + p, (state) => sprite(width, height, (s) => draw(s, state), undefined, outlineWidth));
   return chars;
 }

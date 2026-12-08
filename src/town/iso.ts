@@ -587,7 +587,7 @@ export function drawIso(b: C2, f: IsoFrame) {
     items.push(it);
   });
   for (const a of f.actors) {
-    const sx = isoX(a.x, a.y), sy = isoY(a.x, a.y), hw = a.hw ?? 0.3, hd = a.hd ?? 0.3, top = a.h ?? 40;
+    const sx = isoX(a.x, a.y), sy = isoY(a.x, a.y), hw = a.hw ?? 0.3, hd = a.hd ?? 0.3, top = a.h ?? 28;
     const ext = Math.max(hw, hd) * 2 * HW + 18;
     const it: Item = { x0: a.x - hw, y0: a.y - hd, x1: a.x + hw, y1: a.y + hd, l: sx - ext, r: sx + ext, t: sy - top - 6, b: sy + 12, id: '', tall: false, actor: a, draw: (c) => a.draw(c, sx, sy) };
     if (vis(it)) items.push(it);

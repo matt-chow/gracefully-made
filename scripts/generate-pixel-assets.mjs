@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { ENV } from './env/index.mjs';
 import { ISO } from './iso/index.mjs';
-import { buildCharacters, characterNames, STRIP } from './character-art.mjs';
+import { buildCharacters, characterNames } from './character-art.mjs';
 import { ichars, icharNames, writeIcharContactSheet } from './iso/chars.mjs';
 import { NAVY, GLINT, SHADOW, image, px, rect, ellipse, polygon, line, opaque, blit, outlined, seeded, dither, signature, png, mix, ramp, sprite, contactSheet } from './pixel.mjs';
 
@@ -3071,7 +3071,7 @@ for (const { art, metadata } of assets.map(([asset]) => asset)) {
   writeJson(metadata.image.replace(/\.png$/, '.json'), metadata);
 }
 writeJson('ui.json', ui);
-writeIcharContactSheet(chars);
+writeIcharContactSheet(chars, iso);
 if (env) {
   const sheets = new URL('../docs/contact/', import.meta.url);
   mkdirSync(sheets, { recursive: true });
@@ -3096,7 +3096,7 @@ function verifyPng(metadata, names) {
     const label = filename + ' ' + name;
     assert([x, y, w, h].every(Number.isInteger), label);
     assert(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, label);
-    if (metadata.cell) assert.deepEqual([w, h], [STRIP, metadata.cell[1]], label);
+    if (metadata.cell) assert.deepEqual([w, h], [4 * metadata.frames * metadata.cell[0], metadata.cell[1]], label);
     const cellWidth = metadata.cell?.[0] ?? w;
     for (let cell = x; cell < x + w; cell += cellWidth) {
       let visible = false;
