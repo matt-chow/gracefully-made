@@ -2,7 +2,7 @@
 // the client shows its label, the server runs it.
 import type { Dir, Held, Player, State, StationKind, Supply, ZoneId } from './state.ts';
 import { distToRect, THEMED, W, ZONES, type Rect, type Themed } from './world.ts';
-import { HANGBOARD, STRAY_SPOTS, strayRect } from './townMap.ts';
+import { HANGBOARD, STRAY_SPOTS, STREET_SEATS, strayRect } from './townMap.ts';
 
 export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
 
@@ -185,6 +185,9 @@ const NOOK_SEATS = ZONES.cafe.solids.slice(0, 2).flatMap((sofa, i) => [0.55, 1.4
   const table = ZONES.cafe.solids[i + 2];
   return { key: `nook:${i * 2 + j}`, x: sofa.x + dx, y: sofa.y + sofa.h + 0.05, mug: { x: table.x + 0.4 + j * 0.6, y: table.y + 0.3 }, dir: 0 as Dir };
 }));
+
+/** Seats you can take in a zone: the café's furniture, or the street's bistro chairs and benches. */
+export const zoneSeats = (s: State, zone: ZoneId) => zone === 'cafe' ? seats(s) : zone === 'street' ? STREET_SEATS : [];
 
 /** Is this seat held by a guest or by a player other than `by`? */
 export const seatTaken = (s: State, key: string, by?: string) =>

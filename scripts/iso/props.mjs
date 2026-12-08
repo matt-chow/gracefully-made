@@ -43,22 +43,22 @@ function bench(c, { snow }, turned) {
   for (const end of [-0.71, 0.71]) slat(end - 0.07, -0.18, end + 0.07, 0.22, 11, 12, IRON);
 }
 
+/** A bistro chair drawn about its backrest (the sort point, so whoever sits in it lands on the right side of it).
+ *  Faces +y (towards the viewer's lower left); `north` turns it to face -y with the backrest nearest the viewer. */
+function chair(c, { snow }, north) {
+  const s = north ? -1 : 1, y = 0.08 * s;
+  for (const dx of [-0.10, 0.10]) for (const dy of [-0.08, 0.08]) edge3(c, [dx, y + dy, 0], [dx, y + dy, dy * s < 0 ? 11 : 5], IRON[2]);
+  box(c, -0.13, y - 0.11, 0.13, y + 0.11, 5, 6, OAK, cold(OAK, snow).at(-1));
+  box(c, -0.13, -0.03, 0.13, 0.03, 9, 11, SHOPFRONT_GREEN);
+}
+
 function bistro(c, { snow }, umbrella) {
-  function chair(x, y) {
-    for (const dx of [-0.10, 0.10]) for (const dy of [-0.08, 0.08]) {
-      edge3(c, [x + dx, y + dy, 0], [x + dx, y + dy, dy < 0 ? 11 : 5], IRON[2]);
-    }
-    box(c, x - 0.13, y - 0.11, x + 0.13, y + 0.11, 5, 6, OAK, cold(OAK, snow).at(-1));
-    box(c, x - 0.13, y - 0.11, x + 0.13, y - 0.05, 9, 11, SHOPFRONT_GREEN);
-  }
-  chair(0.24, -0.24);
   groundBox(c, 0.12, 0.12, 0, 12, IRON);
   flat(c, -0.23, -0.09, 0.23, 0.09, 1, IRON[2]);
   const rim = [[-0.21, -0.32], [0.21, -0.32], [0.32, -0.21], [0.32, 0.21],
     [0.21, 0.32], [-0.21, 0.32], [-0.32, 0.21], [-0.32, -0.21]];
   face(c, rim.map(([x, y]) => [x, y, 11]), OAK[1]);
   face(c, rim.map(([x, y]) => [x, y, 13]), snow && !umbrella ? CERAMIC[3] : CREAM[3]);
-  chair(-0.25, 0.27);
   if (!umbrella) return;
   groundBox(c, 0.06, 0.06, 13, 43, OAK);
   const corners = [[-0.66, -0.66], [0.66, -0.66], [0.66, 0.66], [-0.66, 0.66]];
@@ -340,6 +340,8 @@ export const art = [
   ...states('benchY', (c, o) => bench(c, o, true), snow, [16, 6]),
   ...states('table', (c, o) => bistro(c, o, false), snow, [10, 6]),
   ...states('umbrella', (c, o) => bistro(c, o, true), snow, [12, 7]),
+  ...states('chair', (c, o) => chair(c, o, false), snow, [5, 3]),
+  ...states('chairN', (c, o) => chair(c, o, true), snow, [5, 3]),
   ...states('planter', (c, o) => planting(c, o, false, false), snow, [16, 6]),
   ...states('planterY', (c, o) => planting(c, o, true, false), snow, [16, 6]),
   ...states('hedge', (c, o) => planting(c, o, false, true), snow, [23, 9]),

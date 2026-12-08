@@ -3,8 +3,8 @@
 // shortcut: cosmetic and per-client (two players see different crowds), move the sim into the room DO if traffic ever matters to gameplay.
 import { absMinute, advanceMinutes, isExamWeek, newCampus, postFlyer, weekday } from '../campus/simulation.ts';
 import type { CampusState, NodeId, WingId } from '../campus/types.ts';
-import { unlocked } from '../shared/cafe.ts';
-import { EDGE_PATHS, isoFacing, type Pt } from '../shared/townMap.ts';
+import { seatTaken, unlocked } from '../shared/cafe.ts';
+import { CAFE_OUT, EDGE_PATHS, isoFacing, STREET_SEATS, type Pt } from '../shared/townMap.ts';
 import type { State, ZoneId } from '../shared/state.ts';
 import { lookFor } from './cafeView.ts';
 import { CharacterSpriteRenderer } from './sprites.ts';
@@ -44,7 +44,7 @@ export function stepTraffic(s: State, now: number) {
     sim = newCampus(7);
     const m = target - 60;
     sim.clock = { day: 1 + Math.floor(m / 1440), hour: Math.floor((m % 1440) / 60), minute: m % 60 };
-    walkers.length = 0; legs.clear();
+    walkers.length = 0; legs.clear(); sitters.clear();
   }
   for (const [z, w] of WINGS) sim.leases[w] = unlocked(s, z);
   const quiet = target - absMinute(sim) > 5; // catching up: don't spawn a burst of walkers
@@ -65,6 +65,37 @@ export function stepTraffic(s: State, now: number) {
     }
     if (legs.size > 600) for (const id of legs.keys()) if (!sim.patrons.some((p) => p.id === id)) legs.delete(id);
   }
+  stepSitters(s, now, quiet);
+}
+
+// Café customers drinking up: every other one carries the cup out to a free patio chair instead of staying inside.
+const PATIO = STREET_SEATS.filter((st) => st.patio);
+const sitters = new Map<number, { seat: number; at: number }>(); // patron id → patio seat, and when they reach it
+const pathLen = (p: Pt[]) => p.slice(1).reduce((d, q, i) => d + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
+
+/** Seats and unseats patio drinkers; the walk out from the door is an ordinary walker (skipped when catching up). */
+function stepSitters(s: State, now: number, instant: boolean) {
+  const drinking = new Set(sim!.patrons.filter((p) => p.goal === 'cafe' && p.state === 'consuming' && !p.path.length && p.id % 2 === 0).map((p) => p.id));
+  for (const id of sitters.keys()) if (!drinking.has(id)) sitters.delete(id);
+  for (const id of drinking) {
+    if (sitters.has(id)) continue;
+    const used = new Set([...sitters.values()].map((v) => v.seat));
+    const free = PATIO.findIndex((st, i) => !used.has(i) && !seatTaken(s, st.key));
+    if (free < 0) break;
+    const st = PATIO[free], lane = st.y > 30 ? [pt(st.x, 30.2)] : [pt(22.4, 30.2), pt(22.4, st.y)]; // along the patio, round the tables
+    const pts = [CAFE_OUT, pt(CAFE_OUT.x, 30.2), ...lane, st];
+    sitters.set(id, { seat: free, at: instant ? now : now + pathLen(pts) / SPEED });
+    if (!instant) walkers.push({ pts, len: pathLen(pts), start: now, seed: id * 7919 + sim!.seed });
+  }
+}
+const pt = (x: number, y: number): Pt => ({ x, y });
+
+/** Patio drinkers who've reached their chair, sitting and sipping (tiles). */
+export function sitterActors(t: number, now: number): Actor[] {
+  return [...sitters].filter(([, v]) => now >= v.at).map(([id, v]) => {
+    const st = PATIO[v.seat], seed = id * 7919 + sim!.seed;
+    return { x: st.x, y: st.y, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, lookFor(seed), st.dir, t + seed, false, { role: 'visitor', seed, iso: true, sit: true, act: 'drink' }) };
+  });
 }
 
 /** Passers-by as depth-sorted actors (tiles). */

@@ -1,5 +1,5 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonAt, addonsFor, attraction, brew, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target } from './cafe.ts';
+import { ADDONS, addonAt, addonsFor, attraction, brew, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target, zoneSeats } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
 import { stepWorkers } from './workers.ts';
@@ -135,7 +135,7 @@ export function act(s: State, id: string, m: ClientMsg, fx: Fx) {
     if (m.moving) p.seat = null;
   } else if (m.t === 'sit') {
     if (m.key === null) return void (p.seat = null);
-    const st = typeof m.key === 'string' && p.zone === 'cafe' ? seats(s).find((x) => x.key === m.key) : undefined;
+    const st = typeof m.key === 'string' ? zoneSeats(s, p.zone).find((x) => x.key === m.key) : undefined;
     if (!st || Math.hypot(st.x - p.x, st.y - p.y) > 1.6 || seatTaken(s, st.key, id)) return;
     Object.assign(p, { seat: st.key, x: st.x, y: st.y, dir: st.dir ?? p.dir });
   } else if (m.t === 'use') {

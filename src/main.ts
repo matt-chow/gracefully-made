@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { attraction, DRINKS, hotkey, BOOK, BOOK_LABEL, unlocked, cleanliness, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seats, seatTaken, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
+import { attraction, DRINKS, hotkey, BOOK, BOOK_LABEL, unlocked, cleanliness, FURNITURE, furnRect, hasStation, heldName, PICKUP, REGISTER, seatTaken, zoneSeats, solids, STATIONS, TABLET, TABLET_LABEL, target, WALL_BAND } from '../shared/cafe.ts';
 import { canPlace } from '../shared/shop.ts';
 import { SLOTS, WAIT_PATIENCE } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
@@ -16,7 +16,7 @@ import { lobby } from './lobby.ts';
 import { connect } from './net.ts';
 import { connectSolo } from './solo.ts';
 import { drawGround, props, type Drawable } from './scene.ts';
-import { stepTraffic, walkerActors } from './campusTraffic.ts';
+import { sitterActors, stepTraffic, walkerActors } from './campusTraffic.ts';
 import { DOORS, doorOut, isoFacing, STRAY_SPOTS } from '../shared/townMap.ts';
 import { stepSky, type Actor } from './town/render.ts';
 import { BOUNDS, drawIso, isoX, isoY, signs, unIso } from './town/iso.ts';
@@ -152,7 +152,7 @@ addEventListener('keydown', (e) => {
     const label = target(local(), myId)?.label;
     if (label === TABLET_LABEL) openTablet();
     else if (label === BOOK_LABEL) openBook();
-    else if (me.zone === 'cafe' && !label && trySit()) { /* sat down */ }
+    else if ((me.zone === 'cafe' || me.zone === 'street') && !label && trySit()) { /* sat down */ }
     else { syncPos(); send({ t: 'use' }); }
   }
   // Digits pick a hotbar slot; Shift+digit picks from the station you're at (kettle, mini fridge, syrup rack).
@@ -267,7 +267,7 @@ function update(dt: number) {
 
 /** E with nothing to use: sit on the nearest free seat within reach. */
 function trySit() {
-  const free = seats(S!).filter((st) => !seatTaken(S!, st.key, myId) && Math.hypot(st.x - me.x, st.y - me.y) < 1.4)
+  const free = zoneSeats(S!, me.zone).filter((st) => !seatTaken(S!, st.key, myId) && Math.hypot(st.x - me.x, st.y - me.y) < 1.4)
     .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
   if (!free) return false;
   syncPos();
@@ -377,15 +377,15 @@ function street(t: number, dpr: number) {
   stepSky(phaseAt(hourNow()), weatherNow(), dt, seasonNow());
   stepTraffic(s, t);
 
-  const actors: Actor[] = walkerActors(t, t);
+  const actors: Actor[] = [...walkerActors(t, t), ...sitterActors(t, t)];
   const tags: [string, number, number, string][] = [];
   const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
   for (const [id, r] of remotes) if (r.zone === 'street' && s.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
     const pl = s.players[p.id];
     if (!pl) continue;
-    actors.push({ x: p.x, y: p.y, me: p.id === myId, player: true, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held, iso: true }) });
-    tags.push([pl.name, isoX(p.x, p.y), isoY(p.x, p.y, 50), p.id]);
+    actors.push({ x: p.x, y: p.y, me: p.id === myId, player: true, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held, iso: true, ...sitOpts(pl, p.moving) }) });
+    tags.push([pl.name, isoX(p.x, p.y), isoY(p.x, p.y, 34), p.id]);
   }
   for (const m of s.strays) {
     const sp = STRAY_SPOTS[m.i];

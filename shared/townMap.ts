@@ -101,8 +101,8 @@ export const STREET_PROPS: Prop[] = [
   ...row('tree', [17, 27, 35, 43, 63], 12.4), ...row('tree', [60, 64], 43.5), ...col('tree', 4.2, [20, 30, 50]), ...col('tree', 56.6, [37.5, 50]),
   ...row('tree', [26, 42], 35.3),
   // café: the patio round two sides, an A-frame and planters edging the pavement
-  ...[[16.5, 31.2], [21, 31.2], [23.5, 24], [23.5, 27.4]].map(([x, y]) => P('umbrella', x, y)),
-  ...[[19.8, 31.4], [23.8, 29.5]].map(([x, y]) => P('table', x, y)),
+  ...([['umbrella', 16.5, 31.2], ['umbrella', 21, 31.2], ['umbrella', 23.5, 24], ['umbrella', 23.5, 27.4], ['table', 19.8, 31.4], ['table', 23.8, 29.5]] as const)
+    .flatMap(([k, x, y]) => [P(k, x, y), P('chair', x + 0.22, y - 0.36), P('chairN', x - 0.25, y + 0.35)]), // a chair each side, props at their backrests
   P('planter', 16.5, 32.6), P('planter', 21.5, 32.6), P('planterY', 24.6, 23.5), P('sign', 20.5, 29.6), P('bikeRack', 13.5, 31),
   // lantern alley: strings overhead, crates and a bin by Game Night's side
   ...[16, 18.5, 21, 23.5].map((x) => P('lanterns', x, 21)), P('crates', 15.6, 20.4), P('bin', 24.5, 20.3),
@@ -131,6 +131,15 @@ export const STREET_PROPS: Prop[] = [
   // the green strips
   ...[[60, 47], [65, 46], [62, 52], [66, 54], [9, 53]].map(([x, y]) => P('tree', x, y)).filter((t) => grid[Math.floor(t.y)][Math.floor(t.x)] === 'g'),
 ];
+
+/** Street seats (tiles): every bistro chair and two places on each bench. `dir` is the way you face sitting down; keys are
+ *  `st:<prop index>:<n>`. Seats sit just in front of their backrest, so sitters sort between the chair back and the table. */
+type Seat = { key: string; x: number; y: number; dir: Dir; patio: boolean };
+export const STREET_SEATS: Seat[] = STREET_PROPS.flatMap((p, i): Seat[] =>
+  p.k === 'chair' || p.k === 'chairN' ? [{ key: `st:${i}:0`, x: p.x, y: p.y + (p.k === 'chair' ? 0.08 : -0.08), dir: (p.k === 'chair' ? 0 : 3) as Dir, patio: true }]
+  : p.k === 'bench' ? [-0.45, 0.45].map((u, n) => ({ key: `st:${i}:${n}`, x: p.x + u, y: p.y + 0.04, dir: 0 as Dir, patio: false }))
+  : p.k === 'benchY' ? [-0.45, 0.45].map((u, n) => ({ key: `st:${i}:${n}`, x: p.x + 0.04, y: p.y + u, dir: 2 as Dir, patio: false }))
+  : []);
 
 /** Cosmetic lights that switch on at dusk (lamps, shop windows spilling onto the pavement), in tiles. */
 export interface Light { x: number; y: number; r: number; color: string; zone?: ZoneId }
