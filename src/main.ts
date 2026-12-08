@@ -436,15 +436,6 @@ function render(t: number) {
   toWorld();
 
   ctx.imageSmoothingEnabled = false;
-  // Unlocked side wings sit wall-to-wall with the café, so their doorways open onto the room.
-  if (me.zone === 'cafe') for (const [z, dx] of [['gym', -ZONES.cafe.w], ['lounge', ZONES.cafe.w]] as const) {
-    if (!unlocked(S, z)) continue;
-    ctx.save();
-    ctx.translate(dx * T, 0);
-    drawGround(ctx, S, z, t, 'cafe');
-    for (const d of [...props(ctx, S, z, t), ...furnitureProps(ctx, S, z, t)].sort((a, b) => a.y - b.y)) d.draw();
-    ctx.restore();
-  }
   drawGround(ctx, S, me.zone, t);
   if (me.zone === 'cafe') drawStains(ctx, S);
   const list: Drawable[] = props(ctx, S, me.zone, t);

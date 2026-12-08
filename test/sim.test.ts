@@ -3,7 +3,7 @@ import { COUNTER, drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGIST
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { ADDONS, attraction, BACK_SPOTS, BOOK_LABEL, DRINKS, hotkey } from '../shared/cafe.ts';
-import { blocked, inRect, R, ROW, THEMED, walkPath, ZONES } from '../shared/world.ts';
+import { blocked, inRect, R, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
 import { doorOut, DOORS, isoFacing, STRAY_SPOTS } from '../shared/townMap.ts';
@@ -256,17 +256,11 @@ act(z, 'p1', { t: 'use' }, fx());
 assert.ok(z.upgrades.includes('zone:library') && z.money === 100);
 assert.equal(attraction(z), a0 + THEMED.library.attr);
 assert.ok(canPlace(z, 'plant', 7, 5, 'library'));
-assert.ok(!canPlace(z, 'plant', 21.4, 11.6, 'library'), 'side door stays clear');
 act(z, 'p1', { t: 'place', kind: 'plant', x: 7, y: 5, zone: 'library' }, fx());
 assert.equal(z.furniture.at(-1)?.zone, 'library');
-// the whole block is one indoor row: every neighbour has a side door each way, and every room a street door
-ROW.slice(1).forEach(({ zone }, i) => {
-  assert.ok(ZONES[ROW[i].zone].exits.some((e) => e.to === zone) && ZONES[zone].exits.some((e) => e.to === ROW[i].zone), `${ROW[i].zone} ⇄ ${zone}`);
-});
+// rooms don't connect indoors: every room's only door is its street door
+for (const id of Object.keys(ZONES) as (keyof typeof ZONES)[]) if (id !== 'street') assert.deepEqual(ZONES[id].exits.map((e) => e.to), ['street'], `${id} only opens onto the street`);
 for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) assert.ok(ZONES[id].exits.some((e) => e.to === 'street') && ZONES.street.exits.some((e) => e.to === id), `${id} street door`);
-// the study lounge can also be bought from the library's side door next to it
-Object.assign(zp, { zone: 'library', x: 21.7, y: 12 });
-assert.equal(target(z, 'p1')?.label, '…Overnight Study Lounge: $1200 to unlock');
 // a to-go guest heads straight back out with their drink
 const tg = newState();
 tg.furniture = [];
@@ -283,13 +277,6 @@ const idleMoney = idle.money;
 for (let t = 0; t < 3600; t += 1) step(idle, 1, fx());
 assert.ok(idle.money >= idleMoney && idle.guests.length < 20, "no penalties, no runaway crowd");
 
-// ── side doors along the row: walking through lands you clear of furniture and not back in the door ──
-for (const { zone: from } of ROW) for (const e of ZONES[from].exits) {
-  if (e.to === 'street') continue;
-  const to = ZONES[e.to], back = to.exits.find((x) => x.to === from)!;
-  assert.ok(!blocked(to, to.solids, e.spawn.x, e.spawn.y), `${from} → ${e.to} lands clear`);
-  assert.ok(!inRect(back.r, e.spawn.x, e.spawn.y), `${from} → ${e.to} doesn't bounce straight back`);
-}
 // every room opens straight onto the street, both ways, with a clear walk to the door
 for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) {
   const out = ZONES[id].exits.find((e) => e.to === 'street')!, inn = ZONES.street.exits.find((e) => e.to === id)!;
@@ -472,8 +459,7 @@ console.log('facade ok');
 { // teammate pointer: straight at them in the same room, else at the door that leads their way
   const { towards } = await import('../shared/world.ts');
   assert.deepEqual(towards('cafe', 'cafe', 3, 4), { x: 3, y: 4 });
-  const toLib = towards('cafe', 'lounge', 0, 0), toGym = towards('cafe', 'gym', 0, 0);
-  assert.ok(toLib.x > ZONES.cafe.w / 2 && toGym.x < ZONES.cafe.w / 2, 'east rooms point east, west rooms west');
+  assert.ok(towards('cafe', 'gym', 0, 0).y > 14, 'another room: out the front door first');
   assert.ok(towards('library', 'street', 0, 0).y > 14, 'the street is out the front door');
   assert.ok(Math.abs(towards('street', 'gym', 0, 0).x - DOORS.find((d) => d.zone === 'gym')!.x) < 1.5, 'from the street, the room’s own door');
   for (const z of Object.keys(ZONES) as (keyof typeof ZONES)[]) for (const w of Object.keys(ZONES) as (keyof typeof ZONES)[]) assert.ok(Number.isFinite(towards(z, w, 1, 1).x));

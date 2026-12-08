@@ -8,15 +8,7 @@ export interface Zone { w: number; h: number; walk: Rect; solids: Rect[]; exits:
 
 export type Themed = 'library' | 'boardgame' | 'lounge' | 'gym';
 
-/** The buildings along the street, west → east. Neighbours share a side door (library ↔ lounge through a covered
- *  passage over the alley), so you can walk the whole block indoors. `doorY` is the door between a room and the next. */
-export const ROW: { zone: ZoneId; doorY?: number }[] = [
-  { zone: 'gym', doorY: 12.4 }, { zone: 'boardgame', doorY: 12.4 }, { zone: 'cafe', doorY: 9 }, { zone: 'library', doorY: 12 }, { zone: 'lounge' },
-];
-/** Side doorways are 2 tiles tall. */
-export const DOOR_H = 2;
-
-/** Unlockable rooms, bought at any of their doors: the street one or a neighbour's side door. */
+/** Unlockable rooms, bought at their street door. Rooms don't connect indoors: every building is entered from the street. */
 export const THEMED: Record<Themed, { name: string; price: number; attr: number }> = {
   library: { name: 'Dark Academia Library', price: 400, attr: 8 },
   boardgame: { name: 'Boardgame Café', price: 700, attr: 10 },
@@ -102,13 +94,6 @@ for (const z of STREET_ENTRANCES) {
   ZONES[z].exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x, y }, dir });
 }
 
-// Neighbours along the row: a door in the west room's east wall and the east room's west wall, at the same height.
-ROW.slice(0, -1).forEach(({ zone: a, doorY: y }, i) => {
-  const b = ROW[i + 1].zone, top = y! - DOOR_H / 2;
-  ZONES[a].exits.push({ r: { x: W - 1.5, y: top, w: 0.8, h: DOOR_H }, to: b, spawn: { x: 2.3, y: y! }, dir: 2 });
-  ZONES[b].exits.push({ r: { x: 0.7, y: top, w: 0.8, h: DOOR_H }, to: a, spawn: { x: W - 2.3, y: y! }, dir: 1 });
-});
-
 export const R = 0.3; // character collision radius
 
 export const inRect = (r: Rect, x: number, y: number, pad = 0) =>
@@ -168,11 +153,10 @@ export function walkPath(zone: ZoneId, a: Pt, b: Pt): Pt[] {
 export const pathLen = (p: Pt[]) => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
 
 /** Where, in `from`'s tile coordinates, to point someone looking for a teammate standing at (x, y) in `to`:
- *  at them when they share a room, otherwise at the door that leads their way (street door, front door, or the side door toward their room). */
+ *  at them when they share a room, otherwise at the door that leads their way (their room's street door, or out the front door). */
 export function towards(from: ZoneId, to: ZoneId, x: number, y: number): { x: number; y: number } {
   if (from === to) return { x, y };
-  const i = ROW.findIndex((r) => r.zone === from), j = ROW.findIndex((r) => r.zone === to);
-  const next = from === 'street' ? to : to === 'street' ? 'street' : ROW[i + Math.sign(j - i)].zone;
+  const next = from === 'street' ? to : 'street';
   const r = ZONES[from].exits.find((e) => e.to === next)?.r ?? FRONT_DOOR;
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }

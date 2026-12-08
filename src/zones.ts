@@ -1,5 +1,4 @@
-// Room shells, doorways and set dressing for every indoor room, plus the themed rooms' rotating regulars.
-import { DOOR, OUTSIDE, unlocked } from '../shared/cafe.ts';
+// Room shells and set dressing for every indoor room, plus the themed rooms' rotating regulars.
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
 import { FIXTURES, H as HH, pathLen, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
@@ -30,7 +29,7 @@ const DRESS: Record<Themed, [string, number, number][]> = {
 const FLOOR_TILES = [null, 'floorOak', 'floor/walnut', 'floorChecker', 'floor/terracotta', 'floor/marble', 'floor/library', 'floor/lounge', 'floor/oakPlank', 'floor/ash', 'floor/slate'];
 export const floorTile = (s: State, zone: ZoneId) => FLOOR_TILES[s.floors?.[zone] ?? 0] ?? null;
 
-export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo?: ZoneId) {
+export function zoneGround(c: Ctx, s: State, zone: Themed, t: number) {
   const th = THEMES[zone], wall = WALL_H * T;
   if (envFill(c, `backWall/${zone}`, 0, T - wall, W, wall)) { // v2 shell
     envFill(c, floorTile(s, zone) ?? `floor/${zone}`, T, T, W - 2 * T, H - 2 * T);
@@ -38,7 +37,6 @@ export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo
     for (const [k, x, y] of DRESS[zone]) env(c, k, x * T, y * T);
     for (const x of [0, W - T]) envFill(c, `wallTop/${zone}`, x, T - wall, T, H + wall - T);
     for (const f of FIXTURES[zone]) if (f.flat) drawFixture(c, f, t);
-    doorways(c, s, zone, t, WALL_H, hideDoorTo);
     return;
   }
   ink(c);
@@ -51,7 +49,6 @@ export function zoneGround(c: Ctx, s: State, zone: Themed, t: number, hideDoorTo
   box(c, W - T, -th.wallH * T + T, T, H + th.wallH * T - T, 0, th.top, th.top);
   DECOR[zone].floor?.(c, t);
   for (const f of FIXTURES[zone]) if (f.flat) drawFixture(c, f, t);
-  doorways(c, s, zone, t, th.wallH, hideDoorTo);
 }
 
 export function zoneProps(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
@@ -103,54 +100,6 @@ function flames(c: Ctx, x: number, y: number, t: number) {
     c.beginPath(); c.ellipse(x + (i - 1) * 4, y - 6 - i * 2, 6 - i * 1.5, 8 + Math.sin(t * 9 + i) * 2 - i, 0, 0, 7); c.fill();
   }
   ink(c);
-}
-
-// ───────── doorways: side doors to the neighbouring buildings ─────────
-
-const nameOf = (z: ZoneId) => (z === 'cafe' ? 'Café' : THEMED[z as Themed].name);
-
-/** Every doorway in `zone`'s walls and floor. The café calls this too. */
-export function doorways(c: Ctx, s: State, zone: ZoneId, t: number, wallH: number, hide?: ZoneId) {
-  for (const e of ZONES[zone].exits) {
-    if (e.to === 'street' || e.to === hide) continue;
-    const room = e.to in THEMED ? (e.to as Themed) : null;
-    sideDoor(c, e, !room || unlocked(s, room), room, room ?? (zone as Themed), t);
-  }
-}
-
-function arrow(c: Ctx, x: number, y: number, up: boolean, t: number) {
-  const b = Math.sin(t * 4) * 3 * (up ? -1 : 1);
-  c.beginPath();
-  if (up) { c.moveTo(x - 12, y + 6 + b); c.lineTo(x, y - 8 + b); c.lineTo(x + 12, y + 6 + b); }
-  else { c.moveTo(x - 12, y - 6 + b); c.lineTo(x, y + 8 + b); c.lineTo(x + 12, y - 6 + b); }
-  c.closePath();
-  c.fillStyle = '#ffd98a'; c.fill(); c.stroke();
-}
-
-/** A tall framed doorway through a side wall, dressed for `door`'s room; padlocked with a price while locked. */
-function sideDoor(c: Ctx, e: Exit, open: boolean, room: Themed | null, door: Themed, t: number) {
-  const left = e.r.x < WW / 2, x = left ? 0 : W - T, y = e.r.y * T, h = e.r.h * T;
-  ink(c);
-  if (!propIn(c, `${door}Door`, x - 2, y - 8, T + 4, h + 10)) {
-    rr(c, x - 2, y - 8, T + 4, h + 10, 4, '#6b4a33');
-    rr(c, x + 4, y - 2, T - 8, h, 3, '#241a1c');
-  }
-  if (!open) rr(c, x + 4, y - 2, T - 8, h, 3, '#8a5a3c');
-  if (open) {
-    const g = c.createLinearGradient(left ? x + T : x, 0, left ? x + T + 2 * T : x - 2 * T, 0);
-    g.addColorStop(0, `rgba(255,217,138,${0.35 + 0.1 * Math.sin(t * 2)})`);
-    g.addColorStop(1, 'rgba(255,217,138,0)');
-    c.fillStyle = g;
-    c.fillRect(left ? x + T : x - 2 * T, y, 2 * T, h);
-    c.fillStyle = 'rgba(255,217,138,.25)'; c.fillRect(x + 6, y, T - 12, h - 4);
-  } else {
-    rr(c, x + T / 2 - 6, y + h / 2 - 2, 12, 10, 2, '#e0a43a');
-    c.beginPath(); c.arc(x + T / 2, y + h / 2 - 2, 4, Math.PI, 0); c.stroke();
-  }
-  const sx = left ? x + T + 34 : x - 34;
-  arrow(c, left ? x + T + 10 : x - 10, y - 18, true, t);
-  label(c, `${left ? '◀' : '▶'} ${nameOf(e.to)}`, sx, y - 34, '#f4ead5');
-  if (!open && room) label(c, `$${THEMED[room].price} to unlock`, sx, y - 20, '#e9dcc0');
 }
 
 // ───────── the lounge's sushi-style order loop ─────────
@@ -273,9 +222,9 @@ function lookOf(key: string, n: number) {
 
 const WALK_SPEED = 1.6; // tiles/s, a little slower than café guests
 
-/** Where people come in: through the café if it's next door (cafeWalkers shows that leg), else the street door. */
+/** Where people come in: the room's street door. */
 function doorPoint(zone: Themed): Pt {
-  const z = ZONES[zone], w = z.walk, r = (z.exits.find((e) => e.to === 'cafe') ?? z.exits.find((e) => e.to === 'street')!).r;
+  const z = ZONES[zone], w = z.walk, r = z.exits.find((e) => e.to === 'street')!.r;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi - 0.3, Math.max(lo + 0.3, v));
   return { x: clamp(r.x + r.w / 2, w.x, w.x + w.w), y: clamp(r.y + r.h / 2, w.y, w.y + w.h) };
 }
@@ -298,43 +247,11 @@ function smoothTime(s: State, t: number) {
   return s.time + Math.min(t - sync.t, 0.4);
 }
 
-// Each room's visits run on fixed clocks; the café reads the same clocks to walk those visitors through itself.
+// Each room's visits run on fixed clocks.
 const spotClock = (i: number, now: number) => { const stay = 60 + (i % 5) * 25, clock = now + i * 17.3; return { stay, who: Math.floor(clock / stay), u: clock % stay }; };
 const visits = (zone: Themed, i: number, who: number) => hash(who, i * 7 + zone.length) % 100 <= 68;
 const lapClock = (k: number, now: number) => { const cycle = 50 + k * 13, clock = now + k * 29; return { cycle, lap: Math.floor(clock / cycle), u: clock % cycle }; };
 const browses = (lap: number, k: number) => hash(lap, k + 99) % 100 <= 70;
-
-/** The café leg of every visit to a room off the café: in at the front door, across to that room's doorway, and back. */
-export function cafeWalkers(c: Ctx, s: State, t: number): Drawable[] {
-  const now = smoothTime(s, t), out: Drawable[] = [];
-  for (const zone of Object.keys(THEMED) as Themed[]) {
-    const r = ZONES.cafe.exits.find((e) => e.to === zone)?.r, w = ZONES.cafe.walk;
-    if (!r || !unlocked(s, zone)) continue;
-    const to = { x: Math.min(w.x + w.w - 0.3, Math.max(w.x + 0.3, r.x + r.w / 2)), y: Math.min(w.y + w.h - 0.3, Math.max(w.y + 0.3, r.y + r.h / 2)) };
-    const path = [OUTSIDE, ...walkPath('cafe', DOOR, to)], leg = pathLen(path) / WALK_SPEED;
-    const walker = (look: Look, d: number, inbound: boolean, seed: number) => {
-      const pos = along(path, d * WALK_SPEED), dir = inbound ? pos.dir : ([3, 2, 1, 0] as const)[pos.dir];
-      out.push({ y: pos.y, draw: () => CharacterSpriteRenderer.draw(c, pos.x * T, pos.y * T, look, dir, t + seed, true, { role: 'visitor', seed }) });
-    };
-    // A regular crosses the café just before their stay starts, and again just after it ends.
-    SPOTS[zone].forEach((_, i) => {
-      const { stay, who, u } = spotClock(i, now);
-      if (u > stay - leg && visits(zone, i, who + 1)) walker(lookOf(`${zone}${i}`, who + 1), u - (stay - leg), true, who + 1 + i);
-      if (u < leg && visits(zone, i, who - 1)) walker(lookOf(`${zone}${i}`, who - 1), leg - u, false, who - 1 + i);
-    });
-    // Browsers cross in just before their lap, and back out once they've left the room.
-    const d0 = doorPoint(zone), lane = LANES[zone];
-    for (let k = 0; k < 2; k++) {
-      const { cycle, lap, u } = lapClock(k, now);
-      if (u > cycle - leg && browses(lap + 1, k)) walker(lookOf(`${zone}walk${k}`, lap + 1), u - (cycle - leg), true, lap + 1 + k);
-      if (!browses(lap, k)) continue;
-      const goal = { x: lane.x0 + (hash(lap, k + 7) % Math.floor(lane.x1 - lane.x0)), y: lane.y + k * 0.6 };
-      const gone = 2 * (pathLen(walkPath(zone, d0, goal)) / WALK_SPEED) + 8;
-      if (u > gone && u < gone + leg) walker(lookOf(`${zone}walk${k}`, lap), gone + leg - u, false, lap + k);
-    }
-  }
-  return out;
-}
 
 function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
   const now = smoothTime(s, t), door = doorPoint(zone);
