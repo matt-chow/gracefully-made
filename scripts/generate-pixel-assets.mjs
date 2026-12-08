@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { ENV } from './env/index.mjs';
+import { ISO } from './iso/index.mjs';
+import { ichars, icharNames, writeIcharContactSheet } from './iso/chars.mjs';
 import { NAVY, GLINT, SHADOW, image, px, rect, ellipse, polygon, line, opaque, blit, outlined, seeded, dither, signature, png, mix, ramp, sprite, contactSheet } from './pixel.mjs';
 
 // Each ramp runs from shade to base to light.
@@ -3359,7 +3361,7 @@ const ui = {
 };
 
 /** Shelf-packs the v2 environment art (tallest first, 1 px gutters) into one atlas with ground anchors. */
-function envAtlas(list, width = 1024) {
+function envAtlas(list, width = 1024, name = 'env') {
   const sorted = [...list].sort((a, b) => b.img.h - a.img.h || a.name.localeCompare(b.name));
   let x = 0, y = 0, row = 0;
   const spots = sorted.map(({ img }) => {
@@ -3370,7 +3372,7 @@ function envAtlas(list, width = 1024) {
     row = Math.max(row, img.h);
     return spot;
   });
-  const entry = atlas('env', width, y + row, { anchors: {} });
+  const entry = atlas(name, width, y + row, { anchors: {} });
   // a glow without its own anchor shares its base sprite's (`carE@glow` → `carE/0`)
   const base = (name) => list.find((e) => e.name === name.slice(0, -5) || e.name === name.slice(0, -5) + '/0');
   sorted.forEach(({ name, img, anchor }, i) => {
@@ -3380,11 +3382,14 @@ function envAtlas(list, width = 1024) {
   return entry;
 }
 const env = ENV.length ? envAtlas(ENV) : null;
+const iso = ISO.length ? envAtlas(ISO, 1024, 'iso') : null;
 
 const assets = [
+  [ichars, icharNames],
   [chars, characterNames], [icons, iconNames], [tiles, tileNames], [props, propNames],
   [normalPanel, ['panel']], [selectedPanel, ['panel-on']],
   ...(env ? [[env, ENV.map((e) => e.name)]] : []),
+  ...(iso ? [[iso, ISO.map((e) => e.name)]] : []),
 ];
 const directory = new URL('../public/assets/', import.meta.url);
 mkdirSync(directory, { recursive: true });
@@ -3398,10 +3403,12 @@ for (const { art, metadata } of assets.map(([asset]) => asset)) {
   writeJson(metadata.image.replace(/\.png$/, '.json'), metadata);
 }
 writeJson('ui.json', ui);
+writeIcharContactSheet();
 if (env) {
   const sheets = new URL('../docs/contact/', import.meta.url);
   mkdirSync(sheets, { recursive: true });
   writeFileSync(new URL('env.png', sheets), png(contactSheet(env)));
+  if (iso) writeFileSync(new URL('iso.png', sheets), png(contactSheet(iso)));
 }
 
 function verifyPng(metadata, names) {
