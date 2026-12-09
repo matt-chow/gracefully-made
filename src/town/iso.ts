@@ -207,8 +207,8 @@ function snowGround() {
 }
 
 // ───────── buildings ─────────
-const PAINT = ['#2f5d46', '#2c3e63', '#6e2a2e', '#c99a2e', '#3a3a40'];
-const AWNING = ['#b8433a', '#3f7a4f', '#2c3e63', '#d0a03a'];
+export const PAINT = ['#2f5d46', '#2c3e63', '#6e2a2e', '#c99a2e', '#3a3a40'];
+export const AWNING = ['#b8433a', '#3f7a4f', '#2c3e63', '#d0a03a'];
 export interface Look { paint: number; awning: number; patio: number }
 const rise = (b: Building) => Math.min(b.w, b.d) * (b.roof === 'mansard' ? 4 : 7);
 /** Roof faces, back to front. `o` is the eave overhang. */

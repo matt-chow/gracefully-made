@@ -116,7 +116,7 @@ h1 { margin: 0; font-size: 34px; color: var(--brick); text-shadow: 2px 2px 0 var
 .phone-bar .notch { width: 80px; height: 16px; background: #1f1720; border-radius: 0 0 10px 10px; margin-top: -4px; }
 .phone-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px; border-bottom: 2px dashed var(--cream-2); }
 .phone #tablet-body { flex: 1; overflow: auto; padding: 4px 14px; }
-.phone-dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0; padding: 6px; background: var(--cream-2); }
+.phone-dock { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; padding: 6px; background: var(--cream-2); }
 .phone-dock .mini { display: flex; flex-direction: column; align-items: center; font-size: 18px; padding: 4px 0; }
 .phone-dock .mini span { font-size: 11px; }
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -350,3 +350,33 @@ body.calm *, body.calm *::before, body.calm *::after { animation: none !importan
 .order.late b::after { content: ' ⌛'; }
 .orders small { font-size: 12px; opacity: .8; }
 @media (max-width: 700px) { .orders { width: 150px; } }
+
+/* Furniture menu (G): a side panel docked right, section rail down its left edge, a picture of every piece */
+.furnish { position: absolute; right: 12px; top: 64px; bottom: 84px; width: min(440px, calc(100vw - 24px)); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+#furnish-body { flex: 1; min-height: 0; display: flex; }
+.furn-rail { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--cream-2); }
+.furn-rail .mini { text-align: left; white-space: nowrap; }
+.furn-rail .on, .furnish .chips .on, .furnish .tabs .on { background: var(--brick); color: var(--cream); }
+.furn-main { flex: 1; min-width: 0; overflow: auto; padding: 8px 10px; }
+.furnish h3 { margin: 10px 0 4px; font-size: 15px; }
+.furnish h3 small { font-weight: 400; opacity: .8; }
+.furn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.furn-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 2px solid var(--ink); border-radius: 10px;
+  background: var(--cream); font: inherit; font-size: 12px; line-height: 1.15; cursor: pointer; text-align: center; }
+.furn-card:hover:not(:disabled) { transform: translateY(-2px); background: #fff7e6; }
+.furn-card:disabled { opacity: .5; cursor: not-allowed; }
+.furn-card canvas { width: 72px; height: 64px; image-rendering: pixelated; }
+.furn-card small { opacity: .8; }
+.furn-tools { display: flex; gap: 6px; margin-top: 10px; position: sticky; bottom: 0; background: var(--cream); padding: 6px 0; }
+.furnish .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 40px; height: 30px; border: 2px solid var(--ink); border-radius: 8px; cursor: pointer; padding: 0; }
+.swatch.on { outline: 3px solid var(--brick); outline-offset: 2px; }
+/* storefront preview: repaints live from the facade choices */
+.shopfront { position: relative; height: 120px; margin: 4px 0 6px; border: 2px solid var(--ink); border-radius: 8px; background: var(--paint);
+  display: flex; align-items: flex-end; justify-content: center; gap: 10px; padding: 0 12px 26px; overflow: hidden; }
+.shopfront .awn { position: absolute; left: 8px; right: 8px; top: 10px; height: 20px; border-radius: 0 0 8px 8px;
+  background: repeating-linear-gradient(90deg, var(--awning) 0 14px, #f4ead8 14px 28px); box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.shopfront .win { width: 34%; height: 54px; background: #ffe7a8; border: 3px solid #f4ead8; border-radius: 4px; }
+.shopfront .door { width: 30px; height: 66px; background: #5a3a22; border: 3px solid #f4ead8; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.shopfront .patio { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; background: #b9ab98; text-align: center; font-size: 15px; line-height: 24px; }
+@media (max-width: 520px) { .furnish { top: 8px; bottom: 76px; } .furn-rail .mini { font-size: 12px; } }

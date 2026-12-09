@@ -23,7 +23,8 @@ import { BOUNDS, drawIso, isoX, isoY, signs, unIso } from './town/iso.ts';
 import { hourNow, phaseAt, save, seasonNow, settings, weatherNow } from './settings.ts';
 import { initSettings } from './settingsPanel.ts';
 import { carActors, stepCars } from './town/traffic.ts';
-import { closeTablet, initTablet, openTablet, renderTablet, showTab, TABS, tabletOpen, tabNow } from './tablet.ts';
+import { closeTablet, initTablet, openTablet, renderTablet, showTab, TABS, tabletOpen } from './tablet.ts';
+import { closeFurnish, furnishOpen, initFurnish, renderFurnish, toggleFurnish } from './furnish.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 /** Only touch the DOM when the HUD text actually changes (called every frame). */
@@ -116,8 +117,6 @@ const toggleHelp = (on = !helpOpen()) => $('help').classList.toggle('hidden', !o
 const settingsOpen = () => !$('settings').classList.contains('hidden');
 const toggleSettings = (on = !settingsOpen()) => $('settings').classList.toggle('hidden', !on);
 const showMusic = () => $('music').classList.toggle('off', !musicOn());
-/** G: the phone's furniture app; pressing it again closes the phone. */
-const toggleBuild = () => { if (tabletOpen() && tabNow() === 'decor') return closeTablet(); showTab('decor'); openTablet(); };
 addEventListener('pointerdown', wake);
 
 let vsMode = false; // Barista VS has its own screen and keys (src/vsGame.ts)
@@ -132,8 +131,8 @@ addEventListener('keydown', (e) => {
   startAudio();
   if (k === 'i' && !wasAmbient) ambientOn = true;
   if (k === 'escape') {
-    if (!tabletOpen() && !bookOpen() && !helpOpen() && !settingsOpen() && !build) { keys.clear(); return togglePause(true); }
-    closeTablet(); closeBook(); toggleHelp(false); toggleSettings(false); build = null;
+    if (!tabletOpen() && !furnishOpen() && !bookOpen() && !helpOpen() && !settingsOpen() && !build) { keys.clear(); return togglePause(true); }
+    closeTablet(); closeFurnish(); closeBook(); toggleHelp(false); toggleSettings(false); build = null;
   }
   if ((k === 't' || k === 'p') && S) tabletOpen() ? closeTablet() : openTablet();
   if (k === 'b' && S) bookOpen() ? closeBook() : openBook(S.drinks.at(-1));
@@ -143,7 +142,7 @@ addEventListener('keydown', (e) => {
   if (k === 'v' && me.zone === 'street') viewpoint = (viewpoint + 2) % (DOORS.length + 1) - 1;
   if (k === 'o') toggleSettings();
   if (k === 'm') { toggleMusic(); showMusic(); }
-  if (k === 'g' && S) toggleBuild();
+  if (k === 'g' && S) toggleFurnish();
   if (k === 'r' && build && !PICK.includes(build) && !FURNITURE[kindOf(build)].anchor) rot = (rot + 1) % 4;
   if (k === 'alt') e.preventDefault(); // held for fine placement; don't let it focus the browser menu
   if (bookOpen() && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); turn(k === 'arrowleft' ? -1 : 1); return; }
@@ -157,7 +156,7 @@ addEventListener('keydown', (e) => {
   }
   // Digits pick a hotbar slot; Shift+digit picks from the station you're at (kettle, mini fridge, syrup rack).
   const n = +(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0);
-  // with the phone open, 1–4 switch its apps instead of the hotbar
+  // with the phone open, 1–3 switch its apps instead of the hotbar
   if (n && !e.shiftKey && tabletOpen()) { if (TABS[n - 1]) showTab(TABS[n - 1]); return; }
   const addon = S && n && e.shiftKey && me.zone === 'cafe' ? hotkey(me, n) : undefined;
   if (addon) { syncPos(); send({ t: 'addon', k: addon }); }
@@ -562,9 +561,9 @@ function frame(now: number) {
   render(now / 1000);
   hud();
   hotbar();
-  if (S) { renderTablet(S); renderBook(S); }
+  if (S) { renderTablet(S); renderFurnish(S); renderBook(S); }
   // Don't fade the HUD out from under someone who's reading.
-  const amb = ambientOn || (settings.hudFade && now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen() && !settingsOpen());
+  const amb = ambientOn || (settings.hudFade && now - lastInput > IDLE_MS && !bookOpen() && !helpOpen() && !tabletOpen() && !furnishOpen() && !settingsOpen());
   setPlace(me.zone, me.x, me.y, weatherNow(), hourNow());
   if (amb !== ambientNow || me.zone !== moodZone) {
     ambientNow = amb;
@@ -581,11 +580,12 @@ lobby().then(({ code, name, look, solo, vs, cap, title }) => {
   $('room-code').textContent = code;
   document.querySelector('.stat.room')!.classList.toggle('hidden', solo);
   $('copy-link').onclick = () => navigator.clipboard.writeText(location.href).then(() => toast('Invite link copied!'));
-  initTablet((m) => send(m), (kind) => (build = kind));
+  initTablet((m) => send(m));
+  initFurnish((m) => send(m), (kind) => (build = kind));
   startAudio();
   showMusic();
   $('music').onclick = () => { toggleMusic(); showMusic(); };
-  $('build-btn').onclick = toggleBuild;
+  $('build-btn').onclick = toggleFurnish;
   $('ambient-btn').onclick = (e) => { e.stopPropagation(); ambientOn = true; };
   $('shop-btn').onclick = () => (tabletOpen() ? closeTablet() : openTablet());
   initBook();

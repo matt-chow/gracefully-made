@@ -61,8 +61,8 @@
         <li><kbd>E</kbd> / <kbd>Space</kbd> do the action shown at the bottom</li>
         <li><kbd>1</kbd>–<kbd>4</kbd> pick a hotbar slot (stash what you hold, carry up to 4 things)</li>
         <li><kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>3</kbd> at the kettle, mini fridge or syrup rack</li>
-        <li><kbd>B</kbd> recipe book · <kbd>P</kbd> phone (order supplies anywhere) · <kbd>G</kbd> furniture</li>
-        <li>With the phone open, <kbd>1</kbd>–<kbd>4</kbd> switch its apps</li>
+        <li><kbd>B</kbd> recipe book · <kbd>P</kbd> phone (order supplies anywhere) · <kbd>G</kbd> furniture &amp; storefront</li>
+        <li>With the phone open, <kbd>1</kbd>–<kbd>3</kbd> switch its apps</li>
         <li><kbd>R</kbd> rotate furniture while placing it</li>
         <li><kbd>E</kbd> by an empty chair sits down (with a drink in hand you'll sip it) · <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>F</kbd> emotes</li>
         <li><kbd>V</kbd> look along the street (walk to follow again) · <kbd>O</kbd> settings · <kbd>M</kbd> music</li>
@@ -74,7 +74,7 @@
         <li><b>Make the drink</b> at the stations. The recipe book has every step.</li>
         <li><b>Hand it over</b> at the pickup counter, where guests wait for their drinks. Hands full? Set a cup down on the counter and come back for it.</li>
         <li><b>Tidy up.</b> Carry mugs to the sink, wash them, and scrub spills.</li>
-        <li><b>Grow.</b> Use the tablet to buy supplies, furniture (more guests) and staff, then unlock the rooms next door. They connect side by side, so you never have to step outside.</li>
+        <li><b>Grow.</b> Use the phone for supplies and staff and the furniture menu (<kbd>G</kbd>) for furniture (more guests) and your storefront, then unlock the rooms next door. They connect side by side, so you never have to step outside.</li>
       </ol>
       <p class="tip">Playing together? Open <b>Settings</b> (<kbd>O</kbd>), hit <b>Copy invite</b> and send the link. Your café is saved, so come back any time.</p>
       <p class="tip">While this guide is open, every station in the café is labelled.</p>
@@ -85,11 +85,14 @@
       <div id="tablet-body"></div>
       <nav class="tabs phone-dock">
         <button data-tab="supplies" class="mini on">📦<span>Supplies</span></button>
-        <button data-tab="decor" class="mini">🛋️<span>Furniture</span></button>
         <button data-tab="staff" class="mini">👥<span>Staff</span></button>
         <button data-tab="menu" class="mini">☕<span>Recipes</span></button>
       </nav>
     </div>
+    <aside id="furnish" class="furnish panel hidden" role="dialog" aria-label="Furniture and storefront">
+      <div class="phone-head"><b>Furnish your café</b><button id="furnish-close" class="mini close" aria-label="Close">✕</button></div>
+      <div id="furnish-body"></div>
+    </aside>
   </div>
 
   <!-- the recipe book serves both modes, so it lives outside either HUD -->
