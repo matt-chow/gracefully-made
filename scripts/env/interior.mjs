@@ -720,23 +720,34 @@ prop('cupStack', 14, 18, img => {
   cup(img, 2, 2, 8, 6);
 }, [7, 16, 6, 1]);
 
-prop('teaKettle', 22, 26, img => {
-  // copper gooseneck kettle on a little hob, a tea tin beside it
-  rect(img, 2, 20, 18, 4, CHROME[1]);
-  rect(img, 2, 20, 18, 1, CHROME[3]);
-  ellipse(img, 9, 14, 6, 6, BRASS[1]);
-  ellipse(img, 9, 13, 5, 5, BRASS[2]);
-  ellipse(img, 7, 11, 2, 2, BRASS[3]);
-  px(img, 6, 10, GLINT);
-  rect(img, 6, 6, 6, 2, IRON[2]);
-  px(img, 9, 5, IRON[3]);
-  line(img, 14, 15, 16, 9, BRASS[1]);
-  line(img, 16, 9, 18, 8, BRASS[1]);
-  line(img, 3, 10, 2, 16, IRON[2]);
-  rect(img, 16, 13, 5, 7, VERDIGRIS[2]);
-  rect(img, 16, 13, 5, 1, VERDIGRIS[4]);
-  rect(img, 17, 15, 3, 2, BRASS[3]);
-}, [11, 23, 9, 2]);
+prop('teaKettle', 32, 26, img => {
+  polygon(img, [[2, 19], [28, 19], [31, 21], [29, 24], [2, 24], [1, 22]], CHROME[1]);
+  polygon(img, [[2, 19], [28, 19], [31, 21], [3, 21], [1, 22]], CHROME[2]);
+  rect(img, 3, 23, 26, 1, CHROME[0]);
+  const kettles = [
+    [CHROME[1], CHROME[2], CHROME[3]],
+    ['#7e4939', '#b16e4b', '#e4a373'],
+    ['#612f35', '#9a443e', '#c66350'],
+  ];
+  kettles.forEach(([shade, base, light], i) => {
+    const x = 5 + i * 10;
+    ellipse(img, x, 20, 4, 1, IRON[2]);
+    line(img, x - 3, 16, x - 4, 12, IRON[2]);
+    line(img, x - 4, 12, x - 2, 10, IRON[3]);
+    line(img, x + 2, 16, x + 4, 11, shade);
+    px(img, x + 5, 10, light);
+    ellipse(img, x, 15, 3, 4, shade);
+    ellipse(img, x, 14, 3, 3, base);
+    line(img, x - 2, 13, x - 2, 15, light);
+    rect(img, x - 2, 10, 5, 1, light);
+    px(img, x, 9, IRON[3]);
+  });
+  line(img, 16, 11, 17, 14, CREAM[2]);
+  rect(img, 16, 14, 3, 3, CREAM[3]);
+  px(img, 17, 15, VERDIGRIS[2]);
+  rect(img, 24, 14, 3, 3, CREAM[2]);
+  line(img, 24, 16, 26, 14, '#7a3e2f');
+}, [16, 23, 14, 2]);
 
 // three pump bottles on a little oak tray: chocolate, vanilla, caramel (left to right, as the hotkeys run)
 prop('syrupRack', 30, 30, img => {
