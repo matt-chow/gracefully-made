@@ -2,9 +2,363 @@
   "image": "props.png",
   "size": [
     192,
-    2794
+    3953
   ],
   "sprites": {
+    "tableSide": [
+      0,
+      2794,
+      40,
+      40
+    ],
+    "shelfSide": [
+      40,
+      2794,
+      29,
+      108
+    ],
+    "sofaSide": [
+      69,
+      2794,
+      38,
+      84
+    ],
+    "coffeeTableSide": [
+      107,
+      2794,
+      32,
+      53
+    ],
+    "armchairSide": [
+      139,
+      2794,
+      33,
+      64
+    ],
+    "readingDeskSide": [
+      0,
+      2902,
+      43,
+      92
+    ],
+    "chesterfieldSide": [
+      43,
+      2902,
+      40,
+      99
+    ],
+    "cardCatalogSide": [
+      83,
+      2902,
+      29,
+      71
+    ],
+    "bookCartSide": [
+      112,
+      2902,
+      29,
+      59
+    ],
+    "gameTableSide": [
+      141,
+      2902,
+      48,
+      65
+    ],
+    "gameShelfSide": [
+      0,
+      3001,
+      29,
+      110
+    ],
+    "arcadeSide": [
+      29,
+      3001,
+      35,
+      84
+    ],
+    "studyDeskSide": [
+      64,
+      3001,
+      35,
+      68
+    ],
+    "studyPodSide": [
+      99,
+      3001,
+      45,
+      90
+    ],
+    "whiteboardSide": [
+      144,
+      3001,
+      22,
+      87
+    ],
+    "vendingSide": [
+      0,
+      3111,
+      35,
+      95
+    ],
+    "boulderSide": [
+      35,
+      3111,
+      49,
+      105
+    ],
+    "holdBinSide": [
+      84,
+      3111,
+      28,
+      45
+    ],
+    "gymBenchSide": [
+      112,
+      3111,
+      34,
+      68
+    ],
+    "shoeRackSide": [
+      146,
+      3111,
+      27,
+      59
+    ],
+    "chessTableSide": [
+      0,
+      3216,
+      48,
+      65
+    ],
+    "cardTableSide": [
+      48,
+      3216,
+      48,
+      65
+    ],
+    "jengaTableSide": [
+      96,
+      3216,
+      48,
+      65
+    ],
+    "puzzleTableSide": [
+      144,
+      3216,
+      48,
+      65
+    ],
+    "goTableSide": [
+      0,
+      3281,
+      48,
+      65
+    ],
+    "plantStandSide": [
+      48,
+      3281,
+      29,
+      65
+    ],
+    "planterBoxSide": [
+      77,
+      3281,
+      31,
+      67
+    ],
+    "fireplaceSide": [
+      108,
+      3281,
+      34,
+      99
+    ],
+    "pianoSide": [
+      142,
+      3281,
+      36,
+      96
+    ],
+    "catBedSide": [
+      0,
+      3380,
+      29,
+      37
+    ],
+    "shelfBack": [
+      0,
+      3417,
+      48,
+      72
+    ],
+    "sofaBack": [
+      48,
+      3417,
+      64,
+      56
+    ],
+    "coffeeTableBack": [
+      112,
+      3417,
+      48,
+      28
+    ],
+    "armchairBack": [
+      160,
+      3417,
+      32,
+      40
+    ],
+    "readingDeskBack": [
+      0,
+      3489,
+      84,
+      48
+    ],
+    "chesterfieldBack": [
+      84,
+      3489,
+      88,
+      48
+    ],
+    "cardCatalogBack": [
+      0,
+      3537,
+      40,
+      48
+    ],
+    "bookCartBack": [
+      40,
+      3537,
+      40,
+      36
+    ],
+    "gameTableBack": [
+      80,
+      3537,
+      52,
+      48
+    ],
+    "gameShelfBack": [
+      132,
+      3537,
+      48,
+      72
+    ],
+    "arcadeBack": [
+      0,
+      3609,
+      32,
+      64
+    ],
+    "studyDeskBack": [
+      32,
+      3609,
+      48,
+      48
+    ],
+    "studyPodBack": [
+      80,
+      3609,
+      58,
+      56
+    ],
+    "whiteboardBack": [
+      138,
+      3609,
+      52,
+      56
+    ],
+    "vendingBack": [
+      0,
+      3673,
+      40,
+      72
+    ],
+    "boulderBack": [
+      40,
+      3673,
+      64,
+      72
+    ],
+    "holdBinBack": [
+      104,
+      3673,
+      32,
+      32
+    ],
+    "gymBenchBack": [
+      0,
+      3745,
+      76,
+      36
+    ],
+    "shoeRackBack": [
+      76,
+      3745,
+      48,
+      40
+    ],
+    "chessTableBack": [
+      124,
+      3745,
+      52,
+      48
+    ],
+    "cardTableBack": [
+      0,
+      3793,
+      52,
+      48
+    ],
+    "jengaTableBack": [
+      52,
+      3793,
+      52,
+      48
+    ],
+    "puzzleTableBack": [
+      104,
+      3793,
+      52,
+      48
+    ],
+    "goTableBack": [
+      0,
+      3841,
+      52,
+      48
+    ],
+    "plantStandBack": [
+      52,
+      3841,
+      44,
+      44
+    ],
+    "planterBoxBack": [
+      96,
+      3841,
+      68,
+      32
+    ],
+    "fireplaceBack": [
+      0,
+      3889,
+      68,
+      64
+    ],
+    "pianoBack": [
+      68,
+      3889,
+      60,
+      60
+    ],
+    "catBedBack": [
+      128,
+      3889,
+      32,
+      28
+    ],
     "tree": [
       0,
       0,

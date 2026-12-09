@@ -97,13 +97,20 @@ export function furnitureProps(c: Ctx, s: State, zone: ZoneId, t: number): Drawa
   });
 }
 
-/** A piece in its footprint, turned: a quarter turn rotates the sprite, a half turn mirrors it (never upside down). */
+/** A piece in its footprint, turned: a quarter turn shows its side profile, a half turn its back (flat pieces turn the image, never upside down). */
 const TABLE_TOP = 14;
 export function drawPlaced(c: Ctx, f: { kind: string; x: number; y: number; rot?: number }, t: number) {
   const d = FURNITURE[f.kind], r = furnRect(f), rot = (f.rot ?? 0) % 4;
   // A table piece stands on the table top, which is drawn TABLE_TOP px above the footprint.
   if (d.sprite) return void env(c, d.sprite, (r.x + r.w / 2) * T, (r.y + r.h) * T - (d.anchor === 'table' ? TABLE_TOP : 0));
   if (!rot) return drawFurniture(c, f.kind, r.x * T, r.y * T, d.w * T, d.h * T, t);
+  if (!d.floor) { // `<sprite>Side` faces right; rot 1 turns the front to the left, so mirror it
+    c.save();
+    c.translate((r.x + r.w / 2) * T, 0);
+    if (rot === 1) c.scale(-1, 1);
+    drawFurniture(c, f.kind, (-r.w / 2) * T, r.y * T, r.w * T, r.h * T, t, rot === 2 ? 'Back' : 'Side');
+    return void c.restore();
+  }
   c.save();
   c.translate((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
   if (rot === 2) c.scale(-1, 1); else c.rotate(rot === 1 ? Math.PI / 2 : -Math.PI / 2);
@@ -211,14 +218,16 @@ function counter(c: Ctx, s: State) {
   prop(c, 'recipeBook', (BOOK.x + BOOK.w / 2) * T, BOOK.y * T - CH + 2);
 }
 
-export function drawFurniture(c: Ctx, kind: string, x: number, y: number, w: number, d: number, t: number) {
+export function drawFurniture(c: Ctx, kind: string, x: number, y: number, w: number, d: number, t: number, view: '' | 'Side' | 'Back' = '') {
   if (kind === 'lamp') {
     c.fillStyle = 'rgba(255,220,150,.18)';
     c.beginPath(); c.ellipse(x + w / 2, y + d, 26, 10, 0, 0, 7); c.fill();
   }
   // rugs and mats lie flat, so they're centred on their footprint rather than standing on its front edge
   const flat = !!FURNITURE[kind]?.floor;
-  prop(c, kind === 'lamp' ? 'floorLamp' : kind, x + w / 2, flat ? y + d / 2 : y + d, flat);
+  const name = kind === 'lamp' ? 'floorLamp' : kind;
+  // no Side/Back sprite = looks the same from every side (plants, lamps), so it just stands upright
+  if (!(view && prop(c, name + view, x + w / 2, y + d))) prop(c, name, x + w / 2, flat ? y + d / 2 : y + d, flat);
 }
 
 function crate(c: Ctx, x: number, y: number, item: string) {
