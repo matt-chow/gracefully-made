@@ -50,6 +50,7 @@ export function stepWorkers(s: State, dt: number) {
 function plan(s: State, w: Worker) {
   const spot = home(s, w);
   const idle = (): Job[] => (Math.hypot(spot.x - w.x, spot.y - w.y) > 0.1 ? [{ k: 'idle', ...spot, secs: 0 }] : []);
+  if (s.resting.includes(w.kind)) return void (w.todo = idle()); // a job already started is finished first
   if (w.kind === 'barista') {
     const front = s.guests.find((g) => g.st === 'queue' && !g.path.length && Math.hypot(g.x - QUEUE(0).x, g.y - QUEUE(0).y) < 0.15);
     const busy = s.workers.some((o) => o !== w && o.todo.some((j) => j.k === 'order'));

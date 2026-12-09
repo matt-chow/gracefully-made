@@ -1,7 +1,7 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
 import { ADDONS, addonAt, addonsFor, attraction, brew, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target, zoneSeats } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
-import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply } from './state.ts';
+import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply, type Worker } from './state.ts';
 import { stepWorkers } from './workers.ts';
 import { CAFE_OUT, STRAY_SPOTS } from './townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
@@ -222,6 +222,13 @@ function shop(s: State, m: ClientMsg): string | undefined {
     s.money -= st.price;
     s.workers.push({ id: s.nextId++, kind: m.kind as 'barista' | 'cleaner', seed: Math.floor(Math.random() * 1e6), x: OUTSIDE.x, y: OUTSIDE.y, path: [DOOR], todo: [], t: 0, held: null });
     return `A new ${st.name.toLowerCase()} joined the team!`;
+  }
+  if (m.t === 'rest') {
+    const st = STAFF[m.kind];
+    if (!st) return;
+    const k = m.kind as Worker['kind'];
+    s.resting = s.resting.filter((x) => x !== k).concat(m.on === true ? [k] : []);
+    return `${st.name}s ${m.on === true ? 'are on a break: the work is yours' : 'are back at work'}`;
   }
   if (m.t === 'upgrade') {
     const u = UPGRADES[m.k];

@@ -50,7 +50,8 @@ function body(s: State) {
   if (tab === 'staff') {
     const staff = Object.entries(STAFF).map(([k, st]) => {
       const n = s.workers.filter((w) => w.kind === k).length;
-      return `<div class="row"><span class="grow">${st.name} (${n}/${st.max})<small>${st.blurb} One-time fee.</small></span>${buy('hire', k, st.price, `$${st.price}`, n >= st.max)}</div>`;
+      const rest = n ? `<label class="row"><input type="checkbox" data-act="rest" data-arg="${k}" ${s.resting.includes(k as 'barista' | 'cleaner') ? 'checked' : ''}/> <span class="grow">Give ${st.name.toLowerCase()}s a break<small>They wait at their spot and you do the work yourself</small></span></label>` : '';
+      return `<div class="row"><span class="grow">${st.name} (${n}/${st.max})<small>${st.blurb} One-time fee.</small></span>${buy('hire', k, st.price, `$${st.price}`, n >= st.max)}</div>${rest}`;
     }).join('');
     const ups = Object.entries(UPGRADES).map(([k, u]) =>
       `<div class="row"><span class="grow">${u.name}<small>${u.blurb}</small></span>${s.upgrades.includes(k) ? '✓' : buy('upgrade', k, u.price)}</div>`).join('');
@@ -86,6 +87,7 @@ export function initTablet(send: (m: ClientMsg) => void, build: (kind: string) =
     else if (act === 'facade') { const [k, v] = arg.split(':'); send({ t: 'facade', k: k as keyof typeof FACADE, v: +v }); }
     else if (act === 'floor') { const [z, v] = arg.split(':'); send({ t: 'floor', zone: z as ZoneId, v: +v }); }
     else if (act === 'auto') send({ t: 'auto', on: (b as HTMLInputElement).checked });
+    else if (act === 'rest') send({ t: 'rest', kind: arg, on: (b as HTMLInputElement).checked });
     else if (act === 'build') { closeTablet(); build(arg); }
   });
 }

@@ -171,6 +171,21 @@ const rev = d.revenue;
 run(d, 90);
 assert.ok(d.revenue > rev, 'barista served someone on their own');
 assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
+// staff on a break leave the work to players: no drinks made, no mugs bussed
+act(d, 'p1', { t: 'rest', kind: 'barista', on: true }, fx());
+act(d, 'p1', { t: 'rest', kind: 'cleaner', on: true }, fx());
+act(d, 'p1', { t: 'rest', kind: 'manager', on: true }, fx());
+assert.deepEqual(d.resting, ['barista', 'cleaner']);
+run(d, 20); // let any job already under way finish
+d.mugs.push({ id: 998, x: 5, y: 8.35 });
+const paused = d.revenue;
+run(d, 60);
+assert.equal(d.revenue, paused, 'resting barista served nobody');
+assert.ok(d.mugs.some((x) => x.id === 998), 'resting cleaner left the mug');
+act(d, 'p1', { t: 'rest', kind: 'cleaner', on: false }, fx());
+run(d, 60);
+assert.ok(!d.mugs.some((x) => x.id === 998), 'cleaner back at work');
+assert.deepEqual(d.resting, ['barista']);
 // every recipe, iced takes included, is its own set of parts
 for (const k of Object.keys(DRINKS)) assert.equal(drinkFor(DRINKS[k].parts), k, k);
 

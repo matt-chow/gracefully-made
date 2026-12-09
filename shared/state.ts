@@ -85,6 +85,8 @@ export interface State {
   /** Floor picked per indoor room: index into FLOORS (missing = the room's own floor). */
   floors: Partial<Record<ZoneId, number>>;
   workers: Worker[];
+  /** Staff kinds sent on a break so players do that work themselves; they stand at their usual spot. */
+  resting: Worker['kind'][];
   spawnT: number;
   nextId: number;
   /** Baristas this room seats, set by whoever opened it (see capOf in sim.ts). */
@@ -117,7 +119,7 @@ export const newState = (): State => ({
     { id: 4, kind: 'table', x: 15.5, y: 8.4, zone: 'cafe' },
     { id: 5, kind: 'plant', x: 21.8, y: 6.2, zone: 'cafe' },
   ],
-  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [], facade: { paint: 0, awning: 0, patio: 0 }, floors: {},
+  stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [], resting: [], facade: { paint: 0, awning: 0, patio: 0 }, floors: {},
   spawnT: 5, nextId: 10,
 });
 
@@ -198,6 +200,7 @@ export type ClientMsg =
   | { t: 'sell'; id: number }
   | { t: 'store'; id: number }
   | { t: 'hire'; kind: string }
+  | { t: 'rest'; kind: string; on: boolean }
   | { t: 'upgrade'; k: string }
   | { t: 'reset' }
   | { t: 'slot'; i: number }
