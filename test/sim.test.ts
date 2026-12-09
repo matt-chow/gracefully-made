@@ -171,6 +171,8 @@ const rev = d.revenue;
 run(d, 90);
 assert.ok(d.revenue > rev, 'barista served someone on their own');
 assert.ok(!d.mugs.some((x) => x.id === 999), 'cleaner bussed the mug');
+// every recipe, iced takes included, is its own set of parts
+for (const k of Object.keys(DRINKS)) assert.equal(drinkFor(DRINKS[k].parts), k, k);
 
 // ── the newer menu: the kettle brews Earl Grey into an empty cup ──
 {

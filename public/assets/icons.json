@@ -2,7 +2,7 @@
   "image": "icons.png",
   "size": [
     160,
-    192
+    256
   ],
   "sprites": {
     "beans": [
@@ -164,6 +164,66 @@
     "icedCaramel": [
       32,
       160,
+      32,
+      32
+    ],
+    "matchaLatte": [
+      64,
+      160,
+      32,
+      32
+    ],
+    "icedEspresso": [
+      96,
+      160,
+      32,
+      32
+    ],
+    "icedLatte": [
+      128,
+      160,
+      32,
+      32
+    ],
+    "icedAmericano": [
+      0,
+      192,
+      32,
+      32
+    ],
+    "icedCappuccino": [
+      32,
+      192,
+      32,
+      32
+    ],
+    "icedMocha": [
+      64,
+      192,
+      32,
+      32
+    ],
+    "icedMatcha": [
+      96,
+      192,
+      32,
+      32
+    ],
+    "icedTea": [
+      128,
+      192,
+      32,
+      32
+    ],
+    "icedChai": [
+      0,
+      224,
+      32,
+      32
+    ],
+    "icedFog": [
+      32,
+      224,
       32,
       32
     ]

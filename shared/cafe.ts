@@ -19,6 +19,16 @@ export const DRINKS: Record<string, Drink> = {
   chai: { name: 'Chai Latte', parts: ['chai', 'milk'], price: 6, unlock: 180, color: '#c98f5a' },
   londonFog: { name: 'London Fog', parts: ['tea', 'milk', 'vanilla'], price: 7, unlock: 320, color: '#cbb59a' },
   icedCaramel: { name: 'Iced Caramel Latte', parts: ['espresso', 'milk', 'caramel', 'ice'], price: 8, unlock: 800, color: '#c48a4a' },
+  // iced takes on the hot menu: same build plus ice from the mini fridge (new keys append so VS practice codes keep their meaning)
+  icedEspresso: { name: 'Iced Espresso', parts: ['espresso', 'ice'], price: 4, unlock: 650, color: '#4a2a18' },
+  icedLatte: { name: 'Iced Latte', parts: ['espresso', 'milk', 'ice'], price: 6, unlock: 650, color: '#c79a6b' },
+  icedAmericano: { name: 'Iced Americano', parts: ['espresso', 'water', 'ice'], price: 5, unlock: 700, color: '#5c3520' },
+  icedTea: { name: 'Iced Earl Grey', parts: ['tea', 'ice'], price: 5, unlock: 700, color: '#9a5a2a' },
+  icedCappuccino: { name: 'Iced Cappuccino', parts: ['espresso', 'milk', 'foam', 'ice'], price: 7, unlock: 750, color: '#e6d3b5' },
+  icedChai: { name: 'Iced Chai Latte', parts: ['chai', 'milk', 'ice'], price: 7, unlock: 750, color: '#c98f5a' },
+  icedMocha: { name: 'Iced Mocha', parts: ['espresso', 'milk', 'choc', 'ice'], price: 8, unlock: 850, color: '#7a4a32' },
+  icedMatcha: { name: 'Iced Matcha Latte', parts: ['matcha', 'milk', 'ice'], price: 8, unlock: 900, color: '#8db36a' },
+  icedFog: { name: 'Iced London Fog', parts: ['tea', 'milk', 'vanilla', 'ice'], price: 8, unlock: 950, color: '#cbb59a' },
 };
 
 /** Finishing touches; `use` is the supply it costs. Where each goes in is set by HOTKEYS. */

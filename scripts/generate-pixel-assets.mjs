@@ -104,13 +104,16 @@ function mug(s, drink, small = false) {
 
 const emptyCup = (s) => mug(s, STEEL);
 const espresso = (s) => mug(s, COFFEE, true);
-function latte(s) {
-  mug(s, FOAM);
+function latteArt(s) {
   line(s, 11, 8, 14, 9, CERAMIC[2]);
   line(s, 17, 8, 14, 9, CERAMIC[2]);
   line(s, 12, 9, 14, 10, CERAMIC[2]);
   line(s, 16, 9, 14, 10, CERAMIC[2]);
   px(s, 14, 10, CERAMIC[2]);
+}
+function latte(s) {
+  mug(s, FOAM);
+  latteArt(s);
 }
 const matcha = (s) => mug(s, MATCHA);
 
@@ -139,6 +142,14 @@ function sleeve(s, r, y = 15) {
   rect(s, 8, y, 13, 5, r[1]);
   rect(s, 8, y, 13, 1, r[2]);
   rect(s, 18, y + 1, 3, 4, r[0]);
+}
+const JADE = ['#4c8668', '#78aa83', '#b8d6a7'];
+function matchaLatte(s) {
+  mug(s, [JADE[0], JADE[1], JADE[2]]);
+  ellipse(s, 14, 9, 6, 3, '#8eb991');
+  line(s, 9, 9, 11, 10, JADE[0]);
+  sleeve(s, JADE);
+  latteArt(s);
 }
 const americano = (s) => { mug(s, COFFEE); sleeve(s, COFFEE); };
 function cappuccino(s) {
@@ -195,6 +206,71 @@ function icedCaramel(s) {
   line(s, 11, 22, 20, 20, CARAMEL[2]);
   line(s, 17, 11, 19, 5, CARS[0][1]);
   line(s, 19, 5, 22, 5, CARS[0][2]);
+}
+
+function icedGlass(s, shade, light, level = 14, finish = () => {}) {
+  polygon(s, [[9, 11], [23, 11], [21, 23], [19, 27], [13, 27], [11, 23]], '#b4cdd5');
+  rect(s, 11, 13, 10, 8, '#dae8e8');
+  const inset = Math.floor((level - 14) / 4);
+  polygon(s, [[10 + inset, level], [22 - inset, level], [20, 24], [18, 25], [14, 25], [12, 23]], shade);
+  line(s, 11 + inset, level, 21 - inset, level, light);
+  finish(s);
+  for (const [x, y] of [[12, 15], [17, 18]]) {
+    rect(s, x, y, 4, 3, '#94b4c0');
+    rect(s, x, y, 3, 1, '#dcecec');
+    px(s, x, y + 1, '#c0d7de');
+  }
+  line(s, 10, 13, 12, 22, '#e8f4f3');
+  line(s, 14, 26, 18, 26, '#e8f4f3');
+  rect(s, 8, 10, 16, 3, STEEL[2]);
+  line(s, 9, 10, 15, 10, GLINT);
+  line(s, 17, 12, 19, 5, CARS[0][1]);
+  line(s, 19, 5, 23, 5, CARS[0][2]);
+}
+
+function milkSwirl(s, cream) {
+  polygon(s, [[12, 20], [15, 21], [20, 18], [20, 21], [17, 23], [19, 24], [14, 24]], cream);
+  line(s, 15, 19, 19, 16, cream);
+}
+
+const icedEspresso = (s) => icedGlass(s, '#412925', '#9f6240', 22);
+const icedLatte = (s) => icedGlass(s, '#c7a184', '#e4c4a2', 14, () => milkSwirl(s, '#f4e2c3'));
+const icedAmericano = (s) => icedGlass(s, '#553129', '#a97654');
+function icedCappuccino(s) {
+  icedGlass(s, '#b88367', '#d6aa84');
+  rect(s, 10, 12, 12, 4, '#fff9eb');
+  line(s, 12, 16, 20, 16, '#eee1cc');
+  px(s, 17, 12, CARS[0][1]);
+}
+function icedMocha(s) {
+  icedGlass(s, '#754537', '#ac765a', 14, () => {
+    line(s, 13, 20, 19, 17, CHOC[0]);
+    line(s, 14, 23, 19, 21, CHOC[0]);
+  });
+  ellipse(s, 13, 10, 5, 2, '#f0dfc9');
+  ellipse(s, 13, 8, 3, 2, '#fff9eb');
+  line(s, 10, 10, 15, 8, CHOC[2]);
+}
+const icedMatcha = (s) => icedGlass(s, JADE[0], JADE[1], 14, () => milkSwirl(s, '#c8e3af'));
+function icedTea(s) {
+  icedGlass(s, '#af662d', '#e9a448');
+  polygon(s, [[7, 7], [12, 6], [15, 9], [14, 12], [8, 11]], '#f8d662');
+  line(s, 7, 8, 14, 11, '#bc8634');
+  line(s, 9, 8, 12, 9, '#fff1af');
+}
+function icedChai(s) {
+  icedGlass(s, '#b77c4c', '#e0b487');
+  line(s, 8, 4, 14, 13, '#75402b');
+  line(s, 9, 4, 15, 13, '#a75b39');
+  px(s, 9, 5, '#d2905f');
+}
+function icedFog(s) {
+  icedGlass(s, '#92839f', '#c4b6cc');
+  line(s, 7, 3, 14, 13, '#55695f');
+  for (const [x, y] of [[7, 3], [10, 4], [8, 6], [12, 7]]) {
+    rect(s, x, y, 2, 2, '#8e62bb');
+    px(s, x, y, '#c09be3');
+  }
 }
 
 function dirtyMug(s) {
@@ -1780,15 +1856,19 @@ const iconNames = [
   'matcha', 'iced', 'espressoTin', 'mug', 'dirtyMug', 'dirtyDishes', 'chocolate', 'pastry',
   'syrup', 'cups', 'sponge', 'mop', 'americano', 'cappuccino', 'mocha', 'earlGrey', 'londonFog',
   'chaiLatte', 'icedCaramel',
+  'matchaLatte', 'icedEspresso', 'icedLatte', 'icedAmericano', 'icedCappuccino',
+  'icedMocha', 'icedMatcha', 'icedTea', 'icedChai', 'icedFog',
 ];
 const iconDrawers = {
   beans, grounds, portafilter, milk, steamedMilk, emptyCup, espresso, latte, matcha, iced,
   espressoTin, mug: (s) => mug(s, CERAMIC), dirtyMug, dirtyDishes, chocolate, pastry, syrup,
   cups, sponge, mop, americano, cappuccino, mocha, earlGrey, londonFog, chaiLatte, icedCaramel,
+  matchaLatte, icedEspresso, icedLatte, icedAmericano, icedCappuccino,
+  icedMocha, icedMatcha, icedTea, icedChai, icedFog,
 };
-const icons = atlas('icons', 160, 192);
-Object.entries(iconDrawers).forEach(([name, draw], i) => {
-  place(icons, name, icon(draw), (i % 5) * 32, Math.floor(i / 5) * 32);
+const icons = atlas('icons', 160, Math.ceil(iconNames.length / 5) * 32);
+iconNames.forEach((name, i) => {
+  place(icons, name, icon(iconDrawers[name]), (i % 5) * 32, Math.floor(i / 5) * 32);
 });
 
 function groundFlecks(s, seed, ramp, count) {

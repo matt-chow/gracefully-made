@@ -112,8 +112,9 @@ export function band(c: Ctx, name: string, x: number, y: number, w: number, h: n
 }
 
 const DRINK_ICON: Record<string, string> = {
-  espresso: 'espresso', latte: 'latte', americano: 'americano', cappuccino: 'cappuccino', mocha: 'mocha', matcha: 'matcha', coldbrew: 'iced',
+  espresso: 'espresso', latte: 'latte', americano: 'americano', cappuccino: 'cappuccino', mocha: 'mocha', matcha: 'matchaLatte', coldbrew: 'iced',
   tea: 'earlGrey', chai: 'chaiLatte', londonFog: 'londonFog', icedCaramel: 'icedCaramel',
+  ...Object.fromEntries(['icedEspresso', 'icedLatte', 'icedAmericano', 'icedTea', 'icedCappuccino', 'icedChai', 'icedMocha', 'icedMatcha', 'icedFog'].map((k) => [k, k])),
 };
 export function iconFor(h: Held) {
   if (h.k === 'mugs') return 'dirtyMug';
