@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DRINKS, PICKUP, target } from '../shared/cafe.ts';
+import { DRINKS, PICKUP, target, targets } from '../shared/cafe.ts';
 import { cleanCfg, DEFAULT_CFG, pickQuick, vsInfo, measure, newVs, PRESETS, RESUME_SECS, seriesOver, seriesWinners, standings, streams, SWAP_TOL, tier, vsAct, vsJoin, vsLeave, vsStep, WORK, type VsMsg, type VsState } from '../shared/vs.ts';
 import { newState, parseCode } from '../shared/state.ts';
 
@@ -98,9 +98,12 @@ assert.equal(m.racers[a].cafe.vs!.tickets.length, 3);
 const wrong = Object.keys(DRINKS).find((d) => !m.racers[a].cafe.vs!.tickets.some((t) => t.drink === d))!;
 const p = m.racers[a].cafe.players[a];
 Object.assign(p, { held: { k: 'cup', parts: [...DRINKS[wrong].parts] } });
-assert.match(target(m.racers[a].cafe, a)!.label, /^…No ticket wants/);
+assert.ok(targets(m.racers[a].cafe, a).some((x) => /^…No ticket wants/.test(x.label)));
+assert.equal(target(m.racers[a].cafe, a)!.label, 'Set down cup', 'an unwanted cup can be parked on the front counter');
 send(m, a, { t: 'use', r: m.round, q: ++q });
 assert.equal(m.racers[a].cafe.vs!.done.length, 1, 'a wrong drink is not served');
+assert.equal(p.held, null);
+assert.deepEqual(m.racers[a].cafe.counter.map((c) => [c.y, c.parts]), [[undefined, DRINKS[wrong].parts]], 'it sits on the front counter');
 assert.equal(send(m, a, { t: 'use', r: m.round, q }), false, 'a replayed action is refused');
 assert.equal(send(m, a, { t: 'use', r: m.round - 1, q: ++q }), false, 'an action from another round is refused');
 assert.equal(send(m, b, { t: 'cfg', cfg: {} }), false);

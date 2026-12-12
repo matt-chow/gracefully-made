@@ -340,21 +340,26 @@ export function targets(s: State, pid: string): Target[] {
 
   const front = s.guests.find((g) => g.st === 'queue' && g.path.length === 0 && sameSpot(g, QUEUE(0)));
   if (front) add(REGISTER, 'Take order', () => takeOrder(s, front));
-  if (cup && s.vs) {
-    const v = s.vs, d = drinkFor(cup), tk = d && v.tickets.find((x) => x.drink === d); // oldest matching ticket
-    add(PICKUP, tk ? `Serve ${DRINKS[d!].name}` : `…No ticket wants ${cupName(cup).toLowerCase()}: bin it and remake`, () => {
-      if (!tk) return;
-      v.tickets = v.tickets.filter((x) => x !== tk);
-      v.done.push({ id: tk.id, drink: d!, t: s.time });
-      p.held = null;
-    });
-  } else if (cup) {
+  if (cup) {
     const d = drinkFor(cup);
-    const g = d && s.guests.filter((g) => g.st === 'wait' && g.drink === d).sort((a, b) => a.id - b.id)[0];
-    add(PICKUP, g ? `Hand over ${DRINKS[d!].name}` : '…Nobody ordered this', () => { if (g) { p.held = null; return serve(s, g); } });
+    let match: unknown;
+    if (s.vs) {
+      const v = s.vs, tk = d && v.tickets.find((x) => x.drink === d); // oldest matching ticket
+      match = tk;
+      add(PICKUP, tk ? `Serve ${DRINKS[d!].name}` : `…No ticket wants ${cupName(cup).toLowerCase()}: set it down or bin it`, () => {
+        if (!tk) return;
+        v.tickets = v.tickets.filter((x) => x !== tk);
+        v.done.push({ id: tk.id, drink: d!, t: s.time });
+        p.held = null;
+      });
+    } else {
+      const g = d && s.guests.filter((g) => g.st === 'wait' && g.drink === d).sort((a, b) => a.id - b.id)[0];
+      match = g;
+      add(PICKUP, g ? `Hand over ${DRINKS[d!].name}` : '…Nobody ordered this', () => { if (g) { p.held = null; return serve(s, g); } });
+    }
     // Park the cup on the counter to free your hands; a matching hand-over takes priority.
     const x = Math.min(SHELF.x1, Math.max(SHELF.x0, Math.round(p.x * 2) / 2));
-    const handing = g && distToRect(PICKUP, p.x, p.y) <= REACH;
+    const handing = match && distToRect(PICKUP, p.x, p.y) <= REACH;
     const front = s.counter.filter((c) => c.y === undefined);
     if (!handing && front.length < SHELF.max && !front.some((c) => Math.abs(c.x - x) < 0.3))
       add({ x: x - 0.2, y: COUNTER.y, w: 0.4, h: COUNTER.h }, 'Set down cup', () => { s.counter.push({ id: s.nextId++, x, parts: cup }); p.held = null; });
