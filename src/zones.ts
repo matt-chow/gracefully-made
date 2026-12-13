@@ -25,7 +25,7 @@ const THEMES: Record<Room, Theme> = {
   library: { floor: (c) => planks(c, '#5a3a26', '#4e3220'), wall: '#2f4a3a', top: '#1e2a22', trim: '#4a2f20', wallH: 2.8, iso: '#5a3a26' },
   boardgame: { floor: (c) => planks(c, '#c99a62', '#bd8e57'), wall: '#d9824f', top: '#5a3420', trim: '#8a5a3c', wallH: 2.4, iso: '#c99a62' },
   lounge: { floor: () => '#b49a7a', wall: '#8aa3b5', top: '#4a5a6a', trim: '#6d5440', wallH: 2.6, iso: '#b49a7a' },
-  gym: { floor: () => '#3f6fb3', wall: '#8a8f99', top: '#3b3f47', trim: '#2f3a3f', wallH: 3, iso: '#3f6fb3' },
+  gym: { floor: () => '#8c8f93', wall: '#c9c2b6', top: '#3b3f47', trim: '#3d4a6a', wallH: 3, iso: '#8c8f93' },
 };
 
 /** v2 wall dressing per room: [sprite, x, y] in tiles, anchored bottom-centre. Stairwells (library x 3.4 & 20.6,
@@ -258,12 +258,14 @@ function deskCrowd(s: State) {
 
 const isoDirOf = (d: Dir) => { const [dx, dy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][d]; return isoFacing(dx, dy); };
 /** A room drawn in iso: its shell, fixtures and placed furniture, regulars, staff on a break, and the lounge's belt. */
+/** Floor mats that aren't rugs. */
+const MATS: Record<string, string> = { belayFloor: '#3d4a6a', crashMat: '#2f3a5a', trainMat: '#2c2c34', loungeRug: '#7a4a2c' };
 export function roomIso(s: State, zone: Room, t: number) {
   const th = THEMES[zone], { back, front } = shell(zone, { floor: th.iso ?? '#5a3a26', wall: th.wall, trim: th.trim });
   const items: Item[] = [...front], actors: Actor[] = [], tags: ((c: Ctx) => void)[] = [];
   for (const [i, f] of FIXTURES[zone].entries()) {
     const [h, col] = blockOf(f.k);
-    (f.flat ? back : items).push(piece(`fx${i}`, `in/f/${f.k}`, f, f.flat ? 1 : h, f.flat ? '#a8453a' : col));
+    (f.flat ? back : items).push(piece(`fx${i}`, `in/f/${f.k}`, f, f.flat ? 1 : h, f.flat ? (MATS[f.k] ?? '#a8453a') : col));
   }
   placedIso(s, zone, back, items);
   // draw-only chairs where regulars sit: the study hall, the communal tables, the pods and the shared desk
@@ -275,7 +277,7 @@ export function roomIso(s: State, zone: Room, t: number) {
     const z = (r.lift ?? 0) * 20;
     person(r.x, r.y, r.look, r.dir, t + r.i, r.moving, { role: 'visitor', seed: r.seed, sit: r.sit }, z);
     const sx = isoX(r.x, r.y), sy = isoY(r.x, r.y, z), m = mood(r, t);
-    if (r.rope) tags.push((c) => { c.strokeStyle = '#e9dcc0'; c.lineWidth = 1; c.beginPath(); c.moveTo(sx, isoY(r.x, 1, 64)); c.lineTo(sx, sy - 30); c.stroke(); });
+    if (r.rope) tags.push((c) => { c.strokeStyle = '#e9dcc0'; c.lineWidth = 1; c.beginPath(); c.moveTo(sx, isoY(r.x, 1, 148)); c.lineTo(sx, sy - 30); c.stroke(); });
     if (m) tags.push((c) => label(c, m, sx + (m === 'z' ? 8 : 0), sy - 46 - (m === 'z' ? (t * 8) % 8 : 0)));
   }
   if (zone === 'staff') for (const { w, r, i } of onBreakSeats(s)) {
@@ -319,14 +321,14 @@ const SPOTS: Record<Themed, Spot[]> = {
     { x: 2.3, y: 6.5, dir: 1, act: 'browse' },
   ],
   gym: [
-    ...[3, 6.5, 10, 13.5, 17, 20].map((x): Spot => ({ x, y: 2.2, dir: 3, act: 'climb' })),
-    { x: 3.8, y: 7.5, dir: 0, act: 'rest', sit: true }, { x: 10, y: 7.5, dir: 0, act: 'chat', sit: true }, { x: 16.2, y: 7.5, dir: 0, act: 'rest', sit: true },
-    ...sofaSeats(13.8, 10.6), ...sofaSeats(17.4, 10.6), { x: 6.6, y: 11.3, dir: 3, act: 'climb' },
+    ...[3.4, 6.4, 9.4, 12.4, 15.4].map((x): Spot => ({ x: x + 0.05, y: 2.2, dir: 3, act: 'climb' })), // on lead, up the back wall
+    { x: 12, y: 12, dir: 3, act: 'climb' }, { x: 14.6, y: 12, dir: 3, act: 'climb' }, { x: 17, y: 8.6, dir: 1, act: 'climb' }, // bouldering
+    ...sofaSeats(8.6, 15.8), ...sofaSeats(12, 15.8), { x: 3.8, y: 15.5, dir: 0, act: 'rest', sit: true }, { x: 21.3, y: 8, dir: 3, act: 'browse' },
   ],
 };
 /** A floor lane each room's passers-by wander along. */
 const LANES: Record<Themed, { y: number; x0: number; x1: number }> = {
-  library: { y: 12, x0: 3, x1: 23 }, boardgame: { y: 2.6, x0: 5, x1: 12 }, lounge: { y: 5.2, x0: 3, x1: 16 }, gym: { y: 8.4, x0: 3.6, x1: 21 },
+  library: { y: 12, x0: 3, x1: 23 }, boardgame: { y: 2.6, x0: 5, x1: 12 }, lounge: { y: 5.2, x0: 3, x1: 16 }, gym: { y: 13.8, x0: 6, x1: 20 },
 };
 
 const looks = new Map<string, Look>();
@@ -386,7 +388,7 @@ export function crowd(s: State, zone: Themed, t: number): Regular[] {
     }
     // Climbers inch up the wall and abseil back down on a slow loop.
     const k = (t / 14 + i * 0.37) % 1;
-    const lift = r.act === 'climb' && r.y < 3 ? (k < 0.8 ? k / 0.8 : 1 - (k - 0.8) / 0.2) * 2.4 : 0;
+    const lift = r.act === 'climb' && r.y < 3 ? (k < 0.8 ? k / 0.8 : 1 - (k - 0.8) / 0.2) * 5.5 : 0; // up to ~110 px on the gym's 150 px wall
     const rope = r.act === 'climb' && r.y < 3;
     return [{ x: r.x, y: r.y, dir: r.dir, look, moving: r.act === 'climb' && k < 0.8, seed: who + i, i, sit: r.sit, act: r.act, lift, rope }];
   });

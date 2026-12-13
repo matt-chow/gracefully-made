@@ -9,6 +9,8 @@ import type { Actor } from './render.ts';
 type C2 = CanvasRenderingContext2D;
 export type Foot = [number, number, number, number];
 export const WALL_Z = 64, SILL_Z = 10;
+/** Back-wall height: the climbing gym's lead walls stand taller than the rest. */
+export const wallZ = (zone: ZoneId) => (zone === 'gym' ? 150 : WALL_Z);
 const foot = (r: Rect): Foot => [r.x, r.y, r.x + r.w, r.y + r.h];
 
 /** A shaded block standing on `f` from z0 to z1 (art px). */
@@ -74,14 +76,23 @@ function floor(zone: ZoneId, c: string): Item {
 function wall(zone: ZoneId, side: 'n' | 'w', look: { wall: string; trim: string }, holes: [number, number][]): Item {
   const z = ZONES[zone], X1 = z.w - 1, Y1 = z.h - 1;
   const f: Foot = side === 'n' ? [0.7, 0.7, X1, 1] : [0.7, 1, 1, Y1];
-  const l = Math.floor(isoX(f[0], f[3])), r = Math.ceil(isoX(f[2], f[1])), t = Math.floor(isoY(f[0], f[1], WALL_Z)), b = Math.ceil(isoY(f[2], f[3]));
+  const l = Math.floor(isoX(f[0], f[3])), r = Math.ceil(isoX(f[2], f[1])), t = Math.floor(isoY(f[0], f[1], wallZ(zone))), b = Math.ceil(isoY(f[2], f[3]));
   const s = bake(`wall/${zone}/${side}/${look.wall}`, l, t, r - l + 1, b - t + 1, (g) => {
-    box(g, ...f, 0, WALL_Z, look.wall, look.trim);
+    box(g, ...f, 0, wallZ(zone), look.wall, look.trim);
     const face = side === 'n' ? 's' : 'e', at = side === 'n' ? 1 : 1, u1 = side === 'n' ? X1 : Y1;
     onWall(g, face, at, 1, u1, 0, 14, look.trim);
     for (const [a, b2] of holes) onWall(g, face, at, a, b2, 0, 54, '#2a2030', false);
+    if (zone === 'gym') climbingWall(g, face, u1);
   });
   return sprItem(`${zone}:wall${side}`, s, 0, 0, f, true);
+}
+
+/** Holds scattered up a lead wall, with rope lines on the back wall. Deterministic. */
+function climbingWall(g: C2, face: 'n' | 'e' | 's', u1: number) {
+  const C = ['#d9534f', '#f2c230', '#4f9c8f', '#8a6aa8', '#e07a3a'], n = face === 's' ? 110 : 70, top = face === 's' ? 19 : 13;
+  for (let i = 0; i < n; i++) { const u = 1.5 + (((i * 37 + 3) % 97) / 97) * (top - 1.5), z = 18 + (((i * 53 + 11) % 89) / 89) * 124; onWall(g, face as 's', 1, u, u + 0.22, z, z + 4, C[i % 5]); }
+  if (face === 's') for (const u of [3.4, 6.4, 9.4, 12.4, 15.4]) onWall(g, 's', 1, u, u + 0.06, 0, 148, '#f0ead8', false);
+  void u1;
 }
 
 /** Stairs up through the back wall: steps rising towards it. */
@@ -111,5 +122,5 @@ export function drawRoom(b: C2, f: RoomFrame) {
 /** The camera's reach for a room (art px). */
 export const roomBounds = (zone: ZoneId) => {
   const z = ZONES[zone];
-  return { l: isoX(0, z.h) - 24, r: isoX(z.w, 0) + 24, t: isoY(0, 0, WALL_Z) - 40, b: isoY(z.w, z.h) + 24 };
+  return { l: isoX(0, z.h) - 24, r: isoX(z.w, 0) + 24, t: isoY(0, 0, wallZ(zone)) - 40, b: isoY(z.w, z.h) + 24 };
 };

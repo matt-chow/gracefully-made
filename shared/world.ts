@@ -75,13 +75,18 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('lowSofa', 13, 9.8, 2.4, 0.9), F('beanbag', 13.4, 8, 0.9, 0.8), F('beanbag', 15.4, 8.2, 0.9, 0.8), F('floorLamp', 15.9, 9.9, 0.6, 0.6),
     F('frontDesk', 2.6, 8.4, 2.6, 0.9), F('plant', 5.3, 4.7, 0.6, 0.6), F('plant', 11.6, 9.8, 0.8, 0.8), F('plant', 1.4, 9.6, 0.7, 0.7),
   ],
+  // v3 (docs/v3/concepts/gym.png): 26×18 inside under 150 px walls. Lead and belay routes up the back wall, a freestanding
+  // bouldering block ringed by mats, lockers, the route-setting table, a training corner, a viewing lounge, reception by the door.
   gym: [
-    F('crashMat', 1.5, 1.5, 3.6, 1.8, true), F('crashMat', 5.3, 1.5, 3.6, 1.8, true), F('crashMat', 9.1, 1.5, 3.6, 1.8, true),
-    F('crashMat', 12.9, 1.5, 3.6, 1.8, true), F('crashMat', 16.7, 1.5, 3.6, 1.8, true), F('rugRound', 15.7, 12.1, 2, 1.2, true),
-    F('gymBench', 3, 6.6, 2.4, 0.7), F('gymBench', 9, 6.6, 2.4, 0.7), F('gymBench', 15, 6.6, 2.4, 0.7),
-    F('boulder', 5.6, 9.6, 2, 1.2), F('holdBin', 12.6, 6.6, 0.9, 0.7), F('shoeRack', 1.6, 8.6, 1.4, 0.5), F('waterCooler', 21.8, 6.6, 0.7, 0.6),
-    F('sofa', 13.8, 10.6, 2, 0.9), F('sofa', 17.4, 10.6, 2, 0.9), F('coffeeTable', 15.6, 12.7, 1.4, 0.7), F('floorLamp', 16.4, 10.8, 0.6, 0.6),
-    F('monstera', 12.6, 10.8, 0.8, 0.8), F('plant', 20.2, 10.8, 0.8, 0.8), F('fiddleFig', 4.4, 13.6, 1, 0.9), F('planterBox', 8.6, 13.9, 2, 0.6),
+    F('belayFloor', 1.4, 1.3, 17.6, 1.8, true), F('belayFloor', 1.3, 3.1, 1.8, 10, true), F('crashMat', 7.2, 5.2, 11, 7.8, true),
+    F('trainMat', 1.4, 13.6, 4.6, 5, true), F('loungeRug', 8, 15, 10, 3.6, true),
+    F('slabWing', 8.4, 7.6, 1.6, 3.2), F('boulderBlock', 10, 6.6, 6.5, 4.9),
+    F('lockers', 19.8, 1.1, 6.8, 0.8), F('chalkStation', 20, 3.2, 1.2, 0.7), F('routeTable', 20, 6.4, 2.6, 1.2),
+    F('reception', 22.6, 13.4, 4, 1), F('receptionSide', 22.6, 14.4, 1, 2.4),
+    F('gymBench', 2.6, 14.4, 2.4, 0.7), F('pullBench', 2.6, 16.6, 2.6, 0.6),
+    F('glassRail', 8, 14.6, 10, 0.15), F('sofa', 8.6, 15.8, 2, 0.9), F('sofa', 12, 15.8, 2, 0.9), F('sofa', 15.2, 15.8, 2, 0.9),
+    F('coffeeTable', 10.6, 17.4, 1.4, 0.7), F('juiceCart', 17.4, 17.6, 0.8, 0.6),
+    F('plant', 6.6, 17.6, 0.9, 0.9), F('plant', 18.6, 14.2, 0.8, 0.8), F('plant', 25.6, 9.4, 0.9, 0.9),
   ],
   // 2nd floor: where staff put their feet up between shifts (zones.ts seats off-duty staff on the two sofas)
   staff: [
@@ -119,12 +124,12 @@ export const ZONES: Record<ZoneId, Zone> = {
   library: room('library', 28, 20),
   boardgame: room('boardgame', 18, 12),
   lounge: room('lounge', 18, 12),
-  gym: room('gym'),
+  gym: room('gym', 28, 20),
   staff: room('staff'),
   storage: room('storage'),
 };
 /** A room's front door in its bottom wall, out to the pavement: in the middle unless its layout puts it elsewhere. */
-const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6, boardgame: 8.4, lounge: 4.4 };
+const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6, boardgame: 8.4, lounge: 4.4, gym: 20.4 };
 export const frontDoor = (zone: ZoneId): Rect => ({ x: FRONT_X[zone] ?? ZONES[zone].w / 2 - 1, y: ZONES[zone].h - 1.35, w: 2, h: 0.6 });
 /** The café's front door opens straight onto the queue lane, at the west end of the front wall. */
 export const CAFE_FRONT: Rect = { x: 2.6, y: 14.65, w: 1.8, h: 0.6 };
