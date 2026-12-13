@@ -60,31 +60,6 @@ const cafe = {
     'Bar, booths and nook are fixed. The two dashed zones open furnished;', 'sell starter pieces for coins, buy upgrades into the free slot.', 'Displaced pieces go to storage, never deleted.'],
 };
 
-// ── Café, upstairs lounge (2nd floor) ── replaces the bare staff floor; staff keep a corner to rest in
-const cafeUp = {
-  id: 'cafe-up', title: 'Gracefully Made · upstairs lounge', was: '24×16 staff room', w: 14, d: 10, wallH: 60,
-  sub: 'Quiet overflow seating under the mansard: a window seat, a long table, vinyl, and a staff corner behind the shelves.',
-  floor: '#8a5a3c', wall: '#d8c3a0',
-  windows: [{ wall: 'n', a: 1.4, b: 3.2, z0: 18, z1: 48 }, { wall: 'n', a: 4.2, b: 6, z0: 18, z1: 48 }, { wall: 'w', a: 2.6, b: 4.4, z0: 18, z1: 48 }, { wall: 'n', a: 0, b: 14, z0: 0, z1: 12, c: '#6d4529' }],
-  doors: [{ face: 'n', at: 12.4, w: 1.8, label: '' }],
-  items: [
-    B(1, 'Stairs down to the café', 11.5, 0.3, 1.8, 2.6, 0, '#6d4529'), ...[0, 1, 2, 3, 4].map((i) => _(11.5, 0.3 + i * 0.5, 1.8, 0.5, 8 + i * 2, '#7a5034')),
-    _(11.2, 2.9, 2.4, 0.15, 16, '#4a2f20'),
-    B(2, 'Dormer window seat with cushions', 0.9, 0.3, 5.6, 0.9, 10, '#6d4529'), _(1, 0.35, 5.4, 0.8, 3, '#c97b5a', { z0: 10 }),
-    B(3, 'Long communal table (6 seats)', 2.4, 3.4, 4.6, 1.1, 14, '#7a5034'), ...chairs([2.6, 3.8, 5, 6.2], 2.75, '#4a2f20'), ...chairs([2.6, 3.8, 5, 6.2], 4.6, '#4a2f20'),
-    B(4, 'Reading corner: sofa, armchairs, rug, lamp', 0.8, 6.2, 5, 3.2, 0, '#7a3b3b'), _(1.2, 8.4, 2.4, 0.9, 16, '#2f5d46'), _(4.3, 6.6, 0.9, 0.9, 16, '#2f5d46'), _(1.6, 7, 1.2, 0.7, 9, '#6d4529'), _(0.5, 6.1, 0.5, 0.5, 40, '#e8c46a'),
-    B(5, 'Record player and vinyl crates', 0.05, 4.6, 0.6, 1.2, 18, '#6d4529'), _(0.1, 4.7, 0.5, 0.6, 3, '#222', { z0: 18 }),
-    B(6, 'Bookshelf partition hides the staff corner', 8, 4.2, 0.5, 4.4, 40, '#6d4529'), books(8.02, 4.3, 0.46, 4.2, 30, 6),
-    B(7, 'Staff corner: two sofas, vending, coffee table (off-duty staff rest here)', 9, 5, 4.6, 4.6, 0, '#4a5a7a'),
-    _(9.3, 8.4, 2, 0.9, 16, '#7a4a6a'), _(11.8, 8.4, 1.6, 0.9, 16, '#7a4a6a'), _(10.2, 6.8, 1.4, 0.7, 9, '#6d4529'), _(12.6, 5.2, 1, 0.7, 40, '#8b3a2b'),
-    ...plant(7.2, 0.4, 0.8), ...plant(6.4, 8.8), hang(3, 6), hang(5, 2.2),
-  ],
-  people: [{ x: 3.2, y: 2.4, c: '#5a6fa0', sit: true }, { x: 2.2, y: 9, c: '#c46a4a', sit: true }, { x: 10.4, y: 9.3, c: '#2f5d46', sit: true }],
-  palette: ['#8a5a3c', '#d8c3a0', '#2f5d46', '#7a3b3b', '#7a4a6a', '#c97b5a', '#e8c46a'],
-  notes: ['Seats count toward café seating when the upstairs is bought.', 'Staff rest stays (today\'s WIP sofas move into the corner).',
-    'Storage (3rd floor) stays as the uncommitted WIP has it.'],
-};
-
 // ── Library ── big on purpose, but every corner has a job: stacks, fire, study hall, archive, alcoves, children's corner
 const library = {
   id: 'library', title: 'Library (community partnership)', was: '24×16', w: 26, d: 18, wallH: 84,
@@ -261,4 +236,4 @@ const florist = {
     'Free mode: design any bouquet, or garden in the greenhouse.', 'Beautification rep unlocks pots, ribbons and planters town-wide.'],
 };
 
-export const ROOMS = [cafe, cafeUp, library, gamenight, lounge, gym, florist];
+export const ROOMS = [cafe, library, gamenight, lounge, gym, florist];

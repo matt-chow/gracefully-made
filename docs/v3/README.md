@@ -20,8 +20,7 @@ Shot at 11:00 summer from the running dev build: `<room>.png` at the default cam
 
 | Sheet | Size (was) | Core idea |
 |---|---|---|
-| `cafe` | 22×14 (24×16) | The bar keeps every station x, so recipes, hotkeys, staff and VS don't move. Queue lane, pastry case, 4 window booths, raised sofa nook, stairs up, 2 furnished player zones (bistro, window lounge) |
-| `cafe-up` | 14×10 (staff room) | Upstairs lounge: window seat, long table, vinyl, reading corner. The staff rest corner sits behind a bookshelf |
+| `cafe` | 22×14 (24×16) | The bar keeps every station x, so recipes, hotkeys, staff and VS don't move. Queue lane, pastry case, 4 window booths, raised sofa nook, stairs up to the staff room (unchanged), 2 furnished player zones (bistro, window lounge) |
 | `library` | 26×18 (kept big) | Wall of shelves with a reading gallery, 3 freestanding stacks, fireside lounge, study hall, archive behind an arch, 3 alcoves, story corner, circulation desk |
 | `gamenight` | 16×10 | Colour-sorted game wall, 3 private booths, 2 communal tables, rental/snack counter, arcade, beanbag pit |
 | `lounge` | 16×10 | 4 glass/oak pods, snack conveyor, shared desk, Pomodoro wall timer, nap corner, front desk |
