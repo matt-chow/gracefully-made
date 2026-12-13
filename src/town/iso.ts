@@ -9,7 +9,7 @@ import type { ZoneId } from '../../shared/state.ts';
 import { BUILDINGS, CROSSINGS, DECALS, DOORS, HANGBOARD, STREET_GRID, STREET_H, STREET_LIGHTS, STREET_PROPS, STREET_W, footOf, type Building, type Prop } from '../../shared/townMap.ts';
 import { a11y } from '../a11y.ts';
 import { isoReady, isoSprite } from '../sprites.ts';
-import BG from '../../scripts/iso/backdrop.json';
+import BG from '../../scripts/iso/backdrop.json' with { type: 'json' };
 import { drift, grade, rain, SEASON, sky, type Actor, type Frame } from './render.ts';
 
 type C2 = CanvasRenderingContext2D;
