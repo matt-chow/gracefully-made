@@ -170,31 +170,50 @@ const lounge = {
     'Pomodoro: one shared timer on the wall, or a personal one.', 'Ambient study mode: sit at the desk, HUD fades, rain + lo-fi.'],
 };
 
-// ── Climbing gym ──
+// ── Climbing gym ── the one room allowed to stay big: lead/belay walls on both side walls, a bouldering block in the middle
 const holds = (wall, a, b, z0, z1, n, seed) => Array.from({ length: n }, (_, i) => { const t = a + ((i * 37 + seed) % 97) / 97 * (b - a), z = z0 + ((i * 53 + seed * 7) % 89) / 89 * (z1 - z0); return { wall, a: t, b: t + 0.22, z0: z, z1: z + 4, c: ['#d9534f', '#f2c230', '#4f9c8f', '#8a6aa8', '#e07a3a'][i % 5] }; });
+const ropes = (wall, at) => at.flatMap((t) => [{ wall, a: t, b: t + 0.06, z0: 0, z1: 150, c: '#f0ead8' }, ...[30, 60, 90, 120].map((z) => ({ wall, a: t - 0.05, b: t + 0.11, z0: z, z1: z + 5, c: '#9aa4ad' }))]);
+// holds on the block's two visible faces (south y = 10.5, east x = 15.5), drawn as tiny raised boxes
+const blockHolds = Array.from({ length: 34 }, (__, i) => { const z = 6 + ((i * 53) % 89) / 89 * 52, c = ['#d9534f', '#f2c230', '#4f9c8f', '#8a6aa8', '#e07a3a'][i % 5];
+  return i % 2 ? _(9.1 + ((i * 37) % 97) / 97 * 6.1, 10.5, 0.22, 0.08, 4, c, { z0: z }) : _(15.5, 5.6 + ((i * 41) % 97) / 97 * 4.6, 0.08, 0.22, 4, c, { z0: z }); });
 const gym = {
-  id: 'gym', title: 'Climbing Gym', was: '24×16', w: 16, d: 12, wallH: 104,
-  sub: 'Two tall climbing walls in the cutaway corner, deep mats, reception and lockers, a training corner and a lounge behind glass.',
+  id: 'gym', title: 'Climbing Gym', was: '24×16', w: 26, d: 18, wallH: 150,
+  sub: 'Lead and belay routes up both tall side walls, a freestanding bouldering block in the middle ringed by mats, reception by the door.',
   floor: '#8c8f93', wall: '#c9c2b6',
-  windows: [{ wall: 'n', a: 0.4, b: 10.6, z0: 8, z1: 100, c: '#d8cfbf' }, { wall: 'w', a: 0.4, b: 8, z0: 8, z1: 100, c: '#b9b0a2' },
-    ...holds('n', 0.6, 10.2, 12, 92, 46, 3), ...holds('w', 0.6, 7.6, 12, 92, 34, 11)],
-  doors: [{ face: 's', at: 12.4, w: 1.8, label: '▼ door' }],
+  windows: [{ wall: 'n', a: 0.4, b: 18, z0: 6, z1: 146, c: '#d8cfbf' }, { wall: 'w', a: 0.4, b: 12, z0: 6, z1: 146, c: '#b9b0a2' },
+    ...holds('n', 0.6, 17.6, 10, 140, 90, 3), ...holds('w', 0.6, 11.6, 10, 140, 64, 11),
+    ...ropes('n', [2.4, 5.4, 8.4, 11.4, 14.4]), ...ropes('w', [2.4, 5.4, 8.4]),
+    { wall: 'w', a: 13, b: 16.4, z0: 40, z1: 52, c: '#6d4529' }, // hangboard
+    { wall: 'n', a: 19.4, b: 23.4, z0: 70, z1: 110, c: '#9fc6d8' }], // clerestory window over the lockers
+  doors: [{ face: 's', at: 19.4, w: 2, label: '▼ door' }],
   items: [
-    B(1, 'Bouldering wall (back) – hold-selection puzzles', 0.4, 0.3, 10.2, 2.6, 6, '#3d4a6a'),
-    B(2, 'Top-rope wall (side) with set routes', 0.3, 2.9, 2.6, 5.1, 6, '#3d4a6a'),
-    B(3, 'Route-setting table + hold bins (build custom routes)', 4.4, 4.2, 2.2, 1, 16, '#8a6a4a'), _(4.6, 4.3, 0.6, 0.6, 6, '#d9534f', { z0: 16 }), _(5.4, 4.3, 0.6, 0.6, 6, '#f2c230', { z0: 16 }),
-    B(4, 'Lockers + rental shoe wall', 11.2, 0.1, 4.6, 0.7, 44, '#4f7f9c'),
-    B(5, 'Reception: check-in, passes, rentals', 13.4, 7.8, 2.4, 0.9, 18, '#5d6670'), _(13.4, 7.8, 0.9, 2.6, 18, '#5d6670'), _(13.6, 8.4, 0.4, 0.4, 8, '#f2c230', { z0: 18 }),
-    B(6, 'Training corner: hangboard, benches, chalk', 11.4, 2.2, 3.8, 2.6, 0, '#2c2c34'), _(11.8, 2.6, 2.4, 0.7, 12, '#6d4529'), _(12, 3.9, 2.4, 0.5, 10, '#3d4a44'),
-    B(7, 'Glass rail + viewing lounge (sofas, juice cart)', 3.6, 8.6, 6.8, 3, 0, '#7a4a2c'), _(3.6, 8.2, 6.8, 0.15, 16, '#cfe3e6', { op: 0.6 }),
-    _(4, 9.4, 2.2, 0.9, 16, '#4f7f9c'), _(7.4, 9.4, 2.2, 0.9, 16, '#4f7f9c'), _(5.8, 10.8, 1.4, 0.7, 9, '#6d4529'), _(9.6, 10.8, 0.8, 0.6, 18, '#e2b84a'),
-    B(8, 'Water fountain + chalk station', 0.3, 9, 0.8, 0.6, 22, '#cfd6da'),
-    ...plant(1.4, 10.8, 0.8), ...plant(10.8, 8.9, 0.7), hang(8, 6.6),
+    B(1, 'Lead & belay wall (back): 5 rope lines, top-out at 140 px', 0.4, 0.3, 17.6, 1.8, 0, '#3d4a6a'),
+    B(2, 'Lead & belay wall (side): 3 rope lines', 0.3, 2.1, 1.8, 10, 0, '#3d4a6a'),
+    B(3, 'Bouldering block: freestanding, climbable on every face', 9, 5.6, 6.5, 4.9, 64, '#d8cfbf'),
+    _(7.4, 6.6, 1.6, 3.2, 40, '#cbbfa8'), // lower slab wing
+    _(10, 6.2, 4.4, 3.6, 3, '#e8dfcf', { z0: 64 }), // top-out deck
+    ...blockHolds,
+    _(6.2, 4.2, 11, 7.8, 5, '#2f3a5a'), B(4, 'Crash mats ringing the block (soft falls, no injuries)', 6.2, 10.8, 11, 1.2, 0, '#2f3a5a', { z0: 5 }),
+    B(5, 'Route-setting table + hold bins (hold-selection puzzle)', 19, 5.4, 2.6, 1.2, 16, '#8a6a4a'),
+    _(19.2, 5.5, 0.6, 0.6, 6, '#d9534f', { z0: 16 }), _(20, 5.5, 0.6, 0.6, 6, '#f2c230', { z0: 16 }), _(20.8, 5.5, 0.6, 0.6, 6, '#4f9c8f', { z0: 16 }),
+    B(6, 'Lockers + rental shoe wall', 18.8, 0.1, 6.8, 0.8, 44, '#4f7f9c'),
+    B(7, 'Reception: check-in, day passes, rentals', 21.6, 12.4, 4, 1, 18, '#5d6670'), _(21.6, 12.4, 1, 3.4, 18, '#5d6670'), _(22, 12.6, 0.4, 0.4, 8, '#f2c230', { z0: 18 }),
+    B(8, 'Training corner: hangboard, campus rungs, benches', 0.4, 12.6, 4.6, 5, 0, '#2c2c34'), _(1.6, 13.4, 2.6, 0.7, 12, '#6d4529'), _(1.6, 15.6, 2.6, 0.6, 10, '#3d4a44'),
+    B(9, 'Glass rail + viewing lounge (sofas, juice cart)', 7, 14, 10, 3.6, 0, '#7a4a2c'), _(7, 13.6, 10, 0.15, 16, '#cfe3e6', { op: 0.6 }),
+    _(7.6, 14.8, 2.4, 0.9, 16, '#4f7f9c'), _(11, 14.8, 2.4, 0.9, 16, '#4f7f9c'), _(14.2, 14.8, 2.2, 0.9, 16, '#4f7f9c'), _(9.6, 16.4, 1.4, 0.7, 9, '#6d4529'), _(16.4, 16.6, 0.8, 0.6, 18, '#e2b84a'),
+    B(10, 'Chalk bucket + water station', 19, 2.2, 1.2, 0.7, 24, '#cfd6da'),
+    ...plant(5.6, 16.6, 0.9), ...plant(17.6, 13.2, 0.8), ...plant(25, 8.4, 0.9), hang(20, 9), hang(4, 9),
   ],
-  people: [{ x: 3.4, y: 0.9, c: '#d9534f' }, { x: 6.2, y: 2.2, c: '#5a6fa0' }, { x: 1.4, y: 5.2, c: '#f2c230' }, { x: 14.6, y: 7.2, c: '#5d6670' }, { x: 5, y: 9.9, c: '#8a6aa8', sit: true }, { x: 5.6, y: 5.6, c: '#2f5d46' }],
-  palette: ['#8c8f93', '#c9c2b6', '#3d4a6a', '#f2c230', '#d9534f', '#4f9c8f', '#4f7f9c'],
-  notes: ['Loop: check climbers in → rent shoes → they climb → buy passes.', 'Puzzle: pick holds from the bin to finish a route grade.',
-    'Your routes stay on the wall for NPCs and friends. Falls = soft mats,', 'no injuries. Recreation rep unlocks wall colours and new walls.'],
+  people: [
+    { x: 5.4, y: 0.25, z: 70, c: '#d9534f' }, { x: 11.4, y: 0.25, z: 105, c: '#4f9c8f' }, { x: 0.25, y: 5.4, z: 55, c: '#8a6aa8' }, // on lead
+    { x: 5.5, y: 2.4, c: '#f2c230' }, { x: 11.5, y: 2.4, c: '#5a6fa0' }, { x: 2.4, y: 5.6, c: '#e07a3a' }, // belayers
+    { x: 12, y: 10.75, z: 22, c: '#c46a4a' }, { x: 15.75, y: 7.4, z: 34, c: '#2f5d46' }, { x: 12.4, y: 8, z: 67, c: '#d9a441' }, // bouldering, one topped out
+    { x: 10.4, y: 11.4, c: '#5a6fa0' }, { x: 23, y: 11.8, c: '#5d6670' }, { x: 8.6, y: 15.3, c: '#8a6aa8', sit: true }, { x: 20.2, y: 4.6, c: '#2f5d46' },
+  ],
+  palette: ['#8c8f93', '#c9c2b6', '#3d4a6a', '#2f3a5a', '#f2c230', '#d9534f', '#4f9c8f', '#4f7f9c'],
+  notes: ['Loop: check climbers in → rent shoes → they boulder or tie in', 'to lead with a belay partner → buy passes and challenges.',
+    'Puzzle: pick holds from the bins to set a route on the block;', 'your routes stay up for NPCs and friends. Falls land on soft',
+    'mats: no injuries. Recreation rep unlocks wall colours and a 2nd block.'],
 };
 
 // ── Florist ── (new interior; the street building had no room before)

@@ -21,9 +21,9 @@ function box({ x, y, w, d, h, c, z0 = 0, op = 1 }) {
   return `<g opacity="${op}">${poly(south, shade(c, 0.82)) + poly(east, shade(c, 0.62)) + poly(top, shade(c, 1.12))}</g>`;
 }
 /** A person blockout at the original character scale (≈37 px tall). */
-function person({ x, y, c = '#c46a4a', sit }) {
-  const h = sit ? 26 : 37, cx = ix(x, y), cy = iy(x, y);
-  return `<ellipse cx="${cx}" cy="${cy}" rx="${7 * S}" ry="${3.4 * S}" fill="#000" opacity=".18"/>` +
+function person({ x, y, z = 0, c = '#c46a4a', sit }) {
+  const h = sit ? 26 : 37, cx = ix(x, y), cy = iy(x, y, z); // z > 0: up a wall or on top of the block, so no floor shadow
+  return (z ? '' : `<ellipse cx="${cx}" cy="${cy}" rx="${7 * S}" ry="${3.4 * S}" fill="#000" opacity=".18"/>`) +
     `<rect x="${cx - 6 * S}" y="${cy - (h - 12) * S}" width="${12 * S}" height="${(h - 14) * S}" rx="${4 * S}" fill="${c}" stroke="#141322" stroke-width="1.4"/>` +
     `<circle cx="${cx}" cy="${cy - (h - 7) * S}" r="${7.5 * S}" fill="#f0c9a0" stroke="#141322" stroke-width="1.4"/>`;
 }
