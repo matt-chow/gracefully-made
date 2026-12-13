@@ -1,8 +1,8 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { BACK, BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET, WALL_BAND } from '../shared/cafe.ts';
+import { BACK, BOOK, builtInSeat, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET, WALL_BAND } from '../shared/cafe.ts';
 import { cleanerRole, offDuty } from '../shared/workers.ts';
 import { randomLook, type Dir, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
-import { FIXTURES } from '../shared/world.ts';
+import { FIXTURES, NOOK } from '../shared/world.ts';
 import { isoFacing } from '../shared/townMap.ts';
 import { isoX, isoY, type Item } from './town/iso.ts';
 import { block, group, piece, shell } from './town/room.ts';
@@ -60,7 +60,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
   out.push({ y: COUNTER.y + COUNTER.h, draw: () => counter(c, s) });
 
   out.push(...furnitureProps(c, s, 'cafe', t));
-  for (const seat of seats(s)) if (!seat.key.startsWith('nook:')) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
+  for (const seat of seats(s)) if (!builtInSeat(seat.key)) out.push({ y: seat.y - 0.05, draw: () => chair(c, seat.x * T, seat.y * T, seat.x < seat.mug.x) });
   for (const m of s.mugs) out.push({ y: m.y + 0.7, draw: () => mug(c, m.x * T, m.y * T - 0.5 * T) });
 
   for (const b of s.boxes) out.push({ y: b.y, draw: () => crate(c, b.x * T, b.y * T, b.item) });
@@ -315,6 +315,7 @@ const BLOCK: Record<string, [number, string]> = {
   table: [14, '#6d4529'], plant: [26, '#4f7f3a'], lamp: [44, '#e8c46a'], floorLamp: [44, '#e8c46a'], shelf: [40, '#6d4529'], sofa: [16, '#7a4a6a'],
   coffeeTable: [9, '#6d4529'], monstera: [30, '#3f7a3a'], fiddleFig: [40, '#4f7f3a'], plantStand: [20, '#6d4529'], armchair: [18, '#2f5d46'],
   chair: [12, '#4a2f20'], crate: [14, '#a67c52'], bin: [16, '#3d4a44'],
+  boothL: [24, '#7a3b3b'], boothR: [24, '#7a3b3b'], boothTable: [14, '#6d4529'], planter: [26, '#4f7f3a'], retailShelf: [46, '#6d4529'], coatRack: [44, '#4a2f20'],
 };
 const blockOf = (k: string): [number, string] => BLOCK[k] ?? [16, '#8a6a4a'];
 /** Station machines (art px tall above the counter top) and colours, until their art lands. */
@@ -329,6 +330,7 @@ const isoDir = (d: Dir) => { const [dx, dy] = [[0, 1], [-1, 0], [1, 0], [0, -1]]
 export function cafeIso(s: State, t: number) {
   const { back, front } = shell('cafe', { floor: '#9a6844', wall: '#e8d9bb', trim: '#2f5d46' });
   const items: Item[] = [...front], actors: Actor[] = [];
+  back.push(piece('nook', 'in/cafe/nook', NOOK, 4, '#8a5a3c')); // the raised sofa corner: a low step
   // the bar: back counter runs with their machines on top
   const bar: Item[] = BACK.map((r, i) => piece(`bar${i}`, i ? 'in/cafe/washBar' : 'in/cafe/backBar', r, ISO_CH, '#6b4a33'));
   const onBar = (r: { x: number; y: number }) => BACK.some((b) => r.x >= b.x && r.x < b.x + b.w && r.y < 2);
@@ -353,7 +355,7 @@ export function cafeIso(s: State, t: number) {
       items.push(piece(`f${f.id}`, art, [r.x, y1 - 0.02, r.x + r.w, y1], 8, '#4f7f3a', 14));
     } else items.push(isoPiece(f, `f${f.id}`));
   }
-  for (const seat of seats(s)) if (!seat.key.startsWith('nook:')) items.push(piece(`ch:${seat.key}`, 'in/f/chair', [seat.x - 0.25, seat.y - 0.25, seat.x + 0.25, seat.y + 0.25], ...blockOf('chair')));
+  for (const seat of seats(s)) if (!builtInSeat(seat.key)) items.push(piece(`ch:${seat.key}`, 'in/f/chair', [seat.x - 0.25, seat.y - 0.25, seat.x + 0.25, seat.y + 0.25], ...blockOf('chair')));
   for (const b of s.boxes) items.push(piece(`box${b.id}`, 'in/cafe/crate', [b.x - 0.3, b.y - 0.3, b.x + 0.3, b.y + 0.3], ...blockOf('crate')));
 
   // people: staff on duty and guests, gliding between server steps

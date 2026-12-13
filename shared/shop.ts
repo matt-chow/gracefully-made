@@ -1,5 +1,5 @@
 // Everything bought from the tablet: supply deliveries, furniture, staff and upgrades.
-import { BACK, DOOR, FURNITURE, furnRect, seatSpots, solids, surface, unlocked, WALL_BAND } from './cafe.ts';
+import { BACK, DOOR, FURNITURE, furnRect, seatSpots, solids, STATIONS, surface, unlocked, WALL_BAND } from './cafe.ts';
 import type { State, Supply, ZoneId } from './state.ts';
 import { inRect, NOOK, ZONES, type Rect } from './world.ts';
 
@@ -85,7 +85,7 @@ export function deliveries(s: State, dt: number, toasts: string[]) {
     if (d.auto) s.inv[d.item] += d.qty;
     else {
       const n = s.boxes.length;
-      s.boxes.push({ id: d.id, item: d.item, qty: d.qty, x: DOOR.x - 1.4 + (n % 4) * 0.7 + (n % 4 > 1 ? 1.4 : 0), y: DOOR.y - 0.6 - Math.floor(n / 4) * 0.7 });
+      s.boxes.push({ id: d.id, item: d.item, qty: d.qty, x: DOOR.x + 2 + (n % 4) * 0.7, y: 12.1 - Math.floor(n / 4) * 0.7 }); // in the aisle in front of the booths
       toasts.push(`📦 ${SUPPLIES[d.item].name} delivered at the door!`);
     }
   }
@@ -95,18 +95,16 @@ export function deliveries(s: State, dt: number, toasts: string[]) {
     if (s.inv[k] <= SUPPLIES[k].low && !s.deliveries.some((d) => d.item === k) && !s.boxes.some((b) => b.item === k)) order(s, k, true);
 }
 
-/** Older saves can have furniture where the stairs now stand: move it somewhere free, or refund it. */
+/** Older saves can have furniture where a room's layout has since changed (stairs, the v3 café's booths, planter and door):
+ *  it goes into storage, to be placed again for free. Nothing is deleted. */
 export function tidyFurniture(s: State) {
   for (const f of [...s.furniture]) {
-    const fixed = f.zone === 'cafe' ? [...ZONES.cafe.solids, ...BACK] : ZONES[f.zone].solids; // the back counter grew, too
-    if (FURNITURE[f.kind].floor || (!straddlesNook(f) && !fixed.some((r) => rectsOverlap(r, furnRect(f))))) continue;
+    if (FURNITURE[f.kind].floor || FURNITURE[f.kind].anchor) continue;
+    const fixed = f.zone === 'cafe' ? [...ZONES.cafe.solids, ...BACK, ...STATIONS.map((st) => st.r), ...KEEP_CLEAR] : ZONES[f.zone].solids;
+    const r = furnRect(f), chairs = seatSpots(f);
+    if (!straddlesNook(f) && !fixed.some((o) => rectsOverlap(o, r) || chairs.some((p) => inRect(o, p.x, p.y)))) continue;
     s.furniture = s.furniture.filter((x) => x !== f);
-    const walk = ZONES[f.zone].walk;
-    let spot: { x: number; y: number } | undefined;
-    for (let y = walk.y + walk.h - 1.5; y > walk.y && !spot; y -= 0.5)
-      for (let x = walk.x + 0.5; x < walk.x + walk.w - 1 && !spot; x += 0.5) if (canPlace(s, f.kind, x, y, f.zone, f.rot)) spot = { x, y };
-    if (spot) s.furniture.push({ ...f, ...spot });
-    else s.money += FURNITURE[f.kind].price;
+    s.stored.push(f.kind);
   }
 }
 

@@ -113,11 +113,16 @@ export const newState = (): State => ({
   st: Object.fromEntries(KINDS.map((k) => [k, station()])) as Record<StationKind, Station>,
   guests: [], mugs: [], strays: [], counter: [], stains: [],
   furniture: [
-    { id: 1, kind: 'table', x: 4.5, y: 8, zone: 'cafe' },
-    { id: 2, kind: 'table', x: 8, y: 10.3, zone: 'cafe' },
-    { id: 3, kind: 'table', x: 13, y: 6.5, zone: 'cafe' },
-    { id: 4, kind: 'table', x: 15.5, y: 8.4, zone: 'cafe' },
+    // v3 café starter sets (sell them, or swap in upgrades): the bistro between the planter and the booths…
+    { id: 1, kind: 'table', x: 6.3, y: 7.3, zone: 'cafe' },
+    { id: 2, kind: 'table', x: 10.1, y: 7.3, zone: 'cafe' },
+    { id: 3, kind: 'table', x: 6.3, y: 9.8, zone: 'cafe' },
+    { id: 4, kind: 'table', x: 10.1, y: 9.8, zone: 'cafe' },
     { id: 5, kind: 'plant', x: 21.8, y: 6.2, zone: 'cafe' },
+    // …and the window lounge by the wash-up, with room left to buy into
+    { id: 6, kind: 'armchair', x: 14.2, y: 6.4, zone: 'cafe' },
+    { id: 7, kind: 'armchair', x: 16.4, y: 6.4, zone: 'cafe' },
+    { id: 8, kind: 'lamp', x: 15.55, y: 6.5, zone: 'cafe' },
   ],
   stored: [], deliveries: [], boxes: [], autoRestock: false, workers: [], resting: [], facade: { paint: 0, awning: 0, patio: 0 }, floors: {},
   spawnT: 5, nextId: 10,

@@ -1,7 +1,7 @@
 // Café rules + layout. `target()` is the single source of truth for "what does E do here":
 // the client shows its label, the server runs it.
 import type { Dir, Held, Player, State, StationKind, Supply, ZoneId } from './state.ts';
-import { distToRect, THEMED, W, ZONES, type Rect, type Themed } from './world.ts';
+import { BOOTHS, CAFE_FRONT, distToRect, THEMED, walkPath, ZONES, type Rect, type Themed } from './world.ts';
 import { HANGBOARD, STRAY_SPOTS, STREET_SEATS, strayRect } from './townMap.ts';
 
 export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
@@ -61,7 +61,7 @@ export const STATIONS: { kind: StationKind; r: Rect; name: string }[] = [
   { kind: 'kettle', r: S(7.4, 0.8), name: 'Tea kettle' },
   { kind: 'fridge', r: S(8.4, 1.1), name: 'Mini fridge' },
   { kind: 'syrup', r: S(9.7, 1), name: 'Syrup rack' }, // with the drink-making run, not over by the dishes
-  { kind: 'trash', r: { x: 13.8, y: 13.6, w: 0.7, h: 0.7 }, name: 'Bin' }, // out front by the door, so anyone can reach it
+  { kind: 'trash', r: { x: 4.6, y: 14, w: 0.6, h: 0.6 }, name: 'Bin' }, // out front by the door, so anyone can reach it
   { kind: 'trash', r: { x: 11.7, y: 1.1, w: 0.7, h: 0.7 }, name: 'Bin' }, // and one at the end of the back counter for the baristas
   { kind: 'sink', r: S(13.6, 1.6), name: 'Sink' },
   { kind: 'dishReturn', r: S(15.6, 1.4), name: 'Dish return' },
@@ -74,9 +74,15 @@ export const TABLET: Rect = { x: 10.3, y: 4, w: 0.9, h: 0.9 };
 export const TABLET_LABEL = 'Use tablet (shop & staff)';
 export const BOOK: Rect = { x: 8.9, y: 4, w: 0.9, h: 0.9 };
 export const BOOK_LABEL = 'Read the recipe book';
-export const DOOR = { x: W / 2, y: 14.5 };
+export const DOOR = { x: CAFE_FRONT.x + CAFE_FRONT.w / 2, y: 14.5 };
 /** Just past the front door on the pavement: guests and new hires appear here and walk in, and leave back out to it. */
-export const OUTSIDE = { x: W / 2, y: 15.7 };
+export const OUTSIDE = { x: DOOR.x, y: 15.7 };
+/** A guest's walk across the café round its built-in furniture (booths, planter, nook): through each stop in turn. */
+export function route(from: { x: number; y: number }, ...stops: { x: number; y: number }[]) {
+  const out: { x: number; y: number }[] = [];
+  for (const b of stops) { out.push(...walkPath('cafe', out.at(-1) ?? from, b).slice(1)); }
+  return out;
+}
 export const QUEUE = (i: number) => ({ x: 2.6, y: 5.5 + i * 0.85 });
 /** Where finished drinks are handed over; guests who've ordered wait in front of it. */
 export const PICKUP: Rect = { x: 4.8, y: 4, w: 3.8, h: 0.9 };
@@ -195,6 +201,13 @@ const NOOK_SEATS = ZONES.cafe.solids.slice(0, 2).flatMap((sofa, i) => [0.55, 1.4
   const table = ZONES.cafe.solids[i + 2];
   return { key: `nook:${i * 2 + j}`, x: sofa.x + dx, y: sofa.y + sofa.h + 0.05, mug: { x: table.x + 0.4 + j * 0.6, y: table.y + 0.3 }, dir: 0 as Dir };
 }));
+/** The window booths: one seat on each bench, facing across the table; `via` is the aisle spot you slide in from. */
+const BOOTH_SEATS = BOOTHS.flatMap((x, i) => [
+  { key: `booth:${i * 2}`, x: x + 0.7, y: 13.75, mug: { x: x + 1.05, y: 13.6 }, dir: 2 as Dir, via: { x: x + 0.7, y: 12.3 } },
+  { key: `booth:${i * 2 + 1}`, x: x + 1.8, y: 13.75, mug: { x: x + 1.45, y: 13.6 }, dir: 1 as Dir, via: { x: x + 1.8, y: 12.3 } },
+]);
+/** Seats that come with the room (no chair drawn for them). */
+export const builtInSeat = (key: string) => key.startsWith('nook:') || key.startsWith('booth:');
 
 /** Seats you can take in a zone: the café's furniture, or the street's bistro chairs and benches. */
 export const zoneSeats = (s: State, zone: ZoneId) => zone === 'cafe' ? seats(s) : zone === 'street' ? STREET_SEATS : [];
@@ -204,7 +217,7 @@ export const seatTaken = (s: State, key: string, by?: string) =>
   s.guests.some((g) => g.seat === key) || Object.entries(s.players).some(([id, p]) => id !== by && p.online && p.seat === key);
 
 export function seats(s: State) {
-  const out: { key: string; x: number; y: number; mug: { x: number; y: number }; dir?: Dir }[] = [...NOOK_SEATS];
+  const out: { key: string; x: number; y: number; mug: { x: number; y: number }; dir?: Dir; via?: { x: number; y: number } }[] = [...NOOK_SEATS, ...BOOTH_SEATS];
   for (const f of s.furniture) {
     const d = FURNITURE[f.kind];
     if (f.zone !== 'cafe' || !d.seats) continue;
@@ -434,7 +447,7 @@ export function serve(s: State, g: State['guests'][number]) {
   g.togo = !seat;
   g.seat = seat?.key ?? null;
   g.st = seat ? 'drink' : 'leave';
-  g.path = seat ? [seat] : [DOOR, OUTSIDE];
+  g.path = seat ? [...route(g, seat.via ?? seat), ...(seat.via ? [{ x: seat.x, y: seat.y }] : [])] : [...route(g, DOOR), OUTSIDE];
   g.t = 18 + Math.random() * 10;
   return `+$${(d.price + tip).toFixed(2)}${tip ? ' (incl. tip)' : ''}`;
 }

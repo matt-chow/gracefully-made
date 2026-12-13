@@ -31,11 +31,12 @@ Build each sprite with `canvas(w, h, ox, oy)` from `scripts/iso/lib.mjs`, drawin
 
 | Name | Footprint | Anchor point | Notes |
 |---|---|---|---|
-| `in/cafe/floor` | x 1–23, y 1–15 | (1, 1, 0) | No outline (`finish(name, c, false)`). Oak planks running along x. Black/white checker tile behind the bar (x 1–11.6, y 1–4.9) and under the wash-up (x 13.4–17.2, y 1–2.4). A door mat at x 11–13, y 14–15. Subtle wear in the queue lane (x 1.6–3.6, y 5–14). |
+| `in/cafe/floor` | x 1–23, y 1–15 | (1, 1, 0) | No outline (`finish(name, c, false)`). Oak planks running along x. Black/white checker tile behind the bar (x 1–11.6, y 1–4.9) and under the wash-up (x 13.4–17.2, y 1–2.4). A door mat at x 2.6–4.4, y 14–15 (the front door opens onto the queue lane). Subtle wear in the queue lane (x 1.6–3.6, y 5–14). |
 | `in/cafe/wallN` | x 1–23 along y = 1, cap y 0.7–1 | (1, 1, 0) | 64 px tall with a 0.3-tile top cap. Green wainscot (`SHOPFRONT_GREEN`) z 0–14 with a brass rail, cream plaster above. Chalk menu boards over the bar x 1.2–11.2, z 30–52. A window over the sink x 12.8–17, z 22–50. A **dark stair opening** x 19.1–21.3, z 0–56. Brass sconces near x 12 and 18.5. |
 | `in/cafe/wallW` | y 1–15 along x = 1, cap x 0.7–1 | (1, 1, 0) | The same wall treatment. A window at y 1.8–3.8, z 26–52. A cork community board with flyers at y 9.8–12.4, z 22–48. |
-| `in/cafe/sillS` | x 1–23.3 along y = 15–15.3 | (1, 15, 0) | The front wall cut down to a 10 px sill, with a **gap at x 11–13** for the front door (a threshold strip in the gap). A few tiny pots on the ledge. |
+| `in/cafe/sillS` | x 1–23.3 along y = 15–15.3 | (1, 15, 0) | The front wall cut down to a 10 px sill, with a **gap at x 2.6–4.4** for the front door (a threshold strip in the gap). A few tiny pots on the ledge. |
 | `in/cafe/sillE` | y 0.7–15 along x = 23–23.3 | (23, 1, 0) | Sill with a **gap at y 7.6–9.2** for the side door. |
+| `in/cafe/nook` | x 16.9–22.7, y 10.4–14.8 | (16.9, 10.4, 0) | The raised sofa corner: a 4 px oak platform with a darker edge strip and a rust rug (x 17.3–22.3, y 10.8–14.4) on top. |
 | `in/cafe/stairs` | x 19.1–21.3, y 1–2.3 | (19.1, 1, 0) | Six oak steps rising towards the back wall up to z ≈ 54, with a handrail on the east side. |
 
 ## Bar and counter
@@ -79,6 +80,16 @@ Footprints are w × h in tiles. A `/r` variant is the piece turned a quarter, wi
 - `rug` 2.2 × 1.4: flat, no outline needed, plus `rug/r`.
 - `rugRound` 2 × 1.2: flat.
 - `rugRunner` 3 × 0.8: flat, plus `rugRunner/r`.
+
+## v3 relayout built-ins (`in/f/<kind>`, anchor at the footprint's back corner, z 0)
+
+- `boothL` 0.6 × 1.9: a window booth bench, oxblood leather (`LEATHER`) on an oak frame. Its high back (about 24 px) is on the **west (−x)** side and the seat faces **+x**.
+- `boothR` 0.6 × 1.9: the mirror image, back on the **east (+x)** side and seat facing −x. The camera sees the back of its backrest.
+- `boothTable` 0.9 × 1.2: an oak booth table about 14 px tall, with a small sugar caddy and a bud vase.
+- `planter` 0.5 × 4: a long oak planter box about 14 px tall, packed with leafy foliage and trailing pothos up to about 26 px. It divides the queue from the seating.
+- `retailShelf` 0.55 × 3: against the west wall, about 46 px. Shelves of coffee-bean bags, stacked mugs and a little "BEANS" tag.
+- `coatRack` 0.6 × 0.6: an iron coat stand about 44 px, with a coat, a scarf and an umbrella in a stand at its foot.
+- `armchair` 0.9 × 0.8: a teal (`FABRIC_TEAL`) wingback armchair facing +y, about 18 px.
 
 ## Delivery
 

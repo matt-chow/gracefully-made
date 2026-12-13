@@ -1,5 +1,5 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonAt, addonsFor, attraction, brew, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, seats, seatTaken, solids, STATIONS, surface, target, zoneSeats } from './cafe.ts';
+import { ADDONS, addonAt, addonsFor, attraction, brew, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, route, seats, seatTaken, solids, STATIONS, surface, target, zoneSeats } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply, type Worker } from './state.ts';
 import { stepWorkers } from './workers.ts';
@@ -106,9 +106,10 @@ function leave(s: State, g: Guest, drank: boolean) {
   const seat = seats(s).find((x) => x.key === g.seat);
   g.st = 'leave';
   g.seat = null;
-  g.path = [DOOR, OUTSIDE];
+  const dishes = drank && s.upgrades.includes('dishReturn');
+  g.path = [...(seat?.via ? [seat.via] : []), ...route(seat?.via ?? g, ...(dishes ? [DISH_RETURN_SPOT] : []), DOOR), OUTSIDE];
   if (drank) {
-    if (s.upgrades.includes('dishReturn')) { g.path.unshift(DISH_RETURN_SPOT); s.st.sink.n++; }
+    if (dishes) s.st.sink.n++;
     else if (seat) s.mugs.push({ id: s.nextId++, ...seat.mug });
     if (Math.random() < 0.3 && s.stains.length < 10) stain(s);
   }

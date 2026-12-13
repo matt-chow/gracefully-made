@@ -20,7 +20,9 @@ export const THEMED: Record<Themed, { name: string; price: number; attr: number 
 export const W = 24, H = 16;
 const WALK: Rect = { x: 1.3, y: 1.4, w: 21.4, h: 13.4 };
 /** The café's raised corner nook: a step-up platform with built-in sofas and coffee tables. */
-export const NOOK: Rect = { x: 15.2, y: 10.6, w: 7.5, h: 4.2 };
+export const NOOK: Rect = { x: 16.9, y: 10.4, w: 5.8, h: 4.4 };
+/** v3 café: four window booths along the front sill, each a bench either side of a table (seats in cafe.ts). */
+export const BOOTHS = [0, 1, 2, 3].map((i) => 5.3 + i * 2.85);
 
 /** Built-in furniture of each room; `k` names the sprite. Flat ones (rugs, mats) don't block. Drawn and collided from here. */
 export interface Fixture extends Rect { k: string; flat?: boolean }
@@ -30,8 +32,10 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
   street: [],
   // nook sofas first, then their coffee tables: cafe.ts pairs them by index for seats
   cafe: [
-    F('sofa', 15.9, 11.2, 2, 0.9), F('sofa', 19.7, 11.2, 2, 0.9), F('coffeeTable', 16.2, 13.2, 1.4, 0.7), F('coffeeTable', 20, 13.2, 1.4, 0.7),
-    F('floorLamp', 18.5, 11.4, 0.6, 0.6), F('monstera', 21.8, 13.9, 0.8, 0.8), F('fiddleFig', 21.6, 3.8, 1, 0.9), F('plantStand', 18.2, 4.6, 1.2, 0.6),
+    F('sofa', 17.2, 11, 2, 0.9), F('sofa', 20.4, 11, 2, 0.9), F('coffeeTable', 17.5, 13, 1.4, 0.7), F('coffeeTable', 20.7, 13, 1.4, 0.7),
+    F('floorLamp', 19.5, 11.1, 0.6, 0.6), F('monstera', 21.9, 13.9, 0.8, 0.8), F('fiddleFig', 21.6, 3.8, 1, 0.9), F('plantStand', 18.2, 4.6, 1.2, 0.6),
+    ...BOOTHS.flatMap((x) => [F('boothL', x, 12.8, 0.6, 1.9), F('boothTable', x + 0.8, 13.15, 0.9, 1.2), F('boothR', x + 1.9, 12.8, 0.6, 1.9)]),
+    F('planter', 4.3, 6.9, 0.5, 4), F('retailShelf', 1.3, 6, 0.55, 3), F('coatRack', 1.4, 13.7, 0.6, 0.6),
   ],
   library: [
     F('libraryRug', 9, 9.8, 6, 2.4, true),
@@ -107,7 +111,10 @@ export const ZONES: Record<ZoneId, Zone> = {
 };
 /** The front door in the middle of a room's bottom wall, out to the pavement. */
 const FRONT_DOOR: Rect = { x: 11, y: 14.65, w: 2, h: 0.6 };
-ZONES.cafe.exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x: CAFE_OUT.x, y: CAFE_OUT.y }, dir: CAFE_OUT.dir });
+/** The café's front door opens straight onto the queue lane, at the west end of the front wall. */
+export const CAFE_FRONT: Rect = { x: 2.6, y: 14.65, w: 1.8, h: 0.6 };
+ZONES.street.exits.find((e) => e.to === 'cafe')!.spawn = { x: CAFE_FRONT.x + CAFE_FRONT.w / 2, y: 13.9 };
+ZONES.cafe.exits.push({ r: CAFE_FRONT, to: 'street', spawn: { x: CAFE_OUT.x, y: CAFE_OUT.y }, dir: CAFE_OUT.dir });
 /** Rooms with their own street door besides the café's: once unlocked, walk straight in from the pavement. */
 export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge', 'library', 'boardgame'];
 for (const z of STREET_ENTRANCES) {
@@ -159,18 +166,19 @@ export function distToRect(r: Rect, x: number, y: number) {
 
 export type Pt = { x: number; y: number };
 const G = 0.5; // path grid, in tiles
-/** Shortest walk round the room's built-in furniture on a half-tile grid; cached, since rooms and spots never move.
+/** Shortest walk round the room's built-in furniture on a half-tile grid; cached by grid cell (rooms never move), so any start point is cheap.
  *  shortcut: ignores player-placed furniture in themed rooms, add it to the grid if people start clipping through it. */
-const routes = new Map<string, Pt[]>();
+const routes = new Map<string, Pt[]>(), grids = new Map<ZoneId, boolean[]>();
 export function walkPath(zone: ZoneId, a: Pt, b: Pt): Pt[] {
-  const key = `${zone}:${a.x},${a.y}:${b.x},${b.y}`;
-  const hit = routes.get(key);
-  if (hit) return hit;
   const z = ZONES[zone], w = z.walk, cols = Math.floor(w.w / G), rows = Math.floor(w.h / G);
   const at = (i: number): Pt => ({ x: w.x + ((i % cols) + 0.5) * G, y: w.y + (Math.floor(i / cols) + 0.5) * G });
-  const free = Array.from({ length: cols * rows }, (_, i) => !z.solids.some((r) => inRect(r, at(i).x, at(i).y, 0.2)));
+  if (!grids.has(zone)) grids.set(zone, Array.from({ length: cols * rows }, (_, i) => !z.solids.some((r) => inRect(r, at(i).x, at(i).y, 0.2))));
+  const free = grids.get(zone)!;
   const near = (q: Pt) => { let best = 0, bd = Infinity; free.forEach((f, i) => { const d = Math.hypot(at(i).x - q.x, at(i).y - q.y); if (f && d < bd) { bd = d; best = i; } }); return best; };
-  const from = near(a), to = near(b), prev = new Int32Array(cols * rows).fill(-1), queue = [from];
+  const from = near(a), to = near(b), key = `${zone}:${from}:${to}`;
+  const hit = routes.get(key);
+  if (hit) return [a, ...hit, b];
+  const prev = new Int32Array(cols * rows).fill(-1), queue = [from];
   prev[from] = from;
   for (let q = 0; q < queue.length && prev[to] < 0; q++) {
     const i = queue[q], cx = i % cols, cy = Math.floor(i / cols);
@@ -182,9 +190,9 @@ export function walkPath(zone: ZoneId, a: Pt, b: Pt): Pt[] {
   const cells: Pt[] = [];
   if (prev[to] >= 0) for (let i = to; ; i = prev[i]) { cells.unshift(at(i)); if (i === from) break; }
   // keep only the corners
-  const pts = [a, ...cells.filter((c, i) => i === 0 || i === cells.length - 1 || (cells[i - 1].x === c.x) !== (c.x === cells[i + 1].x)), b];
-  routes.set(key, pts);
-  return pts;
+  const mid = cells.filter((c, i) => i === 0 || i === cells.length - 1 || (cells[i - 1].x === c.x) !== (c.x === cells[i + 1].x));
+  routes.set(key, mid);
+  return [a, ...mid, b];
 }
 export const pathLen = (p: Pt[]) => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
 

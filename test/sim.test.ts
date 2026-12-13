@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { COUNTER, drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGISTER, seats, seatSpots, seatTaken, STATIONS, target, targets, togo } from '../shared/cafe.ts';
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
-import { ADDONS, attraction, BACK_SPOTS, BOOK_LABEL, DRINKS, hotkey } from '../shared/cafe.ts';
+import { ADDONS, attraction, BACK_SPOTS, BOOK_LABEL, DOOR, DRINKS, hotkey, route } from '../shared/cafe.ts';
 import { blocked, inRect, R, SIDE_DOOR, THEMED, walkPath, ZONES } from '../shared/world.ts';
 import { offDuty } from '../shared/workers.ts';
 import { steps } from '../src/book.ts';
@@ -82,7 +82,7 @@ use('Hand over Latte');
 assert.ok(c.money >= before + 5 && p.held === null);
 assert.equal(g.st, 'drink');
 assert.ok(g.seat, 'served guests go find a seat');
-run(c, 8);
+run(c, 14); // round the planter and booths to the seat
 c.counter = []; c.inv.cups++; // put the spare empty cup back
 
 // the back counter is solid end to end, with spots to park cups past the syrup rack
@@ -151,15 +151,15 @@ act(d, 'p1', { t: 'auto', on: true }, fx());
 run(d, 26);
 assert.equal(d.inv.beans, 11, 'auto-restock goes straight to the shelf');
 
-assert.ok(!canPlace(d, 'table', 4.5, 8), 'occupied');
+assert.ok(!canPlace(d, 'table', 6.3, 7.3), 'occupied');
 assert.ok(!canPlace(d, 'plant', 2.3, 7), 'queue lane stays clear');
 assert.ok(!canPlace(d, 'plant', 5, 2), 'not behind the counter');
-assert.ok(canPlace(d, 'plant', 11, 7.5));
+assert.ok(canPlace(d, 'plant', 13, 8.8));
 assert.ok(canPlace(d, 'rug', 4, 7.6), 'rugs go under tables');
 const money = d.money;
-act(d, 'p1', { t: 'place', kind: 'plant', x: 11, y: 7.5, zone: 'cafe' }, fx());
+act(d, 'p1', { t: 'place', kind: 'plant', x: 13, y: 8.8, zone: 'cafe' }, fx());
 assert.equal(d.money, money - 15);
-act(d, 'p1', { t: 'place', kind: 'plant', x: 11, y: 7.5, zone: 'cafe' }, fx());
+act(d, 'p1', { t: 'place', kind: 'plant', x: 13, y: 8.8, zone: 'cafe' }, fx());
 assert.equal(d.money, money - 15, 'second plant on same spot refused');
 
 act(d, 'p1', { t: 'hire', kind: 'barista' }, fx());
@@ -303,13 +303,17 @@ for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) {
   assert.ok(!blocked(ZONES[id], ZONES[id].solids, out.r.x + out.r.w / 2, out.r.y + 0.1) && !blocked(ZONES[id], ZONES[id].solids, inn.spawn.x, inn.spawn.y), id + ' doorway is clear');
   assert.ok(!inRect(out.r, inn.spawn.x, inn.spawn.y) && !inRect(inn.r, out.spawn.x, out.spawn.y), 'arriving never re-triggers the door');
 }
-// old saves: furniture where the stairs now stand gets moved somewhere free
+// old saves: furniture where the layout has changed goes into storage (nothing deleted); the starter set stays put
 const old = newState();
-old.furniture.push({ id: 99, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' });
-const oldMoney = old.money;
+old.furniture.push({ id: 99, kind: 'plant', x: 18, y: 4.6, zone: 'cafe' }); // on the plant stand
+old.furniture.push({ id: 98, kind: 'table', x: 4.5, y: 8, zone: 'cafe' }); // v2 starter table, now under the planter
+old.furniture.push({ id: 97, kind: 'table', x: 8, y: 13.2, zone: 'cafe' }); // where a booth now stands
+const nOld = old.furniture.length, oldMoney = old.money;
 tidyFurniture(old);
-const moved = old.furniture.find((f) => f.id === 99);
-assert.ok(old.money > oldMoney || (moved && !ZONES.cafe.solids.some((r) => inRect(r, moved.x + 0.4, moved.y + 0.4, 0.4))), 'moved or refunded');
+assert.deepEqual(old.furniture.filter((f) => f.id > 90), [], 'displaced pieces lifted');
+assert.deepEqual(old.stored.sort(), ['plant', 'table', 'table'], 'and kept in storage');
+assert.equal(old.furniture.length, nOld - 3, 'starter set untouched');
+assert.equal(old.money, oldMoney, 'no refund needed');
 
 // ── recipe book ──
 const bk = newState();
@@ -366,11 +370,11 @@ assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).f
 // Nothing sits half on the nook: a table across its edge is refused and an old save's one is moved off it.
 {
   const s = newState();
-  assert.equal(canPlace(s, 'table', 15, 10), false, 'table across the nook step');
-  s.furniture.push({ id: 999, kind: 'table', x: 15, y: 10, zone: 'cafe' });
+  assert.equal(canPlace(s, 'table', 16.5, 10), false, 'table across the nook step');
+  s.furniture.push({ id: 999, kind: 'table', x: 16.5, y: 10, zone: 'cafe' });
   tidyFurniture(s);
   const f = s.furniture.find((x) => x.id === 999);
-  assert.ok(!f || !(f.x === 15 && f.y === 10), 'straddling table moved');
+  assert.ok(!f || !(f.x === 16.5 && f.y === 10), 'straddling table moved');
 }
 
 // Turned furniture: a quarter turn swaps the footprint and swings the chairs to the top and bottom, facing the table;
@@ -532,3 +536,17 @@ console.log('cap ok');
   assert.equal(move(ZONES.cafe, sol, r.x + r.w / 2, r.y + r.h + 0.6, 0, -0.5).y, r.y + r.h + 0.6);
 }
 console.log('stand up ok');
+
+// v3 café: guests walk round the booths, planter and nook to every built-in seat, and back out the door by the queue lane
+{
+  const s = newState();
+  for (const seat of seats(s).filter((x) => /^(booth|nook):/.test(x.key))) {
+    const end = seat.via ?? seat, p = [...route(PICKUP_SPOT(0), end), ...route(end, DOOR).slice(1)]; // via → seat is a straight slide in
+    for (let i = 0; i < p.length - 1; i++) for (let k = 0; k <= 10; k++) {
+      const x = p[i].x + (p[i + 1].x - p[i].x) * k / 10, y = p[i].y + (p[i + 1].y - p[i].y) * k / 10;
+      const near = (q: { x: number; y: number }) => Math.hypot(x - q.x, y - q.y) < 0.6; // a sofa seat tucks in at the last step
+      if (!near(seat)) assert.ok(!ZONES.cafe.solids.some((r) => inRect(r, x, y)), `${seat.key}: walk crosses a fixture at ${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+  }
+  assert.ok(Math.abs(DOOR.x - 3.5) < 0.01, 'front door opens onto the queue lane');
+}
