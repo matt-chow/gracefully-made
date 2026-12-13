@@ -31,11 +31,11 @@ const RED = tint('#c4524d', LEATHER);
 const TEAL = tint('#569f92', FABRIC_TEAL);
 const HOLDS = [RED, GOLD, TEAL, PLUM, CLAY];
 
-function floor(c, w, d, base, kind) {
+export function floor(c, w, d, base, kind, woodRamp = OAK) {
   const random = seeded(146);
   const wood = kind === 'planks' || kind === 'herringbone';
-  const shadow = wood ? OAK[0] : LIMESTONE[0];
-  const light = wood ? OAK[4] : LIMESTONE[4];
+  const shadow = wood ? woodRamp[0] : LIMESTONE[0];
+  const light = wood ? woodRamp.at(-1) : LIMESTONE.at(-1);
   plane(c, 0, 0, w, d, 0, base);
   function tile(x, y, width, depth, vertical = false) {
     const a = Math.max(0, x), b = Math.min(w, x+width);
@@ -74,7 +74,7 @@ function floor(c, w, d, base, kind) {
   }
 }
 
-function windowBand(c, side, u, w, bottom, top, panes, frame = CERAMIC, glass = GLASS) {
+export function windowBand(c, side, u, w, bottom, top, panes, frame = CERAMIC, glass = GLASS) {
   const { band, edge } = elevation(c, side, 0);
   const light = side === 's' ? 0 : 1;
   band(u, u+w, bottom, top, frame[0]);

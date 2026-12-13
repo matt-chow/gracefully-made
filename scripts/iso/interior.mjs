@@ -84,7 +84,7 @@ sprite('cafe/floor', 22, 14, 0, (c) => {
   }
 }, false);
 
-function wall(c, side, span) {
+export function cafeWall(c, side, span) {
   const lit = side === 's';
   const { band, edge } = elevation(c, side, 0);
   const plaster = CREAM[lit ? 2 : 1];
@@ -109,7 +109,7 @@ function wall(c, side, span) {
   return { band, edge };
 }
 
-function window(c, side, x, w, z, h) {
+export function window(c, side, x, w, z, h) {
   glazing(c, side, 0, x, w, z, h, { frame: GREEN });
   const { band, edge } = elevation(c, side, 0);
   for (const u of [x, x+w/2]) {
@@ -128,7 +128,7 @@ const chalk = {
   s: [6, 1, 2, 4, 3], t: [7, 2, 2, 2, 2], w: [5, 5, 7, 7, 5],
 };
 sprite('cafe/wallN', 22, 0, 64, (c) => {
-  const { band, edge } = wall(c, 's', 22);
+  const { band, edge } = cafeWall(c, 's', 22);
   for (const [x, w, heading] of [[0.2, 3.3, 'coffee'], [3.62, 3.25, 'sweet'], [7, 3.2, 'tea']]) {
     band(x, x+w, 30, 52, WALNUT[1]);
     band(x+0.09, x+w-0.09, 32, 50, GREEN[0]);
@@ -151,13 +151,20 @@ sprite('cafe/wallN', 22, 0, 64, (c) => {
     }
   }
   window(c, 's', 11.8, 4.2, 22, 28);
-  band(18.01, 20.39, 0, 57, WALNUT[1]);
-  band(18.1, 20.3, 0, 56, COFFEE[0]);
-  band(18.17, 18.54, 0, 55, WALNUT[0]);
-  band(18.58, 20.22, 39, 55, mix(COFFEE[0], IRON[0], 0.65));
-  edge(18.01, 57, 20.39, 57, OAK[3]);
-  edge(18.01, 0, 18.01, 57, OAK[2]);
-  for (const x of [11, 17.5]) {
+  stairOpening({ band, edge }, 18.1, 20.3);
+  for (const x of [11, 17.5]) brassSconce({ band, edge }, x);
+});
+
+export function stairOpening({ band, edge }, left, right) {
+  band(left-0.09, right+0.09, 0, 57, WALNUT[1]);
+  band(left, right, 0, 56, COFFEE[0]);
+  band(left+0.07, left+0.44, 0, 55, WALNUT[0]);
+  band(left+0.48, right-0.08, 39, 55, mix(COFFEE[0], IRON[0], 0.65));
+  edge(left-0.09, 57, right+0.09, 57, OAK[3]);
+  edge(left-0.09, 0, left-0.09, 57, OAK[2]);
+}
+
+export function brassSconce({ band, edge }, x) {
     band(x-0.26, x+0.28, 32, 53, mix(CREAM[2], BRASS[3], 0.44));
     band(x-0.1, x+0.13, 34, 43, BRASS[1]);
     edge(x-0.06, 35, x-0.06, 42, BRASS[3]);
@@ -165,11 +172,10 @@ sprite('cafe/wallN', 22, 0, 64, (c) => {
     band(x-0.15, x+0.17, 43, 47, WARM_LIGHT[4]);
     band(x-0.24, x+0.25, 47, 49, BRASS[2]);
     edge(x-0.2, 49, x+0.19, 49, BRASS[4]);
-  }
-});
+}
 
 sprite('cafe/wallW', 0, 14, 64, (c) => {
-  const { band, edge } = wall(c, 'e', 14);
+  const { band, edge } = cafeWall(c, 'e', 14);
   window(c, 'e', 0.8, 2, 26, 26);
   band(8.8, 11.4, 22, 48, WALNUT[1]);
   band(8.89, 11.31, 24, 46, OAK[3]);
@@ -190,11 +196,11 @@ sprite('cafe/wallW', 0, 14, 64, (c) => {
   }
 });
 
-function sill(c, south, ranges, gap, end) {
+export function sill(c, south, ranges, gap, end) {
   const slab = (start, stop, z, top, ramp) => south
     ? box(c, start, 0, stop, 0.3, z, top, ramp)
     : box(c, 0, start, 0.3, stop, z, top, ramp);
-  slab(...gap, 0, 2, BRASS);
+  if (gap) slab(...gap, 0, 2, BRASS);
   for (const [start, stop] of ranges) {
     slab(start, stop, 0, 8, GREEN);
     slab(start, stop, 8, 10, LIMESTONE);
@@ -212,7 +218,7 @@ function sill(c, south, ranges, gap, end) {
 sprite('cafe/sillS', 22.3, 0.3, 23, (c) => sill(c, true, [[0, 1.6], [3.4, 22.3]], [1.6, 3.4], 22.3));
 sprite('cafe/sillE', 0.3, 14, 10, (c) => sill(c, false, [[-0.3, 6.6], [8.2, 14]], [6.6, 8.2], 14));
 
-sprite('cafe/stairs', 2.2, 1.3, 68, (c) => {
+export function oakStairs(c) {
   for (let i = 0; i < 6; i++) {
     const back = i*1.3/6, front = (i+1)*1.3/6, z = (6-i)*9;
     box(c, 0, back, 2.2, front, 0, z, [OAK[0], OAK[1], OAK[2], OAK[2], OAK[3]]);
@@ -227,7 +233,8 @@ sprite('cafe/stairs', 2.2, 1.3, 68, (c) => {
   }
   edge3(c, [2.05, 0.06, 64], [2.05, 1.27, 19], BRASS[1]);
   edge3(c, [2.05, 0.06, 65], [2.05, 1.27, 20], BRASS[3]);
-});
+}
+sprite('cafe/stairs', 2.2, 1.3, 68, oakStairs);
 
 function cabinet(c, w, wood = GREEN) {
   box(c, 0, 0, w, 0.9, 0, 16, wood);
