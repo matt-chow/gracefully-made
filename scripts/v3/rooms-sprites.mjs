@@ -1,6 +1,7 @@
 ﻿import { mkdirSync, writeFileSync } from 'node:fs';
 import { art as rooms } from '../iso/rooms.mjs';
 import { art as upstairs } from '../iso/upstairs.mjs';
+import { art as shop } from '../iso/shop.mjs';
 import { image, mix, png, rect } from '../pixel.mjs';
 
 const glyphs = {
@@ -25,7 +26,7 @@ function caption(sheet, text, left, top) {
 const width = 1344;
 const gutter = 8;
 const background = '#38353e';
-const cells = [...rooms, ...upstairs].map(({ name, img }) => {
+const cells = [...rooms, ...upstairs, ...shop].map(({ name, img }) => {
   const label = name.replace(/^in\//, '');
   const scale = /^in\/f\//.test(name) ? 2 : 1;
   return { img, label, scale, w: Math.max(img.w*scale+20, label.length*8+18, 128) };

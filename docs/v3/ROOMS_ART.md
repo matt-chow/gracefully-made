@@ -170,3 +170,10 @@ Neither room has a front or side door, so `sillS` and `sillE` are unbroken 10 px
 
 Put this art in `scripts/iso/rooms.mjs` (or a new `scripts/iso/upstairs.mjs` added to `ISO`). Add it to the rooms contact
 sheet. `npm run assets` must pass. Don't touch `src/` or `shared/`.
+
+## Shop pieces
+
+The catalogue pieces in `shared/cafe.ts` `FURNITURE` that no room fixture draws live in `scripts/iso/shop.mjs`. Each uses the catalogue footprint, and most reuse the room helpers (`table`, `books`, `studyDesk`, `climbingHolds`, `stems`).
+- **Wall pieces** (`anchor: 'wall'`) are drawn on a 0.1-deep footprint facing +y. Their bottom sits at the anchor's z.
+- **Table pieces** (`anchor: 'table'`) stand at the table's front edge, on a 0.02-deep footprint.
+- **Turned pieces:** a `/r` with no art of its own is the unturned art mirrored (`artItem` in `src/town/iso.ts`). Only draw a `/r` when the mirror would read wrong, for example writing or a one-sided seat.

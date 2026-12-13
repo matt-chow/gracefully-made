@@ -488,19 +488,24 @@ export interface IsoFrame extends Frame { actors: Actor[]; open: (z: ZoneId) => 
 const emit: [string, number, number][] = [];
 /** An item drawn from the iso atlas: `base` plus overlays faded by [suffix-or-name, alpha]. Null if there's no art. */
 export function artItem(id: string, base: string, sx: number, sy: number, f: [number, number, number, number], tall: boolean, extra: [string, number][] = []): Item | null {
+  // a quarter-turned piece (`…/r`) with no art of its own is the unturned art mirrored: in 2:1 iso that swaps x and y
+  const flip = !isoSprite(base) && base.endsWith('/r');
+  if (flip) base = base.slice(0, -2);
   const s = isoSprite(base);
   if (!s) return null;
-  const l = Math.round(sx - s.a[0]), t = Math.round(sy - s.a[1]), [w, h] = [s.r[2], s.r[3]];
+  const [w, h] = [s.r[2], s.r[3]], l = Math.round(sx - (flip ? w - s.a[0] : s.a[0])), t = Math.round(sy - s.a[1]);
   const layers = [...extra, ['@snow', sky.cover] as [string, number]].map(([n, a]) => [isoSprite(n.startsWith('@') ? base + n : n), a] as const).filter(([o, a]) => o && a > 0.02);
   const lit = nightK > 0.02 && isoSprite(base + '@lit');
   return {
     x0: f[0], y0: f[1], x1: f[2], y1: f[3], l, t, r: l + w, b: t + h, id, tall,
     draw: (c) => {
+      if (flip) { c.save(); c.translate(2 * l + w, 0); c.scale(-1, 1); }
       c.drawImage(s.img, ...s.r, l, t, w, h);
       const a0 = c.globalAlpha;
       for (const [o, a] of layers) { c.globalAlpha = a0 * a; c.drawImage(o!.img, ...o!.r, l, t, w, h); }
-      if (lit) { c.globalAlpha = a0 * nightK; c.drawImage(lit.img, ...lit.r, l, t, w, h); emit.push([base + '@lit', l, t]); }
+      if (lit) { c.globalAlpha = a0 * nightK; c.drawImage(lit.img, ...lit.r, l, t, w, h); if (!flip) emit.push([base + '@lit', l, t]); }
       c.globalAlpha = a0;
+      if (flip) c.restore();
     },
   };
 }

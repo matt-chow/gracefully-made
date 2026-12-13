@@ -13,22 +13,24 @@ function sprite(name, w, d, h, draw, outline) {
   art.push(interiorSprite(name, w, d, h, (c) => draw(c, w, d, h), outline));
 }
 
-const furniture = (name, w, d, h, draw) => sprite('f/' + name, w, d, h, draw, h > 0);
+/** Each piece's draw routine by name, so the shop's pieces (scripts/iso/shop.mjs) can reuse them at other footprints. */
+export const DRAW = {};
+const furniture = (name, w, d, h, draw) => { DRAW[name] = draw; sprite('f/' + name, w, d, h, draw, h > 0); };
 const tint = (base, ramp) => [
   mix(base, ramp[0], 0.76), mix(base, ramp[0], 0.47), mix(base, ramp[1], 0.25),
   base, mix(base, ramp.at(-1), 0.45),
 ];
-const SAGE = tint('#bcd8c8', GLASS);
-const BLUE = tint('#8aa3b5', SLATE);
-const NAVY = tint('#424c70', IRON);
-const CLAY = tint('#d9824f', BRICK);
-const CREAM_WALL = tint('#e9dcc4', LIMESTONE);
-const FOREST = tint('#2f4a3a', GREEN);
-const PLY = tint('#c9c2b6', LIMESTONE);
-const GOLD = tint('#dfb349', BRASS);
-const PLUM = tint('#805072', LEATHER);
-const RED = tint('#c4524d', LEATHER);
-const TEAL = tint('#569f92', FABRIC_TEAL);
+export const SAGE = tint('#bcd8c8', GLASS);
+export const BLUE = tint('#8aa3b5', SLATE);
+export const NAVY = tint('#424c70', IRON);
+export const CLAY = tint('#d9824f', BRICK);
+export const CREAM_WALL = tint('#e9dcc4', LIMESTONE);
+export const FOREST = tint('#2f4a3a', GREEN);
+export const PLY = tint('#c9c2b6', LIMESTONE);
+export const GOLD = tint('#dfb349', BRASS);
+export const PLUM = tint('#805072', LEATHER);
+export const RED = tint('#c4524d', LEATHER);
+export const TEAL = tint('#569f92', FABRIC_TEAL);
 const HOLDS = [RED, GOLD, TEAL, PLUM, CLAY];
 
 export function floor(c, w, d, base, kind, woodRamp = OAK) {
@@ -102,7 +104,7 @@ function archedWindow(c, side, u) {
   edge(u+0.1, 45, u+1.9, 45, WALNUT[2]);
 }
 
-function climbingHolds(c, side, at, span, bottom, top, seed) {
+export function climbingHolds(c, side, at, span, bottom, top, seed) {
   const { band, edge } = elevation(c, side, at);
   const random = seeded(seed);
   for (let z = bottom+3; z < top-5; z += 9) {
@@ -275,7 +277,7 @@ for (const [name, w, d, ramp, accent, pattern] of [
   ['loungeRug', 10, 3.6, OAK, BRASS[2], 'woven'],
 ]) furniture(name, w, d, 0, (c) => rug(c, w, d, ramp, accent, pattern));
 
-function casework(c, w, d, h, material, turned = false) {
+export function casework(c, w, d, h, material, turned = false) {
   const length = turned ? d : w, depth = turned ? w : d;
   // The west-wall pieces turn toward the room, so their working fronts face +x.
   const block = (a, p, b, q, z, top, ramp) => turned
@@ -295,7 +297,7 @@ function casework(c, w, d, h, material, turned = false) {
   return { band, edge, length };
 }
 
-function books(c, w, d, h, rows, turned = false, games = false) {
+export function books(c, w, d, h, rows, turned = false, games = false) {
   const { band, edge, length } = casework(c, w, d, h, WALNUT, turned);
   const shade = turned ? 1 : 0;
   const random = seeded(262);
@@ -319,7 +321,7 @@ function books(c, w, d, h, rows, turned = false, games = false) {
   }
 }
 
-function panel(c, w, d, h, ramp, turned = false, glass = false) {
+export function panel(c, w, d, h, ramp, turned = false, glass = false) {
   const side = turned ? 'e' : 's', span = turned ? d : w;
   const { band, edge } = elevation(c, side, turned ? w : d);
   if (!glass) box(c, 0, 0, w, d, 0, h, ramp);
@@ -343,7 +345,7 @@ function panel(c, w, d, h, ramp, turned = false, glass = false) {
   band(0, span, h-2, h, ramp[4]);
 }
 
-function table(c, w, d, h, ramp = OAK) {
+export function table(c, w, d, h, ramp = OAK) {
   legs(c, w, d, h-2, WALNUT);
   box(c, 0.03, 0.02, w-0.03, d-0.02, h-4, h, ramp);
   for (let y = 0.12; y < d-0.12; y += 0.18) {
@@ -352,7 +354,7 @@ function table(c, w, d, h, ramp = OAK) {
   edge3(c, [0.04, d-0.04, h], [w-0.04, d-0.04, h], ramp[4]);
 }
 
-function paper(c, x, y, w, d, z, map = false) {
+export function paper(c, x, y, w, d, z, map = false) {
   plane(c, x, y, w, d, z, WALNUT[1]);
   plane(c, x+0.04, y+0.04, w-0.08, d-0.08, z, CREAM[3]);
   if (map) {
@@ -393,7 +395,7 @@ function counter(c, w, d, h, body, top, turned = false) {
   edge3(c, [0, d, h], [w, d, h], top.at(-1));
 }
 
-function benchSeat(c, w, d, h, fabric, tufted = false) {
+export function benchSeat(c, w, d, h, fabric, tufted = false) {
   legs(c, w, d, 4, WALNUT, 0.06);
   const z = Math.round(h*0.48);
   box(c, 0.03, 0.02, w-0.03, d-0.02, 3, z, fabric);
@@ -596,7 +598,7 @@ furniture('drinkFridge', 0.8, 0.9, 40, (c, w, d, h) => {
   band(0.12, 0.68, 35, 38, BLUE[2]);
 });
 
-function monitor(c, x, y, z) {
+export function monitor(c, x, y, z) {
   box(c, x+0.16, y, x+0.45, y+0.23, z-3, z-2, SLATE);
   box(c, x+0.25, y+0.02, x+0.35, y+0.12, z-2, z, SLATE);
   box(c, x, y, x+0.62, y+0.1, z, z+7, NAVY);
@@ -616,7 +618,7 @@ furniture('belt', 14.8, 0.5, 10, (c, w, d, h) => {
   for (const y of [0, d]) edge3(c, [0, y, h], [w, y, h], CHROME[4]);
   for (let x = 0.32; x < w; x += 1.25) dot(c, [x, d, 8], CHROME[0]);
 });
-function studyDesk(c, w, d, h, count) {
+export function studyDesk(c, w, d, h, count) {
   table(c, w, d, h-10);
   for (let i = 0; i < count; i++) {
     const x = (i+0.5)*w/count-0.31;
@@ -751,7 +753,7 @@ furniture('juiceCart', 0.8, 0.6, 18, (c, w, d, h) => {
 });
 
 const FLOWERS = [BLOOM.pink, BLOOM.yellow, BLOOM.white, BLOOM.violet];
-function stems(c, x, y, z, seed, color, height) {
+export function stems(c, x, y, z, seed, color, height) {
   const random = seeded(seed);
   const [u, v] = c.P(x, y, z);
   for (let i = 0; i < 5; i++) {
