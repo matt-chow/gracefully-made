@@ -274,8 +274,8 @@ const a0 = attraction(z);
 act(z, 'p1', { t: 'use' }, fx());
 assert.ok(z.upgrades.includes('zone:library') && z.money === 100);
 assert.equal(attraction(z), a0 + THEMED.library.attr);
-assert.ok(canPlace(z, 'plant', 7, 5, 'library'));
-act(z, 'p1', { t: 'place', kind: 'plant', x: 7, y: 5, zone: 'library' }, fx());
+assert.ok(canPlace(z, 'plant', 16, 12.5, 'library'));
+act(z, 'p1', { t: 'place', kind: 'plant', x: 16, y: 12.5, zone: 'library' }, fx());
 assert.equal(z.furniture.at(-1)?.zone, 'library');
 // themed rooms don't connect indoors: each one's only door is its street door (the café alone has stairs up)
 for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) assert.deepEqual(ZONES[id].exits.map((e) => e.to), ['street'], `${id} only opens onto the street`);
@@ -356,10 +356,10 @@ assert.deepEqual([st.stored, st.money, st.furniture.at(-1)?.kind], [[], cash, 'p
 act(st, 'p1', { t: 'place', kind: 'plant', x: 14, y: 11, zone: 'cafe', stored: true }, fx()); // nothing left in storage
 assert.equal(st.furniture.filter((f) => f.kind === 'plant').length, 1);
 assert.equal(cleanLook({ fit: 2 }).fit, 2); assert.equal(cleanLook({ fit: 7 }).fit, 0);
-// Background visitors route round built-in furniture: from the library's back corner to the far reading desk, every
+// Background visitors route round built-in furniture: from the library's back corner past the stacks, every
 // sampled point along the way is clear of solids.
 {
-  const z = ZONES.library, p = walkPath('library', { x: 20.6, y: 1.6 }, { x: 3.7, y: 11.9 });
+  const z = ZONES.library, p = walkPath('library', { x: 19.6, y: 2 }, { x: 5, y: 12 });
   assert.ok(p.length > 2, 'path has corners');
   for (let i = 1; i < p.length - 1; i++) for (let k = 0; k <= 10; k++) {
     const x = p[i].x + (p[i + 1].x - p[i].x) * k / 10, y = p[i].y + (p[i + 1].y - p[i].y) * k / 10;

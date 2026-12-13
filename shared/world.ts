@@ -37,14 +37,23 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     ...BOOTHS.flatMap((x) => [F('boothL', x, 12.8, 0.6, 1.9), F('boothTable', x + 0.8, 13.15, 0.9, 1.2), F('boothR', x + 1.9, 12.8, 0.6, 1.9)]),
     F('planter', 4.3, 6.9, 0.5, 4), F('retailShelf', 1.3, 6, 0.55, 3), F('coatRack', 1.4, 13.7, 0.6, 0.6),
   ],
+  // v3 (docs/v3/concepts/library.png): 26×18 inside. Stacks and a gallery along the back, fireside lounge, study hall,
+  // the archive behind its arch, three reading alcoves, the circulation desk by the door and a story corner.
   library: [
-    F('libraryRug', 9, 9.8, 6, 2.4, true),
-    F('readingDesk', 3, 6.5, 2.6, 1), F('readingDesk', 3, 10.5, 2.6, 1), F('readingDesk', 15.5, 6.5, 2.6, 1), F('readingDesk', 15.5, 10.5, 2.6, 1),
-    F('fireplace', 11, 1.4, 2, 0.7), F('armchair', 9.4, 3.4, 0.9, 0.8), F('armchair', 13.7, 3.4, 0.9, 0.8),
-    F('chesterfield', 10.6, 10.1, 2.8, 0.9), F('coffeeTable', 11.3, 12.1, 1.4, 0.7),
-    F('shelf', 8, 7.6, 1.4, 0.6), F('shelf', 14.6, 7.6, 1.4, 0.6), F('bookCart', 20, 8.6, 1.2, 0.6),
-    F('cardCatalog', 7, 13.8, 1.2, 0.6), F('globe', 20, 13.8, 0.7, 0.6), F('plant', 1.6, 13.8, 0.8, 0.8), F('fiddleFig', 21.4, 4.4, 1, 0.9),
-    F('plantStand', 6.6, 2.4, 1.2, 0.6),
+    F('libraryRug', 10.7, 8.4, 6, 2.4, true), F('rugRound', 12.4, 3.2, 2, 1.2, true),
+    ...[1.6, 4.6, 7.6, 14, 17].map((x) => F('wallShelf', x, 1.05, 3, 0.6)), F('spiralStair', 10.7, 1.8, 0.8, 0.8),
+    F('wallShelf/r', 1.05, 1.8, 0.6, 3), F('wallShelf/r', 1.05, 7, 0.6, 3),
+    ...[4, 6.4, 8.8].map((y) => F('stack', 2.6, y, 5.6, 0.8)),
+    F('fireplace', 11.9, 1.1, 2, 0.7), F('armchair', 11.6, 2.8, 0.9, 0.8), F('armchair', 14.5, 2.8, 0.9, 0.8), F('coffeeTable', 12.7, 3.7, 1.4, 0.7), F('chesterfield', 12, 5.1, 2.8, 0.9),
+    ...[9.6, 13.8].map((x) => F('studyTable', x, 9.1, 3.8, 1.2)),
+    F('partition/r', 20.2, 1, 0.25, 5.8), F('partition', 20.2, 6.6, 2.4, 0.25), F('partition', 24.4, 6.6, 2.6, 0.25),
+    F('mapCabinet', 20.6, 1.2, 1.6, 0.6), F('mapCabinet', 24.6, 1.2, 1.6, 0.6), F('docTable', 21, 3.4, 2.8, 1.2), F('planChest', 25.4, 2.8, 1.2, 2.4),
+    ...[8, 11.2, 14.4, 17.6].map((y) => F('alcoveWall', 24.4, y, 2.6, 0.3)),
+    ...[8, 11.2, 14.4].flatMap((y) => [F('armchair', 25.6, y + 0.8, 0.9, 0.8), F('lamp', 25, y + 1.9, 0.4, 0.4)]),
+    F('circDesk', 19.4, 13.6, 3.8, 1), F('circDesk/r', 19.4, 14.6, 1, 2), F('bookDrop', 15.2, 14.4, 0.9, 0.7), F('bookCart', 15.2, 16.4, 1.2, 0.6),
+    F('lowShelf/r', 1.05, 13.2, 0.6, 5.2), F('readingTent', 2.6, 13.6, 1.6, 1.4), F('beanbag', 4.8, 14.2, 0.9, 0.8), F('beanbag', 2.6, 16.4, 0.9, 0.8), F('beanbag', 5.2, 16.2, 0.9, 0.8),
+    F('cardCatalog', 8.6, 13.4, 1.2, 0.6), F('globe', 11.2, 13.6, 0.7, 0.6), F('mapTable', 9.2, 15.6, 2.6, 1.4),
+    F('plant', 18.8, 6.4, 0.8, 0.8), F('plant', 23.2, 17.7, 0.8, 0.8), F('plant', 8.2, 17.7, 0.8, 0.8), F('plant', 13.2, 17.7, 0.8, 0.8), F('plant', 18.6, 11.4, 0.7, 0.7),
   ],
   boardgame: [
     F('rugRound', 9.8, 7.4, 2, 1.2, true), F('rugRound', 14.2, 7.4, 2, 1.2, true),
@@ -90,7 +99,8 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('plantStand', 2, 13.8, 1.2, 0.6), F('monstera', 21.8, 13.8, 0.8, 0.8), F('plant', 21.6, 10.2, 0.8, 0.8),
   ],
 };
-const room = (zone: ZoneId): Zone => ({ w: W, h: H, walk: WALK, solids: FIXTURES[zone].filter((f) => !f.flat), exits: [] });
+/** An indoor room, `w` × `h` tiles including its one-tile walls. */
+const room = (zone: ZoneId, w = W, h = H): Zone => ({ w, h, walk: { ...WALK, w: w - 2.6, h: h - 2.6 }, solids: FIXTURES[zone].filter((f) => !f.flat), exits: [] });
 
 export const ZONES: Record<ZoneId, Zone> = {
   // Main street (layout: townMap.ts).
@@ -102,15 +112,16 @@ export const ZONES: Record<ZoneId, Zone> = {
     exits: DOORS.map((d) => ({ r: doorRect(d), to: d.zone, spawn: { x: 12, y: 13.9 }, dir: 3 as const })),
   },
   cafe: room('cafe'),
-  library: room('library'),
+  library: room('library', 28, 20),
   boardgame: room('boardgame'),
   lounge: room('lounge'),
   gym: room('gym'),
   staff: room('staff'),
   storage: room('storage'),
 };
-/** The front door in the middle of a room's bottom wall, out to the pavement. */
-const FRONT_DOOR: Rect = { x: 11, y: 14.65, w: 2, h: 0.6 };
+/** A room's front door in its bottom wall, out to the pavement: in the middle unless its layout puts it elsewhere. */
+const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6 };
+export const frontDoor = (zone: ZoneId): Rect => ({ x: FRONT_X[zone] ?? ZONES[zone].w / 2 - 1, y: ZONES[zone].h - 1.35, w: 2, h: 0.6 });
 /** The café's front door opens straight onto the queue lane, at the west end of the front wall. */
 export const CAFE_FRONT: Rect = { x: 2.6, y: 14.65, w: 1.8, h: 0.6 };
 ZONES.street.exits.find((e) => e.to === 'cafe')!.spawn = { x: CAFE_FRONT.x + CAFE_FRONT.w / 2, y: 13.9 };
@@ -119,7 +130,9 @@ ZONES.cafe.exits.push({ r: CAFE_FRONT, to: 'street', spawn: { x: CAFE_OUT.x, y: 
 export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge', 'library', 'boardgame'];
 for (const z of STREET_ENTRANCES) {
   const { x, y, dir } = doorOut(DOORS.find((d) => d.zone === z)!);
-  ZONES[z].exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x, y }, dir });
+  const r = frontDoor(z);
+  ZONES[z].exits.push({ r, to: 'street', spawn: { x, y }, dir });
+  ZONES.street.exits.find((e) => e.to === z)!.spawn = { x: r.x + r.w / 2, y: r.y - 0.75 };
 }
 
 /** The café's side door, halfway up its east wall: the street's east café door leads in here, not through the front. */
@@ -203,6 +216,6 @@ export function towards(from: ZoneId, to: ZoneId, x: number, y: number): { x: nu
   const first = new Map<ZoneId, Exit>(), queue: ZoneId[] = [from]; // breadth-first over the exits: rooms are few
   for (let i = 0; i < queue.length && !first.has(to); i++)
     for (const e of ZONES[queue[i]].exits) if (e.to !== from && !first.has(e.to)) { first.set(e.to, first.get(queue[i]) ?? e); queue.push(e.to); }
-  const r = first.get(to)?.r ?? FRONT_DOOR;
+  const r = first.get(to)?.r ?? frontDoor(from);
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }

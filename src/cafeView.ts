@@ -319,10 +319,13 @@ const BLOCK: Record<string, [number, string]> = {
   gameTable: [14, '#6d4529'], chessTable: [14, '#6d4529'], cardTable: [14, '#2f5d46'], jengaTable: [20, '#6d4529'], puzzleTable: [14, '#6d4529'], goTable: [14, '#c99a62'],
   gameShelf: [40, '#8a5a3c'], arcade: [44, '#3a3550'], beanbag: [12, '#c8553d'], floorCushion: [5, '#e0a43a'], catBed: [6, '#a67c52'],
   studyPod: [30, '#2a3160'], vending: [46, '#3a3550'], whiteboard: [36, '#e9eef5'], cactus: [22, '#4f7f3a'], planterBox: [20, '#4f7f3a'],
+  wallShelf: [80, '#4a2f20'], spiralStair: [50, '#6d4529'], stack: [46, '#4a2f20'], studyTable: [14, '#6d4529'], partition: [46, '#2f4a3a'], mapCabinet: [52, '#4a2f20'],
+  docTable: [16, '#6d4529'], planChest: [22, '#8a7a5a'], alcoveWall: [26, '#4a2f20'], circDesk: [20, '#4a2f20'], bookDrop: [18, '#8a6a3a'], lowShelf: [24, '#6d4529'],
+  readingTent: [24, '#c9a77a'], mapTable: [16, '#6d4529'],
   gymBench: [10, '#3b3f47'], boulder: [40, '#8a8f99'], holdBin: [12, '#e0a43a'], shoeRack: [16, '#6d4529'], waterCooler: [30, '#9fc4d8'], piano: [30, '#2a1f1a'],
   boothL: [24, '#7a3b3b'], boothR: [24, '#7a3b3b'], boothTable: [14, '#6d4529'], planter: [26, '#4f7f3a'], retailShelf: [46, '#6d4529'], coatRack: [44, '#4a2f20'],
 };
-export const blockOf = (k: string): [number, string] => BLOCK[k] ?? [16, '#8a6a4a'];
+export const blockOf = (k: string): [number, string] => BLOCK[k.replace('/r', '')] ?? [16, '#8a6a4a'];
 /** Station machines (art px tall above the counter top) and colours, until their art lands. */
 const MACHINE: Record<string, [number, string]> = {
   cups: [12, '#f4ead5'], grinder: [14, '#3d4a44'], espresso: [16, '#b7bcc4'], steamer: [12, '#b7bcc4'], kettle: [8, '#b87333'],

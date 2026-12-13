@@ -266,6 +266,7 @@ export function roomIso(s: State, zone: Room, t: number) {
     (f.flat ? back : items).push(piece(`fx${i}`, `in/f/${f.k}`, f, f.flat ? 1 : h, f.flat ? '#a8453a' : col));
   }
   placedIso(s, zone, back, items);
+  if (zone === 'library') SPOTS.library.slice(0, 12).forEach((r, i) => items.push(piece(`ch${i}`, 'in/f/chair', [r.x - 0.25, r.y - 0.25, r.x + 0.25, r.y + 0.25], ...blockOf('chair')))); // the study hall's chairs
   const person = (x: number, y: number, look: Look, dir: Dir, tt: number, moving: boolean, o: Parameters<typeof CharacterSpriteRenderer.draw>[7], z = 0) =>
     actors.push({ x, y, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy - z, look, isoDirOf(dir), tt, moving, { ...o, iso: true }) });
   if (zone in THEMED) for (const r of crowd(s, zone as Themed, t)) {
@@ -294,16 +295,17 @@ export function roomIso(s: State, zone: Room, t: number) {
 
 type Act = 'read' | 'play' | 'study' | 'climb' | 'rest' | 'browse' | 'chat';
 interface Spot { x: number; y: number; dir: Dir; act: Act; sit?: boolean }
-const deskSeats = (x: number, y: number): Spot[] => [{ x: x + 0.7, y: y + 1.4, dir: 3, act: 'read', sit: true }, { x: x + 1.9, y: y + 1.4, dir: 3, act: 'read', sit: true }];
 const gameSeats = (f: Fixture): Spot[] => [{ x: f.x - 0.35, y: f.y + 1, dir: 2, act: 'play', sit: true }, { x: f.x + f.w + 0.35, y: f.y + 1, dir: 1, act: 'play', sit: true }];
 const sofaSeats = (x: number, y: number, act: Act = 'chat'): Spot[] => [{ x: x + 0.55, y: y + 0.95, dir: 0, act, sit: true }, { x: x + 1.45, y: y + 0.95, dir: 0, act, sit: true }];
 
 const SPOTS: Record<Themed, Spot[]> = {
-  library: [
-    ...deskSeats(3, 6.5), ...deskSeats(3, 10.5), ...deskSeats(15.5, 6.5), ...deskSeats(15.5, 10.5),
-    { x: 11.3, y: 11.05, dir: 0, act: 'read', sit: true }, { x: 12.7, y: 11.05, dir: 0, act: 'read', sit: true },
-    { x: 9.85, y: 4.25, dir: 0, act: 'read', sit: true }, { x: 14.15, y: 4.25, dir: 0, act: 'read', sit: true },
-    { x: 8.7, y: 8.6, dir: 3, act: 'browse' }, { x: 15.3, y: 8.6, dir: 3, act: 'browse' },
+  library: [ // the study hall's two long tables, fireside, the alcoves, the story corner, and browsers at the stacks
+    ...[9.6, 13.8].flatMap((x) => [0.45, 1.65, 2.85].flatMap((u): Spot[] => [{ x: x + u, y: 8.7, dir: 0, act: 'read', sit: true }, { x: x + u, y: 10.65, dir: 3, act: 'read', sit: true }])),
+    { x: 12.05, y: 3.3, dir: 2, act: 'read', sit: true }, { x: 14.95, y: 3.3, dir: 1, act: 'read', sit: true },
+    { x: 12.7, y: 5.7, dir: 3, act: 'chat', sit: true }, { x: 14.1, y: 5.7, dir: 3, act: 'chat', sit: true },
+    ...[8, 11.2, 14.4].map((y): Spot => ({ x: 26.05, y: y + 1.2, dir: 1, act: 'read', sit: true })),
+    { x: 5.25, y: 14.6, dir: 0, act: 'read', sit: true }, { x: 5.65, y: 16.6, dir: 1, act: 'rest', sit: true },
+    { x: 4, y: 5.6, dir: 3, act: 'browse' }, { x: 6.2, y: 8, dir: 3, act: 'browse' }, { x: 22.4, y: 5, dir: 3, act: 'browse' }, { x: 9.2, y: 14.4, dir: 3, act: 'browse' },
   ],
   boardgame: [
     ...FIXTURES.boardgame.filter((f) => /Table/.test(f.k)).flatMap(gameSeats),
@@ -318,7 +320,7 @@ const SPOTS: Record<Themed, Spot[]> = {
 };
 /** A floor lane each room's passers-by wander along. */
 const LANES: Record<Themed, { y: number; x0: number; x1: number }> = {
-  library: { y: 9.4, x0: 2.5, x1: 21 }, boardgame: { y: 7.6, x0: 2.5, x1: 21 }, lounge: { y: 11.2, x0: 2.5, x1: 21 }, gym: { y: 8.4, x0: 3.6, x1: 21 },
+  library: { y: 12, x0: 3, x1: 23 }, boardgame: { y: 7.6, x0: 2.5, x1: 21 }, lounge: { y: 11.2, x0: 2.5, x1: 21 }, gym: { y: 8.4, x0: 3.6, x1: 21 },
 };
 
 const looks = new Map<string, Look>();
