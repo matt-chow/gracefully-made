@@ -1,7 +1,7 @@
 ﻿import { ellipse, line, polygon, px, rect, seeded } from '../pixel.mjs';
 import {
-  BRASS, BRICK, CERAMIC, CHROME, COFFEE, CREAM, FOLIAGE, GLASS, IRON,
-  LIMESTONE, MARBLE, OAK, SHOPFRONT_GREEN as GREEN, SOIL, WALNUT, WARM_LIGHT,
+  BRASS, BRICK, CERAMIC, CHROME, COFFEE, CREAM, FABRIC_TEAL, FOLIAGE, GLASS, IRON,
+  LEATHER, LIMESTONE, MARBLE, OAK, SHOPFRONT_GREEN as GREEN, SOIL, WALNUT, WARM_LIGHT,
 } from '../env/palette.mjs';
 import { elevation, glazing } from './architecture.mjs';
 import { box, canvas, dot, edge3, face, finish, mix } from './lib.mjs';
@@ -9,18 +9,22 @@ import { box, canvas, dot, edge3, face, finish, mix } from './lib.mjs';
 export const art = [];
 
 function sprite(name, w, d, height, paint, outline = true) {
+  art.push(interiorSprite(name, w, d, height, paint, outline));
+}
+
+export function interiorSprite(name, w, d, height, paint, outline = true) {
   const c = canvas(Math.ceil((w + d) * 16) + 36, Math.ceil((w + d) * 8) + height + 24,
     Math.ceil(d * 16) + 18, height + 12);
   paint(c);
-  art.push(finish('in/' + name, c, outline));
+  return finish('in/' + name, c, outline);
 }
 
-function plane(c, x, y, w, d, z, color) {
+export function plane(c, x, y, w, d, z, color) {
   face(c, [[x, y, z], [x+w, y, z], [x+w, y+d, z], [x, y+d, z]], color);
 }
 
 // Round objects use a vertical pixel silhouette and an elliptical top in screen space.
-function vessel(c, x, y, z, rx, height, ramp, opening = ramp[1], taper = 2) {
+export function vessel(c, x, y, z, rx, height, ramp, opening = ramp[1], taper = 2) {
   const [u, v] = c.P(x, y, z);
   const ry = Math.max(1, Math.round(rx / 2));
   const base = Math.max(1, rx - taper);
@@ -43,13 +47,21 @@ sprite('cafe/floor', 22, 14, 0, (c) => {
       const x = Math.max(0, start), end = Math.min(22, start + 2.56);
       const base = boards[Math.floor(random() * boards.length)];
       plane(c, x, y, end-x, 0.35, 0, base);
+      const laneStart = Math.max(x, 0.6), laneEnd = Math.min(end, 2.6);
+      const wornY = Math.max(y, 4), wornEndY = Math.min(y+0.35, 13);
+      if (laneStart < laneEnd && wornY < wornEndY) {
+        plane(c, laneStart, wornY, laneEnd-laneStart, wornEndY-wornY, 0, mix(base, OAK[4], 0.08));
+      }
       edge3(c, [x, y, 0], [end, y, 0], mix(base, OAK[1], 0.38));
       edge3(c, [x, y, 0], [x, y+0.35, 0], mix(base, OAK[1], 0.48));
       for (let i = 0; i < 4; i++) {
         const u = x + random() * (end-x), v = y + 0.1 + random() * 0.2;
-        const worn = u > 0.6 && u < 2.6 && v > 4 && v < 13;
-        edge3(c, [u, v, 0], [Math.min(end, u+0.15+random()*0.41), v, 0],
-          mix(base, i % 2 || worn ? OAK[4] : OAK[1], worn ? 0.39 : 0.21));
+        const tip = Math.min(end, u+0.15+random()*0.41);
+        edge3(c, [u, v, 0], [tip, v, 0], mix(base, i % 2 ? OAK[4] : OAK[1], 0.21));
+        const wearStart = Math.max(u, 0.6), wearEnd = Math.min(tip, 2.6);
+        if (v >= 4 && v < 13 && wearStart < wearEnd) {
+          edge3(c, [wearStart, v, 0], [wearEnd, v, 0], mix(base, OAK[4], 0.39));
+        }
       }
     }
   }
@@ -64,10 +76,11 @@ sprite('cafe/floor', 22, 14, 0, (c) => {
       }
     }
   }
-  plane(c, 10, 13, 2, 1, 0, WALNUT[1]);
-  plane(c, 10.1, 13.12, 1.8, 0.76, 0, OAK[2]);
-  for (let i = 0; i < 19; i++) {
-    edge3(c, [10.12+i*0.095, 13.17, 0], [10.12+i*0.095, 13.83, 0], i % 3 ? OAK[1] : OAK[3]);
+  plane(c, 1.6, 13, 1.8, 1, 0, WALNUT[1]);
+  plane(c, 1.7, 13.12, 1.6, 0.76, 0, OAK[2]);
+  for (let i = 0; i < 17; i++) {
+    const x = 1.73+i*0.095;
+    edge3(c, [x, 13.17, 0], [x, 13.83, 0], i % 3 ? OAK[1] : OAK[3]);
   }
 }, false);
 
@@ -196,7 +209,7 @@ function sill(c, south, ranges, gap, end) {
     }
   }
 }
-sprite('cafe/sillS', 22.3, 0.3, 23, (c) => sill(c, true, [[0, 10], [12, 22.3]], [10, 12], 22.3));
+sprite('cafe/sillS', 22.3, 0.3, 23, (c) => sill(c, true, [[0, 1.6], [3.4, 22.3]], [1.6, 3.4], 22.3));
 sprite('cafe/sillE', 0.3, 14, 10, (c) => sill(c, false, [[-0.3, 6.6], [8.2, 14]], [6.6, 8.2], 14));
 
 sprite('cafe/stairs', 2.2, 1.3, 68, (c) => {
@@ -450,7 +463,7 @@ sprite('cafe/crate', 0.6, 0.6, 14, (c) => {
 
 const furniture = (name, w, d, height, draw, outline) => sprite('f/'+name, w, d, height, draw, outline);
 
-function legs(c, w, d, height, ramp = WALNUT, inset = 0.08) {
+export function legs(c, w, d, height, ramp = WALNUT, inset = 0.08) {
   for (const x of [inset, w-inset-0.09]) for (const y of [inset, d-inset-0.09]) {
     box(c, x, y, x+0.09, y+0.09, 0, height, ramp);
   }
@@ -477,7 +490,7 @@ furniture('chair', 0.5, 0.5, 21, (c) => {
   edge3(c, [0.09, 0.1, 12], [0.41, 0.1, 12], WALNUT[3]);
 });
 
-function foliage(c, x, y, z, leaves, split = false) {
+export function foliage(c, x, y, z, leaves, split = false) {
   const [u, v] = c.P(x, y, z);
   for (const [dx, dy] of leaves) line(c.img, u, v+1, u+dx, v-dy, FOLIAGE[2]);
   for (const [i, [dx, dy, rx, ry]] of leaves.entries()) {
@@ -611,6 +624,139 @@ for (const rotated of [false, true]) {
 }
 
 const WEAVE = [BRICK[1], BRICK[2], BRICK[3], BRASS[3], CREAM[2]];
+sprite('cafe/nook', 5.8, 4.4, 4, (c) => {
+  box(c, 0, 0, 5.8, 4.4, 0, 4, OAK);
+  for (let row = 1; row < 11; row++) {
+    const y = row*0.4;
+    edge3(c, [0, y, 4], [5.8, y, 4], OAK[2]);
+    for (let x = 0.85+(row%3)*0.57; x < 5.8; x += 2.3) {
+      edge3(c, [x, y-0.4, 4], [x, y, 4], OAK[2]);
+    }
+  }
+  edge3(c, [0, 4.4, 2], [5.8, 4.4, 2], WALNUT[2]);
+  edge3(c, [5.8, 0, 2], [5.8, 4.4, 2], WALNUT[1]);
+  plane(c, 0.4, 0.4, 5, 3.6, 4, WEAVE[0]);
+  plane(c, 0.51, 0.51, 4.78, 3.38, 4, WEAVE[3]);
+  plane(c, 0.62, 0.62, 4.56, 3.16, 4, WEAVE[1]);
+  const random = seeded(571);
+  for (let i = 0; i < 360; i++) {
+    const x = 0.7+random()*4.36, y = 0.7+random()*3;
+    dot(c, [x, y, 4], mix(WEAVE[1], WEAVE[i % 2 ? 2 : 0], 0.44));
+  }
+});
+
+for (const eastBack of [false, true]) {
+  furniture(eastBack ? 'boothR' : 'boothL', 0.6, 1.9, 24, (c) => {
+    box(c, 0, 0, 0.6, 1.9, 0, 7, OAK);
+    const plinth = elevation(c, 'e', 0.6);
+    plinth.edge(0.1, 2, 1.8, 2, WALNUT[1]);
+    const cushion = (x, end, y, front, z, top) => box(c,
+      eastBack ? 0.6-end : x, y, eastBack ? 0.6-x : end, front, z, top, LEATHER);
+    for (const y of [0.04, 0.98]) cushion(0.13, 0.6, y, y+0.88, 7, 11);
+    cushion(0, 0.18, 0, 1.9, 7, 24);
+    const back = elevation(c, 'e', eastBack ? 0.6 : 0.18);
+    back.band(0.1, 1.8, 12, 22, LEATHER[eastBack ? 1 : 2]);
+    back.edge(0.1, 22, 1.8, 22, LEATHER[3]);
+    for (const y of eastBack ? [0.1, 1.8] : [0.48, 0.95, 1.42]) {
+      back.edge(y, 12, y, 22, LEATHER[0]);
+    }
+  });
+}
+
+furniture('boothTable', 0.9, 1.2, 24, (c) => {
+  box(c, 0.16, 0.3, 0.74, 0.9, 0, 2, IRON);
+  box(c, 0.36, 0.49, 0.54, 0.71, 2, 12, IRON);
+  box(c, 0, 0, 0.9, 1.2, 12, 14, OAK);
+  edge3(c, [0.13, 1.2, 13], [0.8, 1.2, 13], OAK[4]);
+  box(c, 0.49, 0.28, 0.77, 0.58, 14, 17, WALNUT);
+  box(c, 0.53, 0.31, 0.71, 0.5, 16, 19, CREAM);
+  vessel(c, 0.28, 0.76, 14, 2, 4, GLASS, GLASS[0], 1);
+  edge3(c, [0.28, 0.76, 18], [0.2, 0.76, 22], FOLIAGE[3]);
+  dot(c, [0.2, 0.76, 22], BRICK[4]);
+});
+
+furniture('planter', 0.5, 4, 27, (c) => {
+  box(c, 0, 0, 0.5, 4, 0, 14, OAK);
+  plane(c, 0.07, 0.08, 0.36, 3.84, 14, SOIL[1]);
+  const side = elevation(c, 'e', 0.5);
+  for (const z of [3, 7, 11]) side.edge(0, z, 4, z, WALNUT[2]);
+  for (const y of [0.38, 0.95, 1.5, 2.05, 2.6, 3.1, 3.65]) {
+    foliage(c, 0.25, y, 14, [[-3, 6, 4, 3], [1, 9, 3, 3], [4, 4, 4, 3], [-2, 3, 3, 2]]);
+  }
+  for (const y of [0.68, 1.68, 2.82, 3.6]) {
+    side.edge(y, 14, y+0.13, 5, FOLIAGE[2]);
+    for (const [dy, z] of [[0.05, 12], [0.01, 9], [0.13, 6]]) {
+      const [u, v] = c.P(0.5, y+dy, z);
+      ellipse(c.img, u, v, 2, 2, FOLIAGE[3]);
+      px(c.img, u-1, v-1, FOLIAGE[5]);
+    }
+  }
+});
+
+furniture('retailShelf', 0.55, 3, 46, (c) => {
+  box(c, 0, 0, 0.1, 3, 0, 44, WALNUT);
+  for (const z of [3, 16, 29]) {
+    box(c, 0, 0, 0.55, 3, z-2, z, OAK);
+    for (const [i, y] of [0.26, 0.7, 1.14, 1.58, 2.02, 2.46].entries()) {
+      if (z === 16 && i >= 2) {
+        vessel(c, 0.29, y+0.1, z, 2, 3, CERAMIC, CERAMIC[0], 0);
+        vessel(c, 0.29, y+0.1, z+3, 2, 3, CERAMIC, CERAMIC[0], 0);
+        dot(c, [0.46, y+0.1, z+4], CERAMIC[2]);
+      } else {
+        const ramp = [OAK, BRICK, GREEN][(i+z)%3], top = z+7+i%2;
+        box(c, 0.18, y, 0.43, y+0.29, z, top-1, ramp);
+        box(c, 0.22, y+0.03, 0.39, y+0.26, top-1, top, ramp);
+        elevation(c, 'e', 0.43).band(y+0.05, y+0.23, z+2, z+5, CREAM[2]);
+      }
+    }
+  }
+  box(c, 0, 0, 0.55, 0.11, 0, 44, OAK);
+  box(c, 0, 2.89, 0.55, 3, 0, 44, OAK);
+  box(c, 0, 0, 0.55, 3, 38, 46, OAK);
+  const sign = elevation(c, 'e', 0.55);
+  sign.band(0.74, 2.26, 39, 45, WALNUT[1]);
+  const beans = [[3,5,3,5,3], chalk.e, chalk.a, [5,7,7,7,5], chalk.s];
+  for (const [i, letter] of beans.entries()) {
+    for (const [row, bits] of letter.entries()) {
+      for (let col = 0; col < 3; col++) if (bits & (1 << col)) {
+        dot(c, [0.55, 2.1-(i*4+col)/16, 44-row], CREAM[3]);
+      }
+    }
+  }
+});
+
+furniture('coatRack', 0.6, 0.6, 45, (c) => {
+  vessel(c, 0.3, 0.3, 0, 6, 2, IRON, IRON[3], 0);
+  box(c, 0.25, 0.25, 0.35, 0.35, 2, 42, IRON);
+  const [u, v] = c.P(0.3, 0.3, 41);
+  line(c.img, u-6, v-1, u+6, v-1, IRON[3]);
+  dot(c, [0.3, 0.3, 44], BRASS[3]);
+  polygon(c.img, [[u-4,v], [u-9,v+5], [u-8,v+18], [u-6,v+18], [u-6,v+23],
+    [u+1,v+24], [u+1,v+6]], WALNUT[2]);
+  line(c.img, u-6, v+6, u-6, v+17, WALNUT[3]);
+  line(c.img, u-4, v+2, u-2, v+8, OAK[3]);
+  line(c.img, u-1, v+7, u-1, v+22, WALNUT[1]);
+  for (const y of [10, 14, 18]) px(c.img, u-2, v+y, BRASS[2]);
+  polygon(c.img, [[u+2,v], [u+6,v+1], [u+6,v+17], [u+3,v+16]], BRICK[3]);
+  for (const y of [4, 8, 12, 15]) line(c.img, u+3, v+y, u+6, v+y+1, CREAM[2]);
+  vessel(c, 0.44, 0.29, 0, 3, 8, BRASS, IRON[1], 1);
+  edge3(c, [0.44, 0.29, 7], [0.52, 0.29, 18], GREEN[3]);
+  edge3(c, [0.52, 0.29, 16], [0.52, 0.29, 21], IRON[2]);
+  edge3(c, [0.52, 0.29, 21], [0.59, 0.29, 20], BRASS[3]);
+});
+
+furniture('armchair', 0.9, 0.8, 18, (c) => {
+  legs(c, 0.9, 0.8, 4);
+  box(c, 0, 0.06, 0.9, 0.8, 3, 7, FABRIC_TEAL);
+  box(c, 0.04, 0, 0.86, 0.24, 6, 18, FABRIC_TEAL);
+  box(c, 0.16, 0.24, 0.74, 0.76, 7, 9, FABRIC_TEAL);
+  for (const x of [0, 0.74]) {
+    box(c, x, 0, x+0.16, 0.33, 10, 17, FABRIC_TEAL);
+    box(c, x, 0.19, x+0.16, 0.77, 7, 12, FABRIC_TEAL);
+  }
+  edge3(c, [0.18, 0.76, 9], [0.72, 0.76, 9], FABRIC_TEAL[2]);
+});
+
 function rug(c, w, d, round, runner) {
   const [x, y] = c.P(w/2, d/2, 0);
   if (round) {

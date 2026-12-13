@@ -25,6 +25,7 @@ const shell = [
   [['in/cafe/floor', 680], ['in/cafe/wallW', 280]],
   [['in/cafe/wallN', 480], ['in/cafe/sillE', 300], ['in/cafe/stairs', 170]],
   [['in/cafe/sillS', 400], ['in/cafe/backBar', 216], ['in/cafe/counter', 216], ['in/cafe/washBar', 126]],
+  [['in/cafe/nook', 344, 2], ['in/f/boothL', 156, 2], ['in/f/boothR', 156, 2], ['in/f/boothTable', 156, 2], ['in/f/armchair', 132, 2]],
 ];
 const small = [...names.keys()].filter((name) => !shell.flat().some(([large]) => large === name));
 const rows = [...shell];
