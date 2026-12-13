@@ -48,23 +48,23 @@ function poly(g: C2, p: V3[], fill: string, lit = true, ox = 0, oy = 0) {
   g.fill();
 }
 /** An axis-aligned box: top, south and east faces (the ones the camera sees). */
-function box(g: C2, x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, c: string, top = c) {
+export function box(g: C2, x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, c: string, top = c) {
   poly(g, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], c);
   poly(g, [[x1, y1, z0], [x1, y0, z0], [x1, y0, z1], [x1, y1, z1]], c);
   poly(g, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], top);
 }
 /** A quad flat on a south (`s`) or east (`e`) wall plane: u along the wall, z up. */
-function onWall(g: C2, face: 's' | 'e', at: number, u0: number, u1: number, z0: number, z1: number, c: string, lit = true) {
+export function onWall(g: C2, face: 's' | 'e', at: number, u0: number, u1: number, z0: number, z1: number, c: string, lit = true) {
   const P = (u: number, z: number): V3 => (face === 's' ? [u, at, z] : [at, u, z]);
   poly(g, [P(u0, z0), P(u1, z0), P(u1, z1), P(u0, z1)], c, lit);
 }
 const hash = (x: number, y: number) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 997;
 
 // ───────── sprites: drawn once into a canvas, outlined, cached by key ─────────
-interface Spr { cv: HTMLCanvasElement; ax: number; ay: number }
+export interface Spr { cv: HTMLCanvasElement; ax: number; ay: number }
 const sprites = new Map<string, Spr>();
 /** Bakes `draw` (local coords, origin = the anchor) into a padded canvas, then rings the silhouette in ink. */
-function bake(key: string, l: number, t: number, w: number, h: number, draw: (g: C2) => void): Spr {
+export function bake(key: string, l: number, t: number, w: number, h: number, draw: (g: C2) => void): Spr {
   const hit = sprites.get(key);
   if (hit) return hit;
   const cv = document.createElement('canvas');
@@ -480,14 +480,14 @@ function propSprite(p: Prop): Spr {
 const TALL = new Set(['tree', 'lamp', 'shelter', 'umbrella', 'statue', 'kiosk', 'streetSign', 'noticeBoard']);
 
 // ───────── the scene ─────────
-interface Item { x0: number; y0: number; x1: number; y1: number; l: number; t: number; r: number; b: number; id: string; draw: (c: C2) => void; tall: boolean; actor?: Actor }
+export interface Item { x0: number; y0: number; x1: number; y1: number; l: number; t: number; r: number; b: number; id: string; draw: (c: C2) => void; tall: boolean; actor?: Actor }
 const fades = new Map<string, number>();
 export interface IsoFrame extends Frame { actors: Actor[]; open: (z: ZoneId) => boolean; look?: Look }
 
 /** Lit overlays to add into the light map (so windows and lamp heads glow through the night multiply): name, left, top. */
 const emit: [string, number, number][] = [];
 /** An item drawn from the iso atlas: `base` plus overlays faded by [suffix-or-name, alpha]. Null if there's no art. */
-function artItem(id: string, base: string, sx: number, sy: number, f: [number, number, number, number], tall: boolean, extra: [string, number][] = []): Item | null {
+export function artItem(id: string, base: string, sx: number, sy: number, f: [number, number, number, number], tall: boolean, extra: [string, number][] = []): Item | null {
   const s = isoSprite(base);
   if (!s) return null;
   const l = Math.round(sx - s.a[0]), t = Math.round(sy - s.a[1]), [w, h] = [s.r[2], s.r[3]];
@@ -512,11 +512,17 @@ function artName(k: string) {
   return isoSprite(`${kind}/${sky.season}`) ? `${kind}/${sky.season}` : kind;
 }
 function spr(c: C2, s: Spr, sx: number, sy: number) { c.drawImage(s.cv, Math.round(sx - s.ax), Math.round(sy - s.ay)); }
-function sprItem(id: string, s: Spr, sx: number, sy: number, f: [number, number, number, number], tall: boolean): Item {
+export function sprItem(id: string, s: Spr, sx: number, sy: number, f: [number, number, number, number], tall: boolean): Item {
   const l = Math.round(sx - s.ax), t = Math.round(sy - s.ay);
   return { x0: f[0], y0: f[1], x1: f[2], y1: f[3], l, t, r: l + s.cv.width, b: t + s.cv.height, id, tall, draw: (c) => c.drawImage(s.cv, l, t) };
 }
 
+/** Someone (or something small) standing at logical (x, y), as a sortable item. */
+export function actorItem(a: Actor): Item {
+  const sx = isoX(a.x, a.y), sy = isoY(a.x, a.y), hw = a.hw ?? 0.3, hd = a.hd ?? 0.3, top = a.h ?? 28;
+  const ext = Math.max(hw, hd) * 2 * HW + 18;
+  return { x0: a.x - hw, y0: a.y - hd, x1: a.x + hw, y1: a.y + hd, l: sx - ext, r: sx + ext, t: sy - top - 6, b: sy + 12, id: '', tall: false, actor: a, draw: (c) => a.draw(c, sx, sy) };
+}
 /** A is behind B: B's footprint lies wholly beyond A's along x or y (with no overlap the other way). */
 function behind(a: Item, b: Item) {
   if (a.x1 <= b.x0 + 1e-3 && !(b.y1 <= a.y0 + 1e-3)) return true;
@@ -525,7 +531,7 @@ function behind(a: Item, b: Item) {
   return a.x0 + a.x1 + a.y0 + a.y1 < b.x0 + b.x1 + b.y0 + b.y1; // overlapping footprints (actors on a prop): by centre depth
 }
 /** Topological painter's order: only items whose screen boxes overlap constrain each other. */
-function depthSort(items: Item[]) {
+export function depthSort(items: Item[]) {
   const n = items.length, before: number[][] = items.map(() => []);
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     const a = items[i], b = items[j];
@@ -591,12 +597,7 @@ export function drawIso(b: C2, f: IsoFrame) {
     if (!vis(it)) return;
     items.push(it);
   });
-  for (const a of f.actors) {
-    const sx = isoX(a.x, a.y), sy = isoY(a.x, a.y), hw = a.hw ?? 0.3, hd = a.hd ?? 0.3, top = a.h ?? 28;
-    const ext = Math.max(hw, hd) * 2 * HW + 18;
-    const it: Item = { x0: a.x - hw, y0: a.y - hd, x1: a.x + hw, y1: a.y + hd, l: sx - ext, r: sx + ext, t: sy - top - 6, b: sy + 12, id: '', tall: false, actor: a, draw: (c) => a.draw(c, sx, sy) };
-    if (vis(it)) items.push(it);
-  }
+  for (const a of f.actors) { const it = actorItem(a); if (vis(it)) items.push(it); }
 
   emit.length = 0;
   const order = depthSort(items);

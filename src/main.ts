@@ -5,7 +5,8 @@ import { SLOTS, WAIT_PATIENCE } from '../shared/sim.ts';
 import { CharacterSpriteRenderer, iconsReady, prop } from './sprites.ts';
 import { EMOTES, type Dir, type ClientMsg, type Held, type ServerMsg, type State, type ZoneId } from '../shared/state.ts';
 import { inRect, move, towards, ZONES } from '../shared/world.ts';
-import { actAt, cafeProps, cupIcon, drawIcon, drawPlaced, drawStains, furnitureProps } from './cafeView.ts';
+import { actAt, cafeIso, cafeProps, cupIcon, drawIcon, drawPlaced, drawStains, furnitureProps, isoPiece } from './cafeView.ts';
+import { drawRoom, roomBounds } from './town/room.ts';
 import { label, T } from './draw.ts';
 import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
@@ -172,6 +173,10 @@ let sendTimer = 0;
 let fade = 0; // black fade after walking through a door
 /** Which build cells take the piece's top-left corner; recomputed when the state or piece changes. */
 let fit: { s: unknown; key: string; cells: [number, number, boolean][] } = { s: null, key: '', cells: [] };
+let fit_: typeof fit = { s: null, key: '', cells: [] }; // the iso room's build grid (its cells are diamonds)
+/** v3: rooms drawn in iso (src/town/room.ts); the rest are still top-down until their pilots. */
+const ISO_ROOMS = new Set<ZoneId>(['cafe']);
+const isoIn = (z: ZoneId) => z === 'street' || ISO_ROOMS.has(z);
 /** Quarter turns for the piece being placed; R turns it. */
 let rot = 0;
 let build: string | null = null; // furniture kind being bought, 'stored:<kind>' placed from storage, or 'sell' | 'store' | 'move'
@@ -184,7 +189,7 @@ const lens = { x: 0, y: 0, t: 0, on: false }; // street camera (art px), eased
 
 canvas.addEventListener('pointermove', (e) => { mouse.sx = e.clientX; mouse.sy = e.clientY; });
 // outdoors the wheel steps the zoom (whole pixels only, so the art stays crisp); not saved, the Settings slider is
-canvas.addEventListener('wheel', (e) => { if (me.zone === 'street' && e.deltaY) settings.zoom = Math.max(-3, Math.min(2, settings.zoom - Math.sign(e.deltaY))); }, { passive: true });
+canvas.addEventListener('wheel', (e) => { if (isoIn(me.zone) && e.deltaY) settings.zoom = Math.max(-3, Math.min(2, settings.zoom - Math.sign(e.deltaY))); }, { passive: true });
 canvas.addEventListener('pointerdown', (e) => {
   mouse.sx = e.clientX; mouse.sy = e.clientY;
   toWorld();
@@ -225,7 +230,7 @@ function update(dt: number) {
   const k = (b: Parameters<typeof held>[1]) => held(keys, b);
   let dx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0);
   let dy = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);
-  if (me.zone === 'street') [dx, dy] = [dx + dy, dy - dx]; // outdoors the keys move along the screen; the grid runs diagonally under it
+  if (isoIn(me.zone)) [dx, dy] = [dx + dy, dy - dx]; // outdoors the keys move along the screen; the grid runs diagonally under it
   if (dx || dy || goal?.zone !== me.zone || pauseOpen()) goal = null;
   else if (Math.hypot(goal.x - me.x, goal.y - me.y) < 0.15) goal = null;
   else { dx = goal.x - me.x; dy = goal.y - me.y; }
@@ -241,7 +246,7 @@ function update(dt: number) {
     const step = Math.min(SPEED * dt, goal ? n : Infinity); // don't overshoot a clicked spot
     dx = (dx / n) * step;
     dy = (dy / n) * step;
-    me.dir = me.zone === 'street' ? isoFacing(dx, dy, me.dir) : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
+    me.dir = isoIn(me.zone) ? isoFacing(dx, dy, me.dir) : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
     const zone = ZONES[me.zone];
     const from = { x: me.x, y: me.y };
     Object.assign(me, move(zone, solids(S!, me.zone), me.x, me.y, dx, dy));
@@ -406,6 +411,66 @@ function street(t: number, dpr: number) {
   toWorld();
 }
 
+// ───────── v3 interiors: rooms in iso, same buffer and whole-pixel zoom as the street ─────────
+function room(t: number, dpr: number) {
+  const s = S!, z = Math.max(1, Math.round(canvas.width / 480) + settings.zoom);
+  const vw = Math.ceil(canvas.width / z), vh = Math.ceil(canvas.height / z);
+  if (sbuf.width !== vw || sbuf.height !== vh) Object.assign(sbuf, { width: vw, height: vh });
+  // keep the room clear of the Orders panel: centre it in the space to its right
+  const ord = $('orders'), want = ord.offsetParent ? ord.getBoundingClientRect().right + 6 : 0;
+  inset = a11y.calm || Math.abs(want - inset) < 1 ? want : inset + (want - inset) * 0.15;
+  const ix = (inset * dpr) / z, B = roomBounds(me.zone);
+  const fit = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  const gx = fit(isoX(me.x, me.y) - (vw + ix) / 2, B.l - ix, B.r - vw), gy = fit(isoY(me.x, me.y, 24) - vh / 2, B.t, B.b - vh);
+  const dt = Math.min(0.1, t - lens.t), k = a11y.calm ? 1 : 1 - Math.exp(-dt * 6);
+  if (!lens.on) Object.assign(lens, { x: gx, y: gy, on: true });
+  else lens.x += (gx - lens.x) * k, lens.y += (gy - lens.y) * k;
+  lens.t = t;
+  const scene = cafeIso(s, t), tags: [string, number, number, string][] = [];
+  const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
+  for (const [id, r] of remotes) if (r.zone === me.zone && s.players[id]?.online) people.push({ id, ...r });
+  for (const p of people) {
+    const pl = s.players[p.id];
+    if (!pl) continue;
+    scene.actors.push({ x: p.x, y: p.y, me: p.id === myId, player: true, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, pl.look, p.dir, t, p.moving, { role: 'player', held: pl.held, iso: true, act: !p.moving ? actAt(s, p.x, p.y) : null, ...sitOpts(pl, p.moving) }) });
+    tags.push([pl.name, isoX(p.x, p.y), isoY(p.x, p.y, 44), p.id]);
+  }
+  const cam = { x: Math.round(lens.x), y: Math.round(lens.y) };
+  const ghostIt = build && !PICK.includes(build) && mouse.sx >= 0 && !FURNITURE[kindOf(build)].anchor ? isoPiece({ kind: kindOf(build), ...ghost(kindOf(build)), rot }) : null;
+  drawRoom(sb, { cam, w: vw, h: vh, ...scene });
+  if (ghostIt) { sb.globalAlpha = 0.6; ghostIt.draw(sb); sb.globalAlpha = 1; }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sbuf, 0, 0, vw * z, vh * z);
+  ctx.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z);
+  const diamond = (x: number, y: number, w: number, h: number) => {
+    ctx.beginPath(); ctx.moveTo(isoX(x, y), isoY(x, y)); ctx.lineTo(isoX(x + w, y), isoY(x + w, y)); ctx.lineTo(isoX(x + w, y + h), isoY(x + w, y + h)); ctx.lineTo(isoX(x, y + h), isoY(x, y + h)); ctx.closePath();
+  };
+  if (build && !PICK.includes(build) && !FURNITURE[kindOf(build)].anchor) { // build grid on the floor, each cell tinted by whether the piece fits there
+    const kind = kindOf(build), key = `${kind}/${me.zone}/${rot}`, r = ZONES[me.zone].walk;
+    if (fit_.s !== s || fit_.key !== key) {
+      fit_ = { s, key, cells: [] };
+      for (let y = Math.ceil(r.y * 2) / 2; y < r.y + r.h; y += 0.5) for (let x = Math.ceil(r.x * 2) / 2; x < r.x + r.w; x += 0.5) fit_.cells.push([x, y, canPlace(s, kind, x, y, me.zone, rot)]);
+    }
+    for (const [x, y, ok] of fit_.cells) { ctx.fillStyle = ok ? 'rgba(110,190,120,.22)' : 'rgba(200,85,61,.2)'; diamond(x, y, 0.5, 0.5); ctx.fill(); }
+    const g = ghost(kind), d = furnRect({ kind, ...g, rot });
+    ctx.fillStyle = canPlace(s, kind, g.x, g.y, me.zone, rot) ? 'rgba(79,122,90,.45)' : 'rgba(200,85,61,.5)';
+    diamond(g.x, g.y, d.w, d.h); ctx.fill();
+  }
+  scene.over(ctx);
+  for (const [name, x, y, id] of tags) { label(ctx, name, x, y); emoteBubble(ctx, id, x, y - 12); }
+  if (helpOpen()) {
+    const spots = [...STATIONS.filter((st) => hasStation(s, st.kind)), { r: REGISTER, name: 'Register' }, { r: PICKUP, name: 'Pickup' }, { r: TABLET, name: 'Tablet' }, { r: BOOK, name: 'Recipe book' }];
+    spots.forEach(({ r, name }, i) => label(ctx, name, isoX(r.x + r.w / 2, r.y + r.h / 2), isoY(r.x + r.w / 2, r.y + r.h / 2, 40 + (i % 2) * 11), '#ffd98a'));
+  }
+  Object.assign(view, { cx: cam.x, cy: cam.y, zoom: z / dpr, iso: true });
+  toWorld();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const night = Math.max(0, Math.cos((hourNow() / 24) * Math.PI * 2)) * 0.14;
+  if (night > 0.01) { ctx.fillStyle = `rgba(24,28,70,${night})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+}
+
 function render(t: number) {
   if (!S) return;
   const dpr = devicePixelRatio || 1;
@@ -415,6 +480,7 @@ function render(t: number) {
     canvas.height = Math.round(ch * dpr);
   }
   if (me.zone === 'street') { street(t, dpr); return overlays(); }
+  if (ISO_ROOMS.has(me.zone)) { room(t, dpr); return overlays(); }
   lens.on = false;
   view.iso = false;
   const zone = ZONES[me.zone];

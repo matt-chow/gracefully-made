@@ -1,11 +1,16 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
-import { BACK, BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
+import { BACK, BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET, WALL_BAND } from '../shared/cafe.ts';
 import { cleanerRole, offDuty } from '../shared/workers.ts';
-import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
+import { randomLook, type Dir, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
+import { FIXTURES } from '../shared/world.ts';
+import { isoFacing } from '../shared/townMap.ts';
+import { isoX, isoY, type Item } from './town/iso.ts';
+import { block, group, piece, shell } from './town/room.ts';
+import type { Actor } from './town/render.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
 import { a11y } from './a11y.ts';
-import { band, CharacterSpriteRenderer, env, icon, iconFor, iconsReady, prop, slab, type Act } from './sprites.ts';
+import { band, CharacterSpriteRenderer, env, icon, iconFor, iconsReady, isoSprite, prop, slab, type Act } from './sprites.ts';
 
 /** A player standing at a station that's running works it with their hands. */
 export const actAt = (s: State, x: number, y: number): Act | null =>
@@ -303,3 +308,98 @@ function bubble(c: Ctx, x: number, y: number, drink: string | null, n = 0) {
     c.fillText('…', x, y - 13);
   }
 }
+
+// ───────── v3: the café in iso (src/town/room.ts) ─────────
+/** Block heights (art px) and colours for pieces whose iso art isn't in the atlas yet. */
+const BLOCK: Record<string, [number, string]> = {
+  table: [14, '#6d4529'], plant: [26, '#4f7f3a'], lamp: [44, '#e8c46a'], floorLamp: [44, '#e8c46a'], shelf: [40, '#6d4529'], sofa: [16, '#7a4a6a'],
+  coffeeTable: [9, '#6d4529'], monstera: [30, '#3f7a3a'], fiddleFig: [40, '#4f7f3a'], plantStand: [20, '#6d4529'], armchair: [18, '#2f5d46'],
+  chair: [12, '#4a2f20'], crate: [14, '#a67c52'], bin: [16, '#3d4a44'],
+};
+const blockOf = (k: string): [number, string] => BLOCK[k] ?? [16, '#8a6a4a'];
+/** Station machines (art px tall above the counter top) and colours, until their art lands. */
+const MACHINE: Record<string, [number, string]> = {
+  cups: [12, '#f4ead5'], grinder: [14, '#3d4a44'], espresso: [16, '#b7bcc4'], steamer: [12, '#b7bcc4'], kettle: [8, '#b87333'],
+  fridge: [16, '#cfd6da'], syrup: [12, '#8b3a2b'], sink: [4, '#9fb4c0'], dishReturn: [10, '#8aa0aa'], trash: [16, '#3d4a44'],
+};
+const ISO_CH = 18; // counter top, art px
+/** Top-down facing (0 down, 1 left, 2 right, 3 up) as a step, turned to the diagonal iso facing. */
+const isoDir = (d: Dir) => { const [dx, dy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][d]; return isoFacing(dx, dy); };
+
+export function cafeIso(s: State, t: number) {
+  const { back, front } = shell('cafe', { floor: '#9a6844', wall: '#e8d9bb', trim: '#2f5d46' });
+  const items: Item[] = [...front], actors: Actor[] = [];
+  // the bar: back counter runs with their machines on top
+  const bar: Item[] = BACK.map((r, i) => piece(`bar${i}`, i ? 'in/cafe/washBar' : 'in/cafe/backBar', r, ISO_CH, '#6b4a33'));
+  const onBar = (r: { x: number; y: number }) => BACK.some((b) => r.x >= b.x && r.x < b.x + b.w && r.y < 2);
+  for (const st of STATIONS) if (hasStation(s, st.kind) && onBar(st.r)) { const [h, c] = MACHINE[st.kind]; bar.push(piece(`st:${st.kind}`, `in/cafe/st/${st.kind}`, st.r, h, c, ISO_CH)); }
+  items.push(group('bar', [1, 1, 17.2, 1.9], bar));
+  STATIONS.filter((st) => st.kind === 'trash').forEach((st, i) => items.push(piece(`bin${i}`, 'in/cafe/st/trash', st.r, ...blockOf('bin'))));
+  items.push(group('counter', [COUNTER.x, COUNTER.y, COUNTER.x + COUNTER.w, COUNTER.y + COUNTER.h], [
+    piece('counter', 'in/cafe/counter', COUNTER, ISO_CH, '#2f5d46'),
+    ...(isoSprite('in/cafe/counter') ? [] : [piece('register', '', REGISTER, 10, '#3d4a44', ISO_CH), piece('tablet', '', TABLET, 3, '#2a3040', ISO_CH), piece('book', '', BOOK, 4, '#8b3a2b', ISO_CH),
+      block('pickup', [PICKUP.x + 0.2, PICKUP.y + 0.2, PICKUP.x + PICKUP.w - 0.2, PICKUP.y + PICKUP.h - 0.1], ISO_CH, ISO_CH + 1, '#4f7a5a')]),
+  ]));
+  // built-ins and placed furniture; rugs and wall pieces lie in the back layer
+  for (const [i, f] of FIXTURES.cafe.entries()) if (!f.flat) items.push(piece(`fx${i}`, `in/f/${f.k}`, f, ...blockOf(f.k), 0));
+  const tops = s.furniture.filter((f) => f.zone === 'cafe' && surface(f.kind)).map(furnRect);
+  for (const f of s.furniture.filter((f) => f.zone === 'cafe')) {
+    const d = FURNITURE[f.kind], r = furnRect(f), art = `in/f/${f.kind}${(f.rot ?? 0) % 2 ? "/r" : ""}`;
+    if (d.floor) back.push(isoPiece(f, `f${f.id}`));
+    else if (d.anchor === 'wall') back.push(piece(`f${f.id}`, art, [r.x, 0.9, r.x + r.w, 1], 14, '#c9a77a', 24 + (WALL_BAND.bottom - r.y - r.h) * 16));
+    else if (d.anchor === 'table') {
+      const host = tops.find((o) => r.x >= o.x && r.x < o.x + o.w && r.y >= o.y && r.y < o.y + o.h);
+      const y1 = host ? host.y + host.h : r.y + r.h; // sorts just in front of its table
+      items.push(piece(`f${f.id}`, art, [r.x, y1 - 0.02, r.x + r.w, y1], 8, '#4f7f3a', 14));
+    } else items.push(isoPiece(f, `f${f.id}`));
+  }
+  for (const seat of seats(s)) if (!seat.key.startsWith('nook:')) items.push(piece(`ch:${seat.key}`, 'in/f/chair', [seat.x - 0.25, seat.y - 0.25, seat.x + 0.25, seat.y + 0.25], ...blockOf('chair')));
+  for (const b of s.boxes) items.push(piece(`box${b.id}`, 'in/cafe/crate', [b.x - 0.3, b.y - 0.3, b.x + 0.3, b.y + 0.3], ...blockOf('crate')));
+
+  // people: staff on duty and guests, gliding between server steps
+  const live = new Set([...s.workers, ...s.guests].map((e) => e.id));
+  for (const id of glide.keys()) if (!live.has(id)) glide.delete(id);
+  const tags: ((c: Ctx) => void)[] = [];
+  for (const w of s.workers.filter((w) => !offDuty(s, w))) {
+    const to = w.path[0], p = smooth(w, t), dir = to ? isoFacing(to.x - w.x, to.y - w.y) : isoDir(w.y < 4 ? 3 : 0);
+    const job = w.todo[0], busy = !to && !p.moving && !!job && w.t > 0 && job.k !== 'idle';
+    actors.push({ x: p.x, y: p.y, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, lookFor(w.seed), dir, t + w.id, !!to || p.moving, { iso: true, role: w.kind === 'barista' ? 'barista' : 'cleaner', held: w.held, act: busy ? (w.kind === 'barista' ? 'craft' : 'clean') : null }) });
+    const sx = isoX(p.x, p.y), sy = isoY(p.x, p.y);
+    tags.push((c) => job && job.secs > 0 && w.t > 0 && job.k !== 'idle' ? ring(c, sx, sy - 56, w.t / job.secs, JOB_ICON[job.k === 'carry' ? (job.part ?? 'carry') : job.k] ?? 'cups')
+      : label(c, w.kind === 'barista' ? 'Barista' : { dishes: 'Dishwasher', floors: 'Janitor', both: 'Cleaner' }[cleanerRole(s, w)], sx, sy - 44, '#e9dcc0'));
+  }
+  const waiting = s.guests.filter((g) => g.st === 'wait');
+  for (const g of s.guests) {
+    const to = g.path[0], p = smooth(g, t), moving = !!to || p.moving;
+    const dir = to ? isoFacing(to.x - g.x, to.y - g.y) : isoDir(g.seat && g.st === 'drink' ? (seatFacing(s, g.seat) ?? 0) : 3);
+    const sipping = g.st === 'drink' && !moving, holding = sipping || (g.togo && g.st === 'leave');
+    actors.push({ x: p.x, y: p.y, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy, lookFor(g.seed), dir, t + g.id, moving, { iso: true, role: 'visitor', seed: g.seed, sit: sipping && !!g.seat, act: 'drink', held: holding && g.drink ? { k: 'cup', parts: DRINKS[g.drink].parts } : null, persona: persona(g.seed) }) });
+    const sx = isoX(p.x, p.y), sy = isoY(p.x, p.y);
+    if (g.st === 'wait') tags.push((c) => bubble(c, sx, sy - 44, g.drink!, waiting.indexOf(g) + 1));
+    if (g.st === 'queue' && !moving && g.x < 3 && g.y < 5.7) tags.push((c) => bubble(c, sx, sy - 44, null));
+  }
+
+  /** Drawn over the scene at screen resolution: cups, mugs, steam, timers, bubbles and tags. */
+  const over = (c: Ctx) => {
+    for (const st of STATIONS) {
+      if (!hasStation(s, st.kind)) continue;
+      const k = st.kind, x = st.r.x + st.r.w / 2, y = st.r.y + st.r.h / 2, base = onBar(st.r) ? ISO_CH : 0, top = base + MACHINE[k][0];
+      const sx = isoX(x, y), sy = isoY(x, y, base), q = s.st[k];
+      if (q.cup) drawCup(c, sx - 8, sy, q.cup);
+      if (k === 'sink') for (let i = 0; i < Math.min(q.n, 6); i++) mug(c, sx - 8 + (i % 3) * 8, sy - Math.floor(i / 3) * 5);
+      if (q.t > 0) k === 'sink' ? bubbles(c, sx, sy - 6, t) : steam(c, sx, isoY(x, y, top + 4), t);
+      timer(c, q, sx, isoY(x, y, top), t, k);
+    }
+    for (const cup of s.counter) {
+      const [x, y, z] = cup.y === undefined ? [cup.x, COUNTER.y + 0.45, ISO_CH] : [cup.x, cup.y + 0.45, ISO_CH];
+      drawCup(c, isoX(x, y), isoY(x, y, z), cup.parts);
+    }
+    for (const m of s.mugs) mug(c, isoX(m.x, m.y), isoY(m.x, m.y, 14));
+    for (const b of s.boxes) label(c, b.item, isoX(b.x, b.y), isoY(b.x, b.y, 30));
+    for (const d of tags) d(c);
+  };
+  return { back, items, actors, over };
+}
+/** A placed (or ghost) piece standing on the floor, in iso. */
+export const isoPiece = (f: { kind: string; x: number; y: number; rot?: number }, id = 'ghost') =>
+  piece(id, `in/f/${f.kind}${(f.rot ?? 0) % 2 ? '/r' : ''}`, furnRect(f), ...(FURNITURE[f.kind].floor ? [1, '#a8453a'] as [number, string] : blockOf(f.kind)));
