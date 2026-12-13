@@ -4,7 +4,7 @@ import { COUNTER } from '../shared/cafe.ts';
 import { NOOK, ZONES } from '../shared/world.ts';
 import { box, ink, INK, planks, rr, T, type Ctx } from './draw.ts';
 import { env, envFill } from './sprites.ts';
-import { floorTile, fixtureProps, zoneGround, zoneProps } from './zones.ts';
+import { doorways, floorTile, fixtureProps, zoneGround, zoneProps } from './zones.ts';
 
 
 export interface Drawable { y: number; draw: () => void }
@@ -47,9 +47,10 @@ function cafe(c: Ctx, _s: State, _t: number) {
   nook(c);
   // back wall: oak wainscot and cream plaster, dressed with the menu board, jar shelves, pictures and sconces
   if (!envFill(c, 'backWall', 0, T - WALL, W, WALL)) { c.fillStyle = '#a9503a'; c.fillRect(0, T - WALL, W, WALL); }
-  for (const [k, x, y] of [['menuBoard', 6.2, -0.75], ['shelfJars', 12.4, -0.6], ['frame/0', 16.6, -1.1], ['frame/1', 17.8, -0.8], ['sconce', 10.6, -1], ['sconce', 18.9, -1], ['sconce', 22.4, -1]] as const) env(c, k, x * T, y * T);
+  for (const [k, x, y] of [['menuBoard', 6.2, -0.75], ['shelfJars', 12.4, -0.6], ['frame/0', 16.6, -1.1], ['frame/1', 17.8, -0.8], ['sconce', 10.6, -1], ['sconce', 18.5, -1], ['sconce', 22.4, -1]] as const) env(c, k, x * T, y * T);
   // side walls are seen from above as their top caps, down to the front wall
   for (const x of [0, W - T]) if (!envFill(c, 'wallTop', x, T - WALL, T, H + WALL - T)) { c.fillStyle = '#3b2a22'; c.fillRect(x, T - WALL, T, H + WALL - T); }
+  doorways(c, 'cafe', _t); // stairs up to the staff room, and the side door
 }
 
 /** The step-up corner nook: a raised wooden platform with a lip you can see, a rug and plants hanging over it. */

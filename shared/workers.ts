@@ -2,6 +2,7 @@
 // They never compete with players for station timers: a barista's drink is "made" by visiting the stations.
 import { ADDONS, addonAt, DRINKS, FURNITURE, furnRect, QUEUE, serve, STATIONS, takeOrder } from './cafe.ts';
 import type { Guest, Job, State, Supply, Worker } from './state.ts';
+import { STAIRS } from './world.ts';
 
 const SPEED = 1.6;
 const at = (kind: string) => { const r = STATIONS.find((s) => s.kind === kind)!.r; return { x: r.x + r.w / 2, y: 2.35 }; };
@@ -47,10 +48,15 @@ export function stepWorkers(s: State, dt: number) {
   }
 }
 
+/** The foot of the café's stairs. Staff on a break walk here and go up to the staff room. */
+const UPSTAIRS = { x: STAIRS[0].x, y: 2.4 };
+/** On a break and gone up the stairs: drawn in the staff room instead of the café. */
+export const offDuty = (s: State, w: Worker) => s.resting.includes(w.kind) && !w.path.length && Math.hypot(UPSTAIRS.x - w.x, UPSTAIRS.y - w.y) < 0.1;
+
 function plan(s: State, w: Worker) {
-  const spot = home(s, w);
+  const spot = s.resting.includes(w.kind) ? UPSTAIRS : home(s, w); // a job already started is finished first
   const idle = (): Job[] => (Math.hypot(spot.x - w.x, spot.y - w.y) > 0.1 ? [{ k: 'idle', ...spot, secs: 0 }] : []);
-  if (s.resting.includes(w.kind)) return void (w.todo = idle()); // a job already started is finished first
+  if (s.resting.includes(w.kind)) return void (w.todo = idle());
   if (w.kind === 'barista') {
     const front = s.guests.find((g) => g.st === 'queue' && !g.path.length && Math.hypot(g.x - QUEUE(0).x, g.y - QUEUE(0).y) < 0.15);
     const busy = s.workers.some((o) => o !== w && o.todo.some((j) => j.k === 'order'));

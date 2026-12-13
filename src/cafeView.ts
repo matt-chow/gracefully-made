@@ -1,6 +1,6 @@
 // Café interior entities: stations, counter, furniture, guests, held items and timers.
 import { BACK, BOOK, COUNTER, DRINKS, drinkFor, FURNITURE, furnRect, hasStation, surface, persona, PICKUP, REGISTER, seats, STATIONS, TABLET } from '../shared/cafe.ts';
-import { cleanerRole } from '../shared/workers.ts';
+import { cleanerRole, offDuty } from '../shared/workers.ts';
 import { randomLook, type Held, type Look, type State, type Station, type ZoneId } from '../shared/state.ts';
 import { box, ink, INK, label, rr, T, type Ctx } from './draw.ts';
 import { rng, type Drawable } from './scene.ts';
@@ -61,7 +61,7 @@ export function cafeProps(c: Ctx, s: State, t: number): Drawable[] {
   for (const b of s.boxes) out.push({ y: b.y, draw: () => crate(c, b.x * T, b.y * T, b.item) });
   const live = new Set([...s.workers, ...s.guests].map((e) => e.id));
   for (const id of glide.keys()) if (!live.has(id)) glide.delete(id);
-  for (const w of s.workers) {
+  for (const w of s.workers.filter((w) => !offDuty(s, w))) {
     const to = w.path[0], p = smooth(w, t);
     const dir = to ? (Math.abs(to.x - w.x) > Math.abs(to.y - w.y) ? (to.x < w.x ? 1 : 2) : to.y < w.y ? 3 : 0) : w.y < 4 ? 3 : 0;
     out.push({ y: p.y, draw: () => {

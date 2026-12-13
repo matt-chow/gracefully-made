@@ -3,7 +3,8 @@ import { COUNTER, drinkFor, furnRect, solids, PICKUP, PICKUP_SPOT, QUEUE, REGIST
 import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { canPlace, tidyFurniture } from '../shared/shop.ts';
 import { ADDONS, attraction, BACK_SPOTS, BOOK_LABEL, DRINKS, hotkey } from '../shared/cafe.ts';
-import { blocked, inRect, R, THEMED, walkPath, ZONES } from '../shared/world.ts';
+import { blocked, inRect, R, SIDE_DOOR, THEMED, walkPath, ZONES } from '../shared/world.ts';
+import { offDuty } from '../shared/workers.ts';
 import { steps } from '../src/book.ts';
 import { cleanLook, cleanName, loadState, newState, type State } from '../shared/state.ts';
 import { doorOut, DOORS, isoFacing, STRAY_SPOTS } from '../shared/townMap.ts';
@@ -182,6 +183,7 @@ const paused = d.revenue;
 run(d, 60);
 assert.equal(d.revenue, paused, 'resting barista served nobody');
 assert.ok(d.mugs.some((x) => x.id === 998), 'resting cleaner left the mug');
+assert.ok(d.workers.every((w) => offDuty(d, w)), 'staff on a break went up to the staff room');
 act(d, 'p1', { t: 'rest', kind: 'cleaner', on: false }, fx());
 run(d, 60);
 assert.ok(!d.mugs.some((x) => x.id === 998), 'cleaner back at work');
@@ -275,8 +277,8 @@ assert.equal(attraction(z), a0 + THEMED.library.attr);
 assert.ok(canPlace(z, 'plant', 7, 5, 'library'));
 act(z, 'p1', { t: 'place', kind: 'plant', x: 7, y: 5, zone: 'library' }, fx());
 assert.equal(z.furniture.at(-1)?.zone, 'library');
-// rooms don't connect indoors: every room's only door is its street door
-for (const id of Object.keys(ZONES) as (keyof typeof ZONES)[]) if (id !== 'street') assert.deepEqual(ZONES[id].exits.map((e) => e.to), ['street'], `${id} only opens onto the street`);
+// themed rooms don't connect indoors: each one's only door is its street door (the café alone has stairs up)
+for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) assert.deepEqual(ZONES[id].exits.map((e) => e.to), ['street'], `${id} only opens onto the street`);
 for (const id of Object.keys(THEMED) as (keyof typeof THEMED)[]) assert.ok(ZONES[id].exits.some((e) => e.to === 'street') && ZONES.street.exits.some((e) => e.to === id), `${id} street door`);
 // a to-go guest heads straight back out with their drink
 const tg = newState();
@@ -479,9 +481,29 @@ console.log('facade ok');
   assert.ok(towards('cafe', 'gym', 0, 0).y > 14, 'another room: out the front door first');
   assert.ok(towards('library', 'street', 0, 0).y > 14, 'the street is out the front door');
   assert.ok(Math.abs(towards('street', 'gym', 0, 0).x - DOORS.find((d) => d.zone === 'gym')!.x) < 1.5, 'from the street, the room’s own door');
+  const up = ZONES.cafe.exits.find((e) => e.to === 'staff')!.r;
+  assert.deepEqual(towards('cafe', 'storage', 0, 0), { x: up.x + up.w / 2, y: up.y + up.h / 2 }, 'upstairs rooms: by the café stairs');
+  assert.ok(towards('storage', 'gym', 0, 0).x < 6, 'from storage, down the stairs first');
   for (const z of Object.keys(ZONES) as (keyof typeof ZONES)[]) for (const w of Object.keys(ZONES) as (keyof typeof ZONES)[]) assert.ok(Number.isFinite(towards(z, w, 1, 1).x));
 }
 console.log('pointer ok');
+
+{ // the café's side door opens onto its east wall (and back out to the east door); stairs climb café → staff room → storage
+  const side = DOORS.findIndex((d) => d.zone === 'cafe' && d.face === 'e');
+  const inn = ZONES.street.exits[side], out = ZONES.cafe.exits.find((e) => e.r === SIDE_DOOR)!;
+  assert.equal(inn.to, 'cafe');
+  assert.ok(inn.spawn.x > 20 && !blocked(ZONES.cafe, ZONES.cafe.solids, inn.spawn.x, inn.spawn.y), 'side door lands you by the east wall');
+  assert.ok(!inRect(SIDE_DOOR, inn.spawn.x, inn.spawn.y), 'not straight back out');
+  assert.deepEqual(out.spawn, doorOut(DOORS[side]));
+  for (const [a, b] of [['cafe', 'staff'], ['staff', 'storage']] as const) {
+    const e = ZONES[a].exits.find((x) => x.to === b)!, back = ZONES[b].exits.find((x) => x.to === a)!;
+    for (const [z, x] of [[b, e], [a, back]] as const) {
+      assert.ok(!blocked(ZONES[z], ZONES[z].solids, x.spawn.x, x.spawn.y) && !ZONES[z].exits.some((o) => inRect(o.r, x.spawn.x, x.spawn.y)), `${a}⇄${b} lands clear in ${z}`);
+      assert.ok(ZONES[z].exits.every((o) => !ZONES[z].solids.some((r) => inRect(r, o.r.x + o.r.w / 2, o.r.y + o.r.h / 2, R))), `${z}: nothing in front of a way out`);
+    }
+  }
+}
+console.log('side door + stairs ok');
 
 { // room size: the host's pick is clamped to the allowed range; old rooms (no cap) seat 2; a reset keeps it
   const { capOf, CAP_MIN, CAP_MAX } = await import('../shared/sim.ts');

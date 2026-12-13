@@ -1,15 +1,23 @@
 // Room shells and set dressing for every indoor room, plus the themed rooms' rotating regulars.
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
-import { FIXTURES, H as HH, pathLen, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
+import { FIXTURES, H as HH, pathLen, SIDE_DOOR, STAIRS, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
+import { lookFor } from './cafeView.ts';
+import { offDuty } from '../shared/workers.ts';
 import { rng, stringLights, WALL_H, type Drawable } from './scene.ts';
 import { christmas } from './settings.ts';
 import { band, CharacterSpriteRenderer, env, envFill, fillTile, prop, propIn } from './sprites.ts';
 
 const W = WW * T, H = HH * T;
+/** Every indoor room but the café: the themed rooms, and the café's own upper floors. */
+type Room = Exclude<ZoneId, 'street' | 'cafe'>;
+/** The café's upper floors wear its v2 shell (`backWall`, `wallTop`, `frontSill`); themed rooms have their own. */
+const skin = (zone: Room) => (zone in THEMED ? `/${zone}` : '');
 
 interface Theme { floor: (c: Ctx) => string | CanvasPattern; wall: string; top: string; trim: string; wallH: number }
-const THEMES: Record<Themed, Theme> = {
+const CAFE_SHELL: Theme = { floor: (c) => planks(c, '#8a5a3c', '#7e5134'), wall: '#a9503a', top: '#3b2a22', trim: '#2f5d46', wallH: 3.5 };
+const THEMES: Record<Room, Theme> = {
+  staff: CAFE_SHELL, storage: CAFE_SHELL,
   library: { floor: (c) => planks(c, '#5a3a26', '#4e3220'), wall: '#2f4a3a', top: '#1e2a22', trim: '#4a2f20', wallH: 2.8 },
   boardgame: { floor: (c) => planks(c, '#c99a62', '#bd8e57'), wall: '#d9824f', top: '#5a3420', trim: '#8a5a3c', wallH: 2.4 },
   lounge: { floor: () => '#1d2340', wall: '#2a3160', top: '#151a33', trim: '#55e0d0', wallH: 2.6 },
@@ -18,7 +26,10 @@ const THEMES: Record<Themed, Theme> = {
 
 /** v2 wall dressing per room: [sprite, x, y] in tiles, anchored bottom-centre. Stairwells (library x 3.4 & 20.6,
  *  boardgame x 3.4) stay clear. */
-const DRESS: Record<Themed, [string, number, number][]> = {
+const DRESS: Record<Room, [string, number, number][]> = {
+  // café floors: stairwells at x 3.4 (up to storage / down from it) and 20.2 (down to the café) stay clear
+  staff: [['frame/0', 9.2, -1.1], ['clock', 12, -1.98], ['frame/1', 14.8, -0.8], ['noticeBoard', 16.8, -0.5], ['sconce', 10.2, -1], ['sconce', 13.8, -1], ['sconce', 22.4, -1]],
+  storage: [['shelfJars', 11.2, -0.6], ['frame/1', 11.2, -1.7], ['sconce', 5.6, -1], ['sconce', 19, -1]],
   library: [['bookcase', 6.2, 1], ['archWindow', 8.8, -0.4], ['frame/0', 12, -1.4], ['sconce', 10.2, -1.2], ['sconce', 13.8, -1.2], ['archWindow', 15.2, -0.4], ['bookcase', 17.6, 1]],
   boardgame: [['pennants', 7, -2.2], ['pennants', 10, -2.2], ['pennants', 13, -2.2], ['pennants', 16, -2.2], ['pennants', 19, -2.2], ['gameWall', 8.2, -0.2], ['posterDice', 12, -0.7], ['gameWall', 15.8, -0.2], ['posterDice', 20.4, -0.7]],
   lounge: [['cityWindow', 3.6, -0.2], ['cityWindow', 6.9, -0.2], ['clock', 12, -1.98], ['cityWindow', 17.1, -0.2], ['cityWindow', 20.4, -0.2]],
@@ -29,13 +40,16 @@ const DRESS: Record<Themed, [string, number, number][]> = {
 const FLOOR_TILES = [null, 'floorOak', 'floor/walnut', 'floorChecker', 'floor/terracotta', 'floor/marble', 'floor/library', 'floor/lounge', 'floor/oakPlank', 'floor/ash', 'floor/slate'];
 export const floorTile = (s: State, zone: ZoneId) => FLOOR_TILES[s.floors?.[zone] ?? 0] ?? null;
 
-export function zoneGround(c: Ctx, s: State, zone: Themed, t: number) {
+const OWN_FLOOR: Partial<Record<Room, string>> = { staff: 'floor/walnut', storage: 'floorOak' };
+
+export function zoneGround(c: Ctx, s: State, zone: Room, t: number) {
   const th = THEMES[zone], wall = WALL_H * T;
-  if (envFill(c, `backWall/${zone}`, 0, T - wall, W, wall)) { // v2 shell
-    envFill(c, floorTile(s, zone) ?? `floor/${zone}`, T, T, W - 2 * T, H - 2 * T);
-    if (STREET_ENTRANCES.includes(zone)) env(c, 'doorMat', W / 2, (HH - 1) * T);
+  if (envFill(c, `backWall${skin(zone)}`, 0, T - wall, W, wall)) { // v2 shell
+    envFill(c, floorTile(s, zone) ?? OWN_FLOOR[zone] ?? `floor/${zone}`, T, T, W - 2 * T, H - 2 * T);
+    if ((STREET_ENTRANCES as Room[]).includes(zone)) env(c, 'doorMat', W / 2, (HH - 1) * T);
     for (const [k, x, y] of DRESS[zone]) env(c, k, x * T, y * T);
-    for (const x of [0, W - T]) envFill(c, `wallTop/${zone}`, x, T - wall, T, H + wall - T);
+    for (const x of [0, W - T]) envFill(c, `wallTop${skin(zone)}`, x, T - wall, T, H + wall - T);
+    doorways(c, zone, t);
     for (const f of FIXTURES[zone]) if (f.flat) drawFixture(c, f, t);
     return;
   }
@@ -44,22 +58,66 @@ export function zoneGround(c: Ctx, s: State, zone: Themed, t: number) {
   c.fillRect(T, T, W - 2 * T, H - 2 * T);
   box(c, 0, 0, W, T, th.wallH * T, th.top, th.wall);
   rr(c, 0, 0.5 * T, W, 0.5 * T, 0, th.trim);
-  DECOR[zone].wall(c, t);
+  DECOR[zone as Themed]?.wall(c, t);
   box(c, 0, -th.wallH * T + T, T, H + th.wallH * T - T, 0, th.top, th.top);
   box(c, W - T, -th.wallH * T + T, T, H + th.wallH * T - T, 0, th.top, th.top);
-  DECOR[zone].floor?.(c, t);
+  DECOR[zone as Themed]?.floor?.(c, t);
+  doorways(c, zone, t);
   for (const f of FIXTURES[zone]) if (f.flat) drawFixture(c, f, t);
 }
 
-export function zoneProps(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
+export function zoneProps(c: Ctx, s: State, zone: Room, t: number): Drawable[] {
   const th = THEMES[zone];
   // rooms with a street door get the café's 2-tile gap in the middle of the sill
-  const spans = STREET_ENTRANCES.includes(zone) ? [[0, W / 2 - T], [W / 2 + T, W]] : [[0, W]];
+  const spans = (STREET_ENTRANCES as Room[]).includes(zone) ? [[0, W / 2 - T], [W / 2 + T, W]] : [[0, W]];
   const front = { y: HH - 0.8, draw: () => {
-    for (const [a, b] of spans) if (!envFill(c, `frontSill/${zone}`, a, H - 26, b - a, 26)) { ink(c); box(c, a, (HH - 1) * T, b - a, T, 0.6 * T, th.top, th.wall); }
+    for (const [a, b] of spans) if (!envFill(c, `frontSill${skin(zone)}`, a, H - 26, b - a, 26)) { ink(c); box(c, a, (HH - 1) * T, b - a, T, 0.6 * T, th.top, th.wall); }
   } };
-  const extra = zone === 'lounge' ? lounge(c, s, t) : [];
-  return [front, ...fixtureProps(c, zone, t), ...extra, ...regulars(c, s, zone, t)];
+  const extra = zone === 'lounge' ? lounge(c, s, t) : zone === 'staff' ? onBreak(c, s, t) : [];
+  return [front, ...fixtureProps(c, zone, t), ...extra, ...(zone in THEMED ? regulars(c, s, zone as Themed, t) : [])];
+}
+
+// ───────── the café's stairwells and side door ─────────
+
+const FLOOR_NAME: Partial<Record<ZoneId, string>> = { cafe: 'Café', staff: 'Staff room', storage: 'Storage' };
+
+/** Stairwells in the back wall (a lit arch, up or down) and the café's side door. The café calls this too. */
+export function doorways(c: Ctx, zone: ZoneId, t: number) {
+  for (const e of ZONES[zone].exits) {
+    if (e.r === SIDE_DOOR) { sideDoor(c, e, t); continue; }
+    const st = STAIRS.find((x) => (x.from === zone && x.to === e.to) || (x.to === zone && x.from === e.to));
+    if (!st) continue;
+    const up = st.from === zone, cx = st.x * T, b = Math.sin(t * 4) * 3;
+    ink(c);
+    if (!env(c, up ? 'stairsUp' : 'stairsDown', cx, T)) rr(c, cx - 36, T - 112, 72, 112, 6, '#241a1c');
+    label(c, `${up ? '▲ Upstairs' : '▼ Downstairs'}: ${FLOOR_NAME[e.to]}`, cx, T - 92 + (up ? -b : b), '#f4ead5');
+  }
+}
+
+/** A framed doorway through the café's east wall, warm light spilling in from the street. */
+function sideDoor(c: Ctx, e: Exit, t: number) {
+  const x = W - T, y = e.r.y * T, h = e.r.h * T;
+  ink(c);
+  rr(c, x - 2, y - 8, T + 4, h + 10, 4, '#6b4a33');
+  rr(c, x + 4, y - 2, T - 8, h, 3, '#241a1c');
+  const g = c.createLinearGradient(x, 0, x - 2 * T, 0);
+  g.addColorStop(0, `rgba(255,217,138,${0.35 + 0.1 * Math.sin(t * 2)})`);
+  g.addColorStop(1, 'rgba(255,217,138,0)');
+  c.fillStyle = g; c.fillRect(x - 2 * T, y, 2 * T, h);
+  c.fillStyle = 'rgba(255,217,138,.25)'; c.fillRect(x + 6, y, T - 12, h - 4);
+  label(c, '▶ Side door', x - 34, y + h + 14, '#f4ead5'); // under the door: the starter plant stands just above it
+}
+
+/** Staff on a break, lounging on the staff room's sofas and armchairs. */
+const breakSeats = (): Spot[] => [...sofaSeats(9, 7.2, 'rest'), ...sofaSeats(13, 7.2, 'rest'), { x: 7.65, y: 9.75, dir: 2, act: 'chat', sit: true }, { x: 16.45, y: 9.75, dir: 1, act: 'chat', sit: true }];
+function onBreak(c: Ctx, s: State, t: number): Drawable[] {
+  return s.workers.filter((w) => offDuty(s, w)).slice(0, 6).map((w, i) => {
+    const r = breakSeats()[i];
+    return { y: r.y, draw: () => {
+      CharacterSpriteRenderer.draw(c, r.x * T, r.y * T, lookFor(w.seed), r.dir, t + w.id, false, { role: w.kind === 'barista' ? 'barista' : 'cleaner', sit: true });
+      if (Math.sin(t * 0.5 + i) > 0.6) label(c, i % 2 ? '☕' : 'z', r.x * T + 10, r.y * T - 46 - ((t * 8) % 8));
+    } };
+  });
 }
 
 /** Standing fixtures of a room, y-sorted with everyone else. */

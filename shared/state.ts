@@ -2,7 +2,7 @@
 import { DRINKS } from './cafe.ts';
 
 export type Dir = 0 | 1 | 2 | 3; // down, left, right, up
-export type ZoneId = 'street' | 'cafe' | 'library' | 'boardgame' | 'lounge' | 'gym';
+export type ZoneId = 'street' | 'cafe' | 'library' | 'boardgame' | 'lounge' | 'gym' | 'staff' | 'storage';
 
 export interface Look { skin: string; hair: string; style: number; shirt: string; pants: string; fit: number }
 

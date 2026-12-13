@@ -33,7 +33,7 @@ function body(s: State) {
   if (tab === 'staff') {
     const staff = Object.entries(STAFF).map(([k, st]) => {
       const n = s.workers.filter((w) => w.kind === k).length;
-      const rest = n ? `<label class="row"><input type="checkbox" data-act="rest" data-arg="${k}" ${s.resting.includes(k as 'barista' | 'cleaner') ? 'checked' : ''}/> <span class="grow">Give ${st.name.toLowerCase()}s a break<small>They wait at their spot and you do the work yourself</small></span></label>` : '';
+      const rest = n ? `<label class="row"><input type="checkbox" data-act="rest" data-arg="${k}" ${s.resting.includes(k as 'barista' | 'cleaner') ? 'checked' : ''}/> <span class="grow">Give ${st.name.toLowerCase()}s a break<small>They go up to the staff room and you do the work yourself</small></span></label>` : '';
       return `<div class="row"><span class="grow">${st.name} (${n}/${st.max})<small>${st.blurb} One-time fee.</small></span>${buy('hire', k, st.price, `$${st.price}`, n >= st.max)}</div>${rest}`;
     }).join('');
     const ups = Object.entries(UPGRADES).map(([k, u]) =>

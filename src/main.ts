@@ -491,7 +491,7 @@ function render(t: number) {
 }
 
 /** Ambience vignette and the door fade, over either renderer. */
-const ROOM_NAME: Record<ZoneId, string> = { street: 'Street', cafe: 'Café', library: 'Library', boardgame: 'Boardgame', lounge: 'Lounge', gym: 'Gym' };
+const ROOM_NAME: Record<ZoneId, string> = { street: 'Street', cafe: 'Café', library: 'Library', boardgame: 'Boardgame', lounge: 'Lounge', gym: 'Gym', staff: 'Staff room', storage: 'Storage' };
 /** A pin at the screen edge for every teammate out of sight: it points at them, or at the door that leads to their room. */
 function teammatePins() {
   const dpr = devicePixelRatio || 1, W = canvas.width, H = canvas.height;

@@ -66,6 +66,25 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('sofa', 13.8, 10.6, 2, 0.9), F('sofa', 17.4, 10.6, 2, 0.9), F('coffeeTable', 15.6, 12.7, 1.4, 0.7), F('floorLamp', 16.4, 10.8, 0.6, 0.6),
     F('monstera', 12.6, 10.8, 0.8, 0.8), F('plant', 20.2, 10.8, 0.8, 0.8), F('fiddleFig', 4.4, 13.6, 1, 0.9), F('planterBox', 8.6, 13.9, 2, 0.6),
   ],
+  // 2nd floor: where staff put their feet up between shifts (zones.ts seats off-duty staff on the two sofas)
+  staff: [
+    F('libraryRug', 9, 8.6, 6, 2.4, true), F('rugRound', 17.2, 4.6, 2, 1.2, true),
+    F('sofa', 9, 7.2, 2, 0.9), F('sofa', 13, 7.2, 2, 0.9), F('coffeeTable', 11.3, 9.4, 1.4, 0.7),
+    F('armchair', 7.2, 9, 0.9, 0.8), F('armchair', 16, 9, 0.9, 0.8), F('floorLamp', 15.6, 7.4, 0.6, 0.6),
+    F('table', 17.6, 4.8, 1.2, 0.8), F('fireplace', 11, 1.4, 2, 0.7), F('vending', 6.4, 1.5, 1.2, 0.7), F('waterCooler', 8, 1.6, 0.7, 0.6),
+    F('piano', 1.8, 11.6, 1.8, 0.9), F('catBed', 4.4, 13.6, 0.9, 0.7), F('beanbag', 19.8, 12.6, 0.9, 0.8), F('beanbag', 21, 13.4, 0.9, 0.8),
+    F('monstera', 21.8, 7.6, 0.8, 0.8), F('plant', 1.6, 6.4, 0.8, 0.8), F('fiddleFig', 13.6, 13.6, 1, 0.9),
+  ],
+  // 3rd floor: the stock room, kept snug with a rug, a lamp and a reading chair among the crates
+  storage: [
+    F('rugRunner', 9.4, 8.2, 5.2, 1.2, true),
+    // boxes stacked two deep along the back wall (no pantry-shelf sprite; bookcases read as a library)
+    ...[6.2, 6.9, 7.6, 8.3, 13.4, 14.1, 14.8, 16.2, 16.9, 17.6].flatMap((x) => [F('crate', x, 1.4, 0.7, 0.7), F('crate', x, 2.1, 0.7, 0.7)]),
+    ...[[2.4, 5.2], [3.2, 5.2], [2.4, 6], [10.4, 11.6], [11.2, 11.6], [18.6, 6.4], [19.4, 6.4], [20.2, 6.4], [18.6, 7.2], [19.4, 7.2],
+      [5.8, 10.6], [6.6, 10.6], [5.8, 11.4], [17.4, 11.8], [18.2, 11.8], [21.6, 3.6]].map(([x, y]) => F('crate', x, y, 0.7, 0.7)),
+    F('armchair', 12.6, 6.4, 0.9, 0.8), F('floorLamp', 13.8, 6.5, 0.6, 0.6), F('catBed', 11.2, 6.6, 0.9, 0.7),
+    F('plantStand', 2, 13.8, 1.2, 0.6), F('monstera', 21.8, 13.8, 0.8, 0.8), F('plant', 21.6, 10.2, 0.8, 0.8),
+  ],
 };
 const room = (zone: ZoneId): Zone => ({ w: W, h: H, walk: WALK, solids: FIXTURES[zone].filter((f) => !f.flat), exits: [] });
 
@@ -83,6 +102,8 @@ export const ZONES: Record<ZoneId, Zone> = {
   boardgame: room('boardgame'),
   lounge: room('lounge'),
   gym: room('gym'),
+  staff: room('staff'),
+  storage: room('storage'),
 };
 /** The front door in the middle of a room's bottom wall, out to the pavement. */
 const FRONT_DOOR: Rect = { x: 11, y: 14.65, w: 2, h: 0.6 };
@@ -92,6 +113,21 @@ export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge', 'library', 'boardgam
 for (const z of STREET_ENTRANCES) {
   const { x, y, dir } = doorOut(DOORS.find((d) => d.zone === z)!);
   ZONES[z].exits.push({ r: FRONT_DOOR, to: 'street', spawn: { x, y }, dir });
+}
+
+/** The café's side door, halfway up its east wall: the street's east café door leads in here, not through the front. */
+export const SIDE_DOOR: Rect = { x: 22.2, y: 7.6, w: 0.6, h: 1.6 }; // below the starter plant at y 6.2–7
+const SIDE = DOORS.findIndex((d) => d.zone === 'cafe' && d.face === 'e');
+ZONES.cafe.exits.push({ r: SIDE_DOOR, to: 'street', spawn: doorOut(DOORS[SIDE]), dir: 2 });
+Object.assign(ZONES.street.exits[SIDE], { spawn: { x: 21.6, y: SIDE_DOOR.y + SIDE_DOOR.h / 2 }, dir: 1 });
+
+/** Upstairs, floor by floor: café → staff room (2nd) → storage (3rd). A stairwell is a strip against the back wall,
+ *  at the same x on both floors it joins. */
+export const STAIRS: { from: ZoneId; to: ZoneId; x: number }[] = [{ from: 'cafe', to: 'staff', x: 20.2 }, { from: 'staff', to: 'storage', x: 3.4 }];
+for (const { from, to, x } of STAIRS) {
+  const r: Rect = { x: x - 1.1, y: 1.3, w: 2.2, h: 0.5 }, spawn = { x, y: 2.7 };
+  ZONES[from].exits.push({ r, to, spawn, dir: 0 });
+  ZONES[to].exits.push({ r, to: from, spawn, dir: 0 });
 }
 
 export const R = 0.3; // character collision radius
@@ -153,10 +189,12 @@ export function walkPath(zone: ZoneId, a: Pt, b: Pt): Pt[] {
 export const pathLen = (p: Pt[]) => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
 
 /** Where, in `from`'s tile coordinates, to point someone looking for a teammate standing at (x, y) in `to`:
- *  at them when they share a room, otherwise at the door that leads their way (their room's street door, or out the front door). */
+ *  at them when they share a room, otherwise at the first door or stairwell on the way there. */
 export function towards(from: ZoneId, to: ZoneId, x: number, y: number): { x: number; y: number } {
   if (from === to) return { x, y };
-  const next = from === 'street' ? to : 'street';
-  const r = ZONES[from].exits.find((e) => e.to === next)?.r ?? FRONT_DOOR;
+  const first = new Map<ZoneId, Exit>(), queue: ZoneId[] = [from]; // breadth-first over the exits: rooms are few
+  for (let i = 0; i < queue.length && !first.has(to); i++)
+    for (const e of ZONES[queue[i]].exits) if (e.to !== from && !first.has(e.to)) { first.set(e.to, first.get(queue[i]) ?? e); queue.push(e.to); }
+  const r = first.get(to)?.r ?? FRONT_DOOR;
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }
