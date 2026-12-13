@@ -20,9 +20,9 @@ Shot at 11:00 summer from the running dev build: `<room>.png` at the default cam
 
 | Sheet | Size (was) | Core idea |
 |---|---|---|
-| `cafe` | 20×12 (24×16) | The bar keeps every station's x, so recipes, hotkeys, staff and VS don't move. Queue lane by the door, pastry case, 3 window booths, raised sofa nook, stairs up |
+| `cafe` | 22×14 (24×16) | The bar keeps every station x, so recipes, hotkeys, staff and VS don't move. Queue lane, pastry case, 4 window booths, raised sofa nook, stairs up, 2 furnished player zones (bistro, window lounge) |
 | `cafe-up` | 14×10 (staff room) | Upstairs lounge: window seat, long table, vinyl, reading corner. The staff rest corner sits behind a bookshelf |
-| `library` | 16×10 | Ceiling shelves, fire, study table, circulation desk, 2 window alcoves, archive behind an arch |
+| `library` | 26×18 (kept big) | Wall of shelves with a reading gallery, 3 freestanding stacks, fireside lounge, study hall, archive behind an arch, 3 alcoves, story corner, circulation desk |
 | `gamenight` | 16×10 | Colour-sorted game wall, 3 private booths, 2 communal tables, rental/snack counter, arcade, beanbag pit |
 | `lounge` | 16×10 | 4 glass/oak pods, snack conveyor, shared desk, Pomodoro wall timer, nap corner, front desk |
 | `gym` | 26×18 (kept big) | Lead and belay routes up both tall side walls (5 + 3 rope lines), a freestanding bouldering block in the middle ringed by crash mats, route-setting table, lockers, reception, training corner, viewing lounge behind glass |
@@ -30,7 +30,8 @@ Shot at 11:00 summer from the running dev build: `<room>.png` at the default cam
 
 ## Proposed rules carried into the pilots
 
-- The rooms get smaller (except the gym, which stays big on purpose), so the iso camera frames a whole room at the default zoom. You grow by adding rooms or floors, not by making rooms bigger.
+- The rooms are sized to what they hold: gym and library stay big, the café shrinks a little, the rest get smaller. You grow by adding rooms or floors.
+- Every room opens furnished. Fixed pieces give it shape; dashed player zones come with a starter set the player can sell or swap for upgrades, plus one open slot to buy into.
 - Logical tiles stay authoritative. Only the renderer projects them. Each `Zone` already carries its own `w`/`h`.
 - Save migration: placed furniture that falls outside the new bounds, or onto a fixture, moves to storage. Nothing is deleted.
 - Built-in fixtures (booths, nook, counters) give the layout its shape. Rugs and open floor are the player's furniture zones.

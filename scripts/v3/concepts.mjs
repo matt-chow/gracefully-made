@@ -13,9 +13,9 @@ const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, M
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** A box on the floor (z0 lifts it, for platforms and shelves). Top lit, south face mid, east face in cool shade. */
-function box({ x, y, w, d, h, c, z0 = 0, op = 1 }) {
+function box({ x, y, w, d, h, c, z0 = 0, op = 1, zone }) {
   const t = z0 + h, top = [pt(x, y, t), pt(x + w, y, t), pt(x + w, y + d, t), pt(x, y + d, t)];
-  if (h <= 0.5) return poly(top, c, 'stroke-opacity="0.5"');
+  if (h <= 0.5) return poly(top, c, 'stroke-opacity="0.5"') + (zone ? `<polygon points="${top.join(' ')}" fill="none" stroke="#f2c230" stroke-width="3" stroke-dasharray="10 6"/>` : ''); // zone: player furniture zone
   const south = [pt(x, y + d, t), pt(x + w, y + d, t), pt(x + w, y + d, z0), pt(x, y + d, z0)];
   const east = [pt(x + w, y, t), pt(x + w, y + d, t), pt(x + w, y + d, z0), pt(x + w, y, z0)];
   return `<g opacity="${op}">${poly(south, shade(c, 0.82)) + poly(east, shade(c, 0.62)) + poly(top, shade(c, 1.12))}</g>`;
@@ -92,7 +92,8 @@ function sheet(room) {
   const legend = room.items.filter((it) => it.n).sort((a, b) => a.n - b.n);
   const legY = 120 + room.d * pk + 70;
   const legendSvg = legend.map((it, i) => `<g transform="translate(1300 ${legY + i * 24})"><circle cx="9" cy="-5" r="9" fill="#fff8ea" stroke="#141322"/><text x="9" y="-1" class="legn">${it.n}</text><text x="26" y="0" class="leg">${esc(it.label)}</text></g>`).join('');
-  const notesY = legY + legend.length * 24 + 34;
+  const zoneKey = room.items.some((it) => it.zone) ? `<g transform="translate(1300 ${legY + legend.length * 24 + 4})"><rect x="0" y="-13" width="18" height="14" fill="none" stroke="#c99a10" stroke-width="2.5" stroke-dasharray="5 3"/><text x="26" y="0" class="leg">Player zone: starts furnished with a starter set; sell or swap any piece for upgrades</text></g>` : '';
+  const notesY = legY + (legend.length + (zoneKey ? 1 : 0)) * 24 + 34;
   const notes = room.notes.map((t, i) => `<text x="1300" y="${notesY + 22 + i * 21}" class="note">${esc(t)}</text>`).join('');
   const swatch = room.palette.map((c, i) => `<rect x="${1300 + i * 34}" y="${H - 70}" width="30" height="30" fill="${c}" stroke="#141322"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${CSS}</style>
@@ -101,7 +102,7 @@ function sheet(room) {
 <g transform="translate(${ox.toFixed(1)} ${oy.toFixed(1)})">${iso}</g>
 <text x="1300" y="104" class="ttl">PLAN · ${room.w}×${room.d} TILES (was ${room.was})</text>
 <g transform="translate(1300 120)">${plan(room, pk)}</g>
-<text x="1300" y="${legY - 18}" class="ttl">ZONES &amp; PIECES</text>${legendSvg}
+<text x="1300" y="${legY - 18}" class="ttl">ZONES &amp; PIECES</text>${legendSvg}${zoneKey}
 <text x="1300" y="${notesY}" class="ttl">HOW IT PLAYS</text>${notes}
 <text x="1300" y="${H - 82}" class="ttl">MATERIAL PALETTE</text>${swatch}
 </svg>`;
