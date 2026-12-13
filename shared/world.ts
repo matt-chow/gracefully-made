@@ -66,12 +66,14 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('beanbag', 12.6, 9, 0.9, 0.8), F('beanbag', 14, 9.6, 0.9, 0.8), F('beanbag', 15.4, 9, 0.9, 0.8),
     F('plant', 10.4, 1.5, 0.7, 0.7), F('plant', 16.2, 3.2, 0.6, 0.6),
   ],
+  // v3 (docs/v3/concepts/lounge.png): 16×10 inside. Four study pods on the back wall with the snack conveyor in front
+  // (zones.ts runs orders along it; it must stay first), a kitchenette, the shared desk, a nap corner and the front desk.
   lounge: [
-    F('belt', 6, 6, 12, 2.8),
-    F('studyPod', 2, 2.6, 1.8, 1.1), F('studyPod', 2, 12.8, 1.8, 1.1), F('studyPod', 19.4, 12.8, 1.8, 1.1),
-    F('vending', 18.6, 1.5, 1.2, 0.7), F('whiteboard', 7, 12.6, 1.6, 0.4), F('whiteboard', 14.6, 12.6, 1.6, 0.4),
-    F('beanbag', 19.4, 4.4, 0.9, 0.8), F('beanbag', 20.6, 5.2, 0.9, 0.8),
-    F('monstera', 9.4, 13.8, 0.8, 0.8), F('plantStand', 14, 13.8, 1.2, 0.6), F('cactus', 1.6, 6, 0.6, 0.6), F('planterBox', 4, 1.6, 2, 0.6), F('planterBox', 14.4, 1.6, 2, 0.6),
+    F('belt', 1.8, 4, 14.8, 0.5), F('rugNap', 12.6, 7.6, 4, 3, true),
+    ...[1.8, 5.4, 9.8, 13.4].flatMap((x) => [F('podDesk', x + 0.2, 1.3, 2.8, 0.8), F('podWall/r', x, 1.2, 0.15, 2.4), F('podWall/r', x + 3.05, 1.2, 0.15, 2.4)]),
+    F('kitchenette/r', 1.05, 5, 0.8, 3), F('sharedDesk', 5.6, 6, 6.4, 1.2),
+    F('lowSofa', 13, 9.8, 2.4, 0.9), F('beanbag', 13.4, 8, 0.9, 0.8), F('beanbag', 15.4, 8.2, 0.9, 0.8), F('floorLamp', 15.9, 9.9, 0.6, 0.6),
+    F('frontDesk', 2.6, 8.4, 2.6, 0.9), F('plant', 5.3, 4.7, 0.6, 0.6), F('plant', 11.6, 9.8, 0.8, 0.8), F('plant', 1.4, 9.6, 0.7, 0.7),
   ],
   gym: [
     F('crashMat', 1.5, 1.5, 3.6, 1.8, true), F('crashMat', 5.3, 1.5, 3.6, 1.8, true), F('crashMat', 9.1, 1.5, 3.6, 1.8, true),
@@ -116,13 +118,13 @@ export const ZONES: Record<ZoneId, Zone> = {
   cafe: room('cafe'),
   library: room('library', 28, 20),
   boardgame: room('boardgame', 18, 12),
-  lounge: room('lounge'),
+  lounge: room('lounge', 18, 12),
   gym: room('gym'),
   staff: room('staff'),
   storage: room('storage'),
 };
 /** A room's front door in its bottom wall, out to the pavement: in the middle unless its layout puts it elsewhere. */
-const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6, boardgame: 8.4 };
+const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6, boardgame: 8.4, lounge: 4.4 };
 export const frontDoor = (zone: ZoneId): Rect => ({ x: FRONT_X[zone] ?? ZONES[zone].w / 2 - 1, y: ZONES[zone].h - 1.35, w: 2, h: 0.6 });
 /** The café's front door opens straight onto the queue lane, at the west end of the front wall. */
 export const CAFE_FRONT: Rect = { x: 2.6, y: 14.65, w: 1.8, h: 0.6 };

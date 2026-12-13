@@ -314,7 +314,7 @@ function bubble(c: Ctx, x: number, y: number, drink: string | null, n = 0) {
 const BLOCK: Record<string, [number, string]> = {
   table: [14, '#6d4529'], plant: [26, '#4f7f3a'], lamp: [44, '#e8c46a'], floorLamp: [44, '#e8c46a'], shelf: [40, '#6d4529'], sofa: [16, '#7a4a6a'],
   coffeeTable: [9, '#6d4529'], monstera: [30, '#3f7a3a'], fiddleFig: [40, '#4f7f3a'], plantStand: [20, '#6d4529'], armchair: [18, '#2f5d46'],
-  chair: [12, '#4a2f20'], crate: [14, '#a67c52'], bin: [16, '#3d4a44'], belt: [14, '#2a3160'],
+  chair: [12, '#4a2f20'], crate: [14, '#a67c52'], bin: [16, '#3d4a44'], belt: [10, '#9aa4ad'],
   readingDesk: [14, '#5a3a26'], fireplace: [40, '#7a4a3a'], chesterfield: [16, '#6b2e2e'], bookCart: [20, '#6d4529'], cardCatalog: [22, '#6d4529'], globe: [24, '#3f6f8a'],
   gameTable: [14, '#6d4529'], chessTable: [14, '#6d4529'], cardTable: [14, '#2f5d46'], jengaTable: [20, '#6d4529'], puzzleTable: [14, '#6d4529'], goTable: [14, '#c99a62'],
   gameShelf: [40, '#8a5a3c'], arcade: [44, '#3a3550'], beanbag: [12, '#c8553d'], floorCushion: [5, '#e0a43a'], catBed: [6, '#a67c52'],
@@ -322,6 +322,7 @@ const BLOCK: Record<string, [number, string]> = {
   wallShelf: [80, '#4a2f20'], spiralStair: [50, '#6d4529'], stack: [46, '#4a2f20'], studyTable: [14, '#6d4529'], partition: [46, '#2f4a3a'], mapCabinet: [52, '#4a2f20'],
   docTable: [16, '#6d4529'], planChest: [22, '#8a7a5a'], alcoveWall: [26, '#4a2f20'], circDesk: [20, '#4a2f20'], bookDrop: [18, '#8a6a3a'], lowShelf: [24, '#6d4529'],
   readingTent: [24, '#c9a77a'], mapTable: [16, '#6d4529'],
+  podDesk: [14, '#c9a77a'], podWall: [44, '#8a6a4a'], kitchenette: [40, '#e9e4dc'], sharedDesk: [14, '#c9a77a'], lowSofa: [12, '#7a4a6a'], frontDesk: [18, '#8a6a4a'],
   gameBench: [18, '#4f9c8f'], boothTableLong: [14, '#6d4529'], boothDivider: [30, '#8a5a3c'], longTable: [14, '#8a5a3c'], rentalCounter: [18, '#5a3420'], drinkFridge: [40, '#cfd6da'],
   gymBench: [10, '#3b3f47'], boulder: [40, '#8a8f99'], holdBin: [12, '#e0a43a'], shoeRack: [16, '#6d4529'], waterCooler: [30, '#9fc4d8'], piano: [30, '#2a1f1a'],
   boothL: [24, '#7a3b3b'], boothR: [24, '#7a3b3b'], boothTable: [14, '#6d4529'], planter: [26, '#4f7f3a'], retailShelf: [46, '#6d4529'], coatRack: [44, '#4a2f20'],

@@ -24,7 +24,7 @@ const THEMES: Record<Room, Theme> = {
   staff: CAFE_SHELL, storage: CAFE_SHELL,
   library: { floor: (c) => planks(c, '#5a3a26', '#4e3220'), wall: '#2f4a3a', top: '#1e2a22', trim: '#4a2f20', wallH: 2.8, iso: '#5a3a26' },
   boardgame: { floor: (c) => planks(c, '#c99a62', '#bd8e57'), wall: '#d9824f', top: '#5a3420', trim: '#8a5a3c', wallH: 2.4, iso: '#c99a62' },
-  lounge: { floor: () => '#1d2340', wall: '#2a3160', top: '#151a33', trim: '#55e0d0', wallH: 2.6, iso: '#1d2340' },
+  lounge: { floor: () => '#b49a7a', wall: '#8aa3b5', top: '#4a5a6a', trim: '#6d5440', wallH: 2.6, iso: '#b49a7a' },
   gym: { floor: () => '#3f6fb3', wall: '#8a8f99', top: '#3b3f47', trim: '#2f3a3f', wallH: 3, iso: '#3f6fb3' },
 };
 
@@ -170,9 +170,10 @@ function flames(c: Ctx, x: number, y: number, t: number) {
 
 /** Students along both long sides of the ring; the belt brings each order round to its desk. */
 const RING = FIXTURES.lounge[0];
-const DESKS = [7, 9, 11, 13, 15, 17].flatMap((x) => [{ x, y: RING.y - 0.25, dir: 0 as Dir }, { x, y: RING.y + RING.h + 0.45, dir: 3 as Dir }]);
+/** A student at each pod's desk, two to a pod, facing the back wall. */
+const DESKS = [1.8, 5.4, 9.8, 13.4].flatMap((x) => [x + 1, x + 2.2].map((dx) => ({ x: dx, y: 2.6, dir: 3 as Dir })));
 const L = 2 * (RING.w + RING.h), DROP = RING.w / 2; // the bartender sets orders down at the top middle
-const deskU = (d: (typeof DESKS)[number]) => (d.dir === 0 ? d.x - RING.x : RING.w + RING.h + (RING.x + RING.w - d.x));
+const deskU = (d: (typeof DESKS)[number]) => d.x - RING.x; // the belt's back run passes the pods
 function ringPos(u: number) {
   u = ((u % L) + L) % L;
   const { x, y, w, h } = RING, m = 0.35;
@@ -261,13 +262,13 @@ export function roomIso(s: State, zone: Room, t: number) {
   const th = THEMES[zone], { back, front } = shell(zone, { floor: th.iso ?? '#5a3a26', wall: th.wall, trim: th.trim });
   const items: Item[] = [...front], actors: Actor[] = [], tags: ((c: Ctx) => void)[] = [];
   for (const [i, f] of FIXTURES[zone].entries()) {
-    if (f.k === 'belt') continue; // the lounge's ring is drawn below
     const [h, col] = blockOf(f.k);
     (f.flat ? back : items).push(piece(`fx${i}`, `in/f/${f.k}`, f, f.flat ? 1 : h, f.flat ? '#a8453a' : col));
   }
   placedIso(s, zone, back, items);
-  if (zone === 'boardgame') SPOTS.boardgame.slice(12, 24).forEach((r, i) => items.push(piece(`ch${i}`, 'in/f/chair', [r.x - 0.25, r.y - 0.25, r.x + 0.25, r.y + 0.25], ...blockOf('chair'))));
-  if (zone === 'library') SPOTS.library.slice(0, 12).forEach((r, i) => items.push(piece(`ch${i}`, 'in/f/chair', [r.x - 0.25, r.y - 0.25, r.x + 0.25, r.y + 0.25], ...blockOf('chair')))); // the study hall's chairs
+  // draw-only chairs where regulars sit: the study hall, the communal tables, the pods and the shared desk
+  const chairs = { library: SPOTS.library.slice(0, 12), boardgame: SPOTS.boardgame.slice(12, 24), lounge: [...DESKS, ...SPOTS.lounge.slice(0, 4)] }[zone as string] ?? [];
+  chairs.forEach((r, i) => items.push(piece(`ch${i}`, 'in/f/chair', [r.x - 0.25, r.y - 0.25, r.x + 0.25, r.y + 0.25], ...blockOf('chair'))));
   const person = (x: number, y: number, look: Look, dir: Dir, tt: number, moving: boolean, o: Parameters<typeof CharacterSpriteRenderer.draw>[7], z = 0) =>
     actors.push({ x, y, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy - z, look, isoDirOf(dir), tt, moving, { ...o, iso: true }) });
   if (zone in THEMED) for (const r of crowd(s, zone as Themed, t)) {
@@ -282,11 +283,10 @@ export function roomIso(s: State, zone: Room, t: number) {
     if (Math.sin(t * 0.5 + i) > 0.6) tags.push((c) => label(c, i % 2 ? '☕' : 'z', isoX(r.x, r.y) + 8, isoY(r.x, r.y) - 46 - ((t * 8) % 8)));
   }
   if (zone === 'lounge') {
-    items.push(block('ring', [RING.x, RING.y, RING.x + RING.w, RING.y + RING.h], 0, 14, '#2a3160', '#3b4650'));
-    person(RING.x + RING.w / 2, RING.y + RING.h / 2, lookOf('bartender', 0), 0, t, false, { role: 'barista', act: 'craft' }, 14);
+    person(3.9, 8, lookOf('bartender', 0), 0, t, false, { role: 'barista' }); // on the front desk
     for (const p of deskCrowd(s)) person(p.d.x, p.d.y, p.look, p.d.dir, t + p.i, false, { role: 'visitor', seed: p.seed, sit: true, act: 'drink', held: p.held ? { k: 'cup', parts: ['espresso'] } : null });
     const plates = ['#e0a43a', '#f4ead5', '#8db36a', '#c8553d'];
-    tags.push((c) => { for (let k = 0; k < ORDERS; k++) { const o = order(k, s.time); if (o.u === null) continue; const p = ringPos(o.u), sx = isoX(p.x, p.y), sy = isoY(p.x, p.y, 14); ink(c); rr(c, sx - 6, sy - 3, 12, 6, 3, '#e9eef5'); rr(c, sx - 3, sy - 9, 6, 7, 2, plates[o.n % plates.length]); } });
+    tags.push((c) => { for (let k = 0; k < ORDERS; k++) { const o = order(k, s.time); if (o.u === null) continue; const p = ringPos(o.u), sx = isoX(p.x, p.y), sy = isoY(p.x, p.y, 10); ink(c); rr(c, sx - 6, sy - 3, 12, 6, 3, '#e9eef5'); rr(c, sx - 3, sy - 9, 6, 7, 2, plates[o.n % plates.length]); } });
   }
   return { back, items, actors, over: (c: Ctx) => { for (const d of tags) d(c); } };
 }
@@ -313,7 +313,11 @@ const SPOTS: Record<Themed, Spot[]> = {
     ...[13.15, 14.45, 15.75].map((x): Spot => ({ x, y: 2.5, dir: 3, act: 'play' })),
     { x: 13.05, y: 9.5, dir: 3, act: 'rest', sit: true }, { x: 15.85, y: 9.5, dir: 3, act: 'chat', sit: true },
   ],
-  lounge: [{ x: 2.9, y: 4.1, dir: 3, act: 'study' }, { x: 2.9, y: 14.3, dir: 3, act: 'study' }, { x: 20.3, y: 14.3, dir: 3, act: 'study' }, { x: 19.85, y: 5.25, dir: 0, act: 'rest', sit: true }, { x: 7.8, y: 13.5, dir: 3, act: 'study' }],
+  lounge: [ // the shared desk, the nap corner, a kettle run
+    ...[6.25, 7.85, 9.45, 11.05].map((x): Spot => ({ x, y: 7.65, dir: 3, act: 'study', sit: true })),
+    { x: 13.85, y: 8.4, dir: 0, act: 'rest', sit: true }, { x: 15.85, y: 8.6, dir: 1, act: 'rest', sit: true }, { x: 13.7, y: 10.3, dir: 3, act: 'chat', sit: true }, { x: 14.9, y: 10.3, dir: 3, act: 'chat', sit: true },
+    { x: 2.3, y: 6.5, dir: 1, act: 'browse' },
+  ],
   gym: [
     ...[3, 6.5, 10, 13.5, 17, 20].map((x): Spot => ({ x, y: 2.2, dir: 3, act: 'climb' })),
     { x: 3.8, y: 7.5, dir: 0, act: 'rest', sit: true }, { x: 10, y: 7.5, dir: 0, act: 'chat', sit: true }, { x: 16.2, y: 7.5, dir: 0, act: 'rest', sit: true },
@@ -322,7 +326,7 @@ const SPOTS: Record<Themed, Spot[]> = {
 };
 /** A floor lane each room's passers-by wander along. */
 const LANES: Record<Themed, { y: number; x0: number; x1: number }> = {
-  library: { y: 12, x0: 3, x1: 23 }, boardgame: { y: 2.6, x0: 5, x1: 12 }, lounge: { y: 11.2, x0: 2.5, x1: 21 }, gym: { y: 8.4, x0: 3.6, x1: 21 },
+  library: { y: 12, x0: 3, x1: 23 }, boardgame: { y: 2.6, x0: 5, x1: 12 }, lounge: { y: 5.2, x0: 3, x1: 16 }, gym: { y: 8.4, x0: 3.6, x1: 21 },
 };
 
 const looks = new Map<string, Look>();
