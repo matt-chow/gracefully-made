@@ -550,3 +550,35 @@ console.log('stand up ok');
   }
   assert.ok(Math.abs(DOOR.x - 3.5) < 0.01, 'front door opens onto the queue lane');
 }
+
+// v3 room jobs: every unlocked room posts one, and each step can be done from a spot reachable from its front door
+{
+  const { JOBS, jobRects, jobStep } = await import('../shared/rooms.ts');
+  for (const zone of Object.keys(THEMED) as (keyof typeof THEMED)[]) {
+    const j = newState(), z = ZONES[zone];
+    join(j, 'p', 'P', {});
+    run(j, 60);
+    assert.equal(jobStep(j, zone), null, `${zone}: locked rooms post no jobs`);
+    j.upgrades.push(`zone:${zone}`);
+    run(j, 30);
+    assert.ok(jobStep(j, zone), `${zone}: posts a job once unlocked`);
+    // flood the floor from the front door
+    const start = z.exits.find((e) => e.to === 'street')!.r, key = (x: number, y: number) => `${Math.round(x * 4)},${Math.round(y * 4)}`;
+    const q = [{ x: start.x + start.w / 2, y: start.y - 0.3 }], seen = new Set([key(q[0].x, q[0].y)]);
+    for (let i = 0; i < q.length; i++) for (const [dx, dy] of [[0.25, 0], [-0.25, 0], [0, 0.25], [0, -0.25]]) {
+      const n = { x: q[i].x + dx, y: q[i].y + dy };
+      if (!seen.has(key(n.x, n.y)) && !blocked(z, z.solids, n.x, n.y)) { seen.add(key(n.x, n.y)); q.push(n); }
+    }
+    const money = j.money, p = j.players.p;
+    for (const st of JOBS[zone].steps) {
+      assert.equal(jobStep(j, zone), st, `${zone}: waiting on "${st.label}"`);
+      const spot = q.find((pt) => jobRects(zone, st).some((r) => Math.max(r.x - pt.x, 0, pt.x - r.x - r.w) ** 2 + Math.max(r.y - pt.y, 0, pt.y - r.y - r.h) ** 2 < 0.8 ** 2));
+      assert.ok(spot, `${zone}: "${st.label}" can be reached`);
+      Object.assign(p, { zone, x: spot.x, y: spot.y, held: null });
+      assert.equal(target(j, 'p')?.label, st.label);
+      act(j, 'p', { t: 'use' }, fx());
+    }
+    assert.equal(jobStep(j, zone), null, `${zone}: job done`);
+    assert.equal(j.money, money + JOBS[zone].pay, `${zone}: job pays`);
+  }
+}

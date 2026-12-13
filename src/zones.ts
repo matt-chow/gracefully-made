@@ -1,5 +1,6 @@
 // Room shells and set dressing for every indoor room, plus the themed rooms' rotating regulars.
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
+import { jobRects, jobStep } from '../shared/rooms.ts';
 import { FIXTURES, H as HH, pathLen, SIDE_DOOR, STAIRS, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
 import { blockOf, lookFor, placedIso } from './cafeView.ts';
@@ -281,6 +282,12 @@ export function roomIso(s: State, zone: Room, t: number) {
     const sx = isoX(r.x, r.y), sy = isoY(r.x, r.y, z), m = mood(r, t);
     if (r.rope) tags.push((c) => { c.strokeStyle = '#e9dcc0'; c.lineWidth = 1; c.beginPath(); c.moveTo(sx, isoY(r.x, 1, 148)); c.lineTo(sx, sy - 30); c.stroke(); });
     if (m) tags.push((c) => label(c, m, sx + (m === 'z' ? 8 : 0), sy - 46 - (m === 'z' ? (t * 8) % 8 : 0)));
+  }
+  // the room's job: a bobbing marker over wherever its next step is done
+  const job = zone in THEMED ? jobStep(s, zone as Themed) : null;
+  if (job) for (const r of jobRects(zone as Themed, job)) {
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2, top = blockOf(r.k)[0];
+    tags.push((c) => label(c, '!', isoX(cx, cy), isoY(cx, cy, top + 16) - Math.abs(Math.sin(t * 3)) * 4, '#f2c230'));
   }
   if (zone === 'staff') for (const { w, r, i } of onBreakSeats(s)) {
     person(r.x, r.y, lookFor(w.seed), r.dir, t + w.id, false, { role: w.kind === 'barista' ? 'barista' : 'cleaner', sit: true });

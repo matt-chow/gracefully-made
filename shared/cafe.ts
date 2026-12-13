@@ -3,6 +3,7 @@
 import type { Dir, Held, Player, State, StationKind, Supply, ZoneId } from './state.ts';
 import { BOOTHS, CAFE_FRONT, distToRect, THEMED, walkPath, ZONES, type Rect, type Themed } from './world.ts';
 import { HANGBOARD, STRAY_SPOTS, STREET_SEATS, strayRect } from './townMap.ts';
+import { advanceJob, jobRects, jobStep } from './rooms.ts';
 
 export interface Drink { name: string; parts: string[]; price: number; unlock: number; color: string }
 
@@ -295,6 +296,8 @@ export function targets(s: State, pid: string): Target[] {
     for (const m of s.strays) if (m.i < STRAY_SPOTS.length && (!h || (h.k === 'mugs' && h.n < 6))) add(strayRect(m.i), 'Pick up stray mug', () => { s.strays = s.strays.filter((x) => x !== m); p.held = { k: 'mugs', n: (h?.k === 'mugs' ? h.n : 0) + 1 }; });
     add({ x: HANGBOARD.x - HANGBOARD.w / 2, y: HANGBOARD.y, w: HANGBOARD.w, h: 0.3 }, 'Do a pull-up', () => '💪 One more rep before the next shift');
   }
+  const job = p.zone in THEMED ? jobStep(s, p.zone as Themed) : null;
+  if (job) for (const r of jobRects(p.zone as Themed, job)) add(r, job.label, () => advanceJob(s, p.zone as Themed));
   if (p.zone !== 'cafe') return out;
   const cup = h?.k === 'cup' ? h.parts : null;
 

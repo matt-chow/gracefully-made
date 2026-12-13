@@ -1,8 +1,9 @@
 // Authoritative simulation. Pure functions over State so the DO stays thin and tests can run in Node.
-import { ADDONS, addonAt, addonsFor, attraction, brew, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, route, seats, seatTaken, solids, STATIONS, surface, target, zoneSeats } from './cafe.ts';
+import { ADDONS, addonAt, addonsFor, attraction, unlocked, brew, DISH_RETURN_SPOT, DOOR, DRINKS, OUTSIDE, FURNITURE, furnRect, PICKUP_SPOT, QUEUE, route, seats, seatTaken, solids, STATIONS, surface, target, zoneSeats } from './cafe.ts';
 import { canPlace, deliveries, order, STAFF, SUPPLIES, UPGRADES } from './shop.ts';
 import { cleanLook, cleanName, FACADE, FLOORS, isNum, newState, type ClientMsg, type Guest, type State, type StationKind, type Supply, type Worker } from './state.ts';
 import { stepWorkers } from './workers.ts';
+import { stepJobs } from './rooms.ts';
 import { CAFE_OUT, STRAY_SPOTS } from './townMap.ts';
 import { blocked, distToRect, inRect, ZONES } from './world.ts';
 
@@ -60,6 +61,7 @@ export function step(s: State, dt: number, fx: Fx) {
   guests(s, dt);
   stepWorkers(s, dt);
   deliveries(s, dt, fx.toasts);
+  stepJobs(s, (z) => unlocked(s, z), fx.toasts);
 
   if ((s.spawnT -= dt) <= 0) {
     s.spawnT = Math.max(6, 45 / (1 + attraction(s) / 15));

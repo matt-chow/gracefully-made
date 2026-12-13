@@ -89,6 +89,8 @@ export interface State {
   resting: Worker['kind'][];
   spawnT: number;
   nextId: number;
+  /** v3 room jobs (shared/rooms.ts): per room, the step it's waiting on (-1 = quiet until `due`). Missing in older saves. */
+  jobs?: Partial<Record<Exclude<ZoneId, 'street' | 'cafe' | 'staff' | 'storage'>, { step: number; due: number }>>;
   /** Baristas this room seats, set by whoever opened it (see capOf in sim.ts). */
   cap?: number;
   /** The café's name, set by whoever opened it; shown in the café select. */

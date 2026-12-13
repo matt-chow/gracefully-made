@@ -2,15 +2,20 @@ import { act, join, reset, step, type Fx } from '../shared/sim.ts';
 import { pauseOpen } from './pause.ts';
 import { loadState, type ClientMsg, type ServerMsg } from '../shared/state.ts';
 import { tidyFurniture } from '../shared/shop.ts';
+import { THEMED, type Themed } from '../shared/world.ts';
 
 // Singleplayer: worker/index.ts's CafeRoom, run in the page and saved to localStorage. Same shape as net.ts's connect().
 const KEY = 'gm.solo';
+const DEV_UNLOCK = import.meta.env.DEV && new URLSearchParams(location.search).has('unlock'); // read at load: the app strips the query later
 const TICK_MS = 200;
 const SAVE_EVERY = 25; // ticks (~5s)
 
 export function connectSolo(hello: () => ClientMsg, onMsg: (m: ServerMsg) => void) {
   let s = loadState(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
   tidyFurniture(s);
+  // dev: ?unlock opens every room, with its job waiting at the first step
+  if (DEV_UNLOCK)
+    for (const z of Object.keys(THEMED) as Themed[]) { if (!s.upgrades.includes(`zone:${z}`)) s.upgrades.push(`zone:${z}`); (s.jobs ??= {})[z] = { step: 0, due: 0 }; }
   for (const p of Object.values(s.players)) p.online = false;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* quota: keep playing, last save stands */ } };
   // the server hands out fresh JSON every update; cloning keeps the client from aliasing live sim state
