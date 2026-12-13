@@ -6,11 +6,12 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export interface Exit { r: Rect; to: ZoneId; spawn: { x: number; y: number }; dir: Dir }
 export interface Zone { w: number; h: number; walk: Rect; solids: Rect[]; exits: Exit[] }
 
-export type Themed = 'library' | 'boardgame' | 'lounge' | 'gym';
+export type Themed = 'library' | 'boardgame' | 'lounge' | 'gym' | 'florist';
 
 /** Unlockable rooms, bought at their street door. Rooms don't connect indoors: every building is entered from the street. */
 export const THEMED: Record<Themed, { name: string; price: number; attr: number }> = {
   library: { name: 'Dark Academia Library', price: 400, attr: 8 },
+  florist: { name: 'Florist', price: 550, attr: 9 },
   boardgame: { name: 'Boardgame Café', price: 700, attr: 10 },
   lounge: { name: 'Overnight Study Lounge', price: 1200, attr: 12 },
   gym: { name: 'Rock Climbing Gym', price: 1800, attr: 15 },
@@ -75,6 +76,15 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('lowSofa', 13, 9.8, 2.4, 0.9), F('beanbag', 13.4, 8, 0.9, 0.8), F('beanbag', 15.4, 8.2, 0.9, 0.8), F('floorLamp', 15.9, 9.9, 0.6, 0.6),
     F('frontDesk', 2.6, 8.4, 2.6, 0.9), F('plant', 5.3, 4.7, 0.6, 0.6), F('plant', 11.6, 9.8, 0.8, 0.8), F('plant', 1.4, 9.6, 0.7, 0.7),
   ],
+  // v3 (docs/v3/concepts/florist.png): 14×10 inside, new in v3. A greenhouse of grow beds behind a glass partition,
+  // bucket tiers three deep, a display table, the bouquet bench, pot shelves and the register by the door.
+  florist: [
+    F('growBed', 1.6, 1.5, 5.4, 1.3), F('growBed', 8.6, 1.5, 5.6, 1.3), F('pottingBench', 1.6, 3.2, 5.4, 0.8),
+    F('glassWall', 1, 4.4, 5.8, 0.15), F('glassWall', 8.6, 4.4, 6.4, 0.15),
+    F('bucketTiers/r', 1.1, 5, 1.8, 5.4), F('displayTable', 5.4, 6.2, 2.2, 2.2), F('bouquetBench', 9.4, 5, 4, 0.9),
+    F('floristCounter', 10.6, 8.4, 3, 0.9), F('potShelf/r', 13.9, 6.4, 1, 1.8),
+    F('plant', 13.8, 9.8, 0.8, 0.8), F('plant', 3.4, 10, 0.6, 0.6), F('plant', 4.2, 10, 0.6, 0.6),
+  ],
   // v3 (docs/v3/concepts/gym.png): 26×18 inside under 150 px walls. Lead and belay routes up the back wall, a freestanding
   // bouldering block ringed by mats, lockers, the route-setting table, a training corner, a viewing lounge, reception by the door.
   gym: [
@@ -125,18 +135,19 @@ export const ZONES: Record<ZoneId, Zone> = {
   boardgame: room('boardgame', 18, 12),
   lounge: room('lounge', 18, 12),
   gym: room('gym', 28, 20),
+  florist: room('florist', 16, 12),
   staff: room('staff'),
   storage: room('storage'),
 };
 /** A room's front door in its bottom wall, out to the pavement: in the middle unless its layout puts it elsewhere. */
-const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6, boardgame: 8.4, lounge: 4.4, gym: 20.4 };
+const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6, boardgame: 8.4, lounge: 4.4, gym: 20.4, florist: 8.2 };
 export const frontDoor = (zone: ZoneId): Rect => ({ x: FRONT_X[zone] ?? ZONES[zone].w / 2 - 1, y: ZONES[zone].h - 1.35, w: 2, h: 0.6 });
 /** The café's front door opens straight onto the queue lane, at the west end of the front wall. */
 export const CAFE_FRONT: Rect = { x: 2.6, y: 14.65, w: 1.8, h: 0.6 };
 ZONES.street.exits.find((e) => e.to === 'cafe')!.spawn = { x: CAFE_FRONT.x + CAFE_FRONT.w / 2, y: 13.9 };
 ZONES.cafe.exits.push({ r: CAFE_FRONT, to: 'street', spawn: { x: CAFE_OUT.x, y: CAFE_OUT.y }, dir: CAFE_OUT.dir });
 /** Rooms with their own street door besides the café's: once unlocked, walk straight in from the pavement. */
-export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge', 'library', 'boardgame'];
+export const STREET_ENTRANCES: Themed[] = ['gym', 'lounge', 'library', 'boardgame', 'florist'];
 for (const z of STREET_ENTRANCES) {
   const { x, y, dir } = doorOut(DOORS.find((d) => d.zone === z)!);
   const r = frontDoor(z);

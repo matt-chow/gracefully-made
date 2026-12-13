@@ -24,6 +24,7 @@ const THEMES: Record<Room, Theme> = {
   staff: CAFE_SHELL, storage: CAFE_SHELL,
   library: { floor: (c) => planks(c, '#5a3a26', '#4e3220'), wall: '#2f4a3a', top: '#1e2a22', trim: '#4a2f20', wallH: 2.8, iso: '#5a3a26' },
   boardgame: { floor: (c) => planks(c, '#c99a62', '#bd8e57'), wall: '#d9824f', top: '#5a3420', trim: '#8a5a3c', wallH: 2.4, iso: '#c99a62' },
+  florist: { floor: () => '#c4b59a', wall: '#e9dcc4', top: '#6c8e4e', trim: '#6c8e4e', wallH: 2.6, iso: '#c4b59a' },
   lounge: { floor: () => '#b49a7a', wall: '#8aa3b5', top: '#4a5a6a', trim: '#6d5440', wallH: 2.6, iso: '#b49a7a' },
   gym: { floor: () => '#8c8f93', wall: '#c9c2b6', top: '#3b3f47', trim: '#3d4a6a', wallH: 3, iso: '#8c8f93' },
 };
@@ -38,6 +39,7 @@ const DRESS: Record<Room, [string, number, number][]> = {
   boardgame: [['pennants', 7, -2.2], ['pennants', 10, -2.2], ['pennants', 13, -2.2], ['pennants', 16, -2.2], ['pennants', 19, -2.2], ['gameWall', 8.2, -0.2], ['posterDice', 12, -0.7], ['gameWall', 15.8, -0.2], ['posterDice', 20.4, -0.7]],
   lounge: [['cityWindow', 3.6, -0.2], ['cityWindow', 6.9, -0.2], ['clock', 12, -1.98], ['cityWindow', 17.1, -0.2], ['cityWindow', 20.4, -0.2]],
   gym: [['gymSign', 12, -2.1], ['pullUpBar', 20.6, -0.9]],
+  florist: [],
 };
 
 /** The floor tile a room's chosen flooring uses (null: the room's own). Indexes line up with FLOORS. */
@@ -315,6 +317,10 @@ const SPOTS: Record<Themed, Spot[]> = {
     ...[13.15, 14.45, 15.75].map((x): Spot => ({ x, y: 2.5, dir: 3, act: 'play' })),
     { x: 13.05, y: 9.5, dir: 3, act: 'rest', sit: true }, { x: 15.85, y: 9.5, dir: 3, act: 'chat', sit: true },
   ],
+  florist: [ // bucket browsers, the display table, the gardener, a customer at the register
+    { x: 3.3, y: 6.4, dir: 2, act: 'browse' }, { x: 3.3, y: 8.6, dir: 2, act: 'browse' }, { x: 6.5, y: 8.9, dir: 3, act: 'browse' },
+    { x: 11, y: 3.5, dir: 3, act: 'browse' }, { x: 11.4, y: 6.3, dir: 3, act: 'chat' }, { x: 12.1, y: 9.9, dir: 3, act: 'chat' },
+  ],
   lounge: [ // the shared desk, the nap corner, a kettle run
     ...[6.25, 7.85, 9.45, 11.05].map((x): Spot => ({ x, y: 7.65, dir: 3, act: 'study', sit: true })),
     { x: 13.85, y: 8.4, dir: 0, act: 'rest', sit: true }, { x: 15.85, y: 8.6, dir: 1, act: 'rest', sit: true }, { x: 13.7, y: 10.3, dir: 3, act: 'chat', sit: true }, { x: 14.9, y: 10.3, dir: 3, act: 'chat', sit: true },
@@ -328,7 +334,7 @@ const SPOTS: Record<Themed, Spot[]> = {
 };
 /** A floor lane each room's passers-by wander along. */
 const LANES: Record<Themed, { y: number; x0: number; x1: number }> = {
-  library: { y: 12, x0: 3, x1: 23 }, boardgame: { y: 2.6, x0: 5, x1: 12 }, lounge: { y: 5.2, x0: 3, x1: 16 }, gym: { y: 13.8, x0: 6, x1: 20 },
+  library: { y: 12, x0: 3, x1: 23 }, boardgame: { y: 2.6, x0: 5, x1: 12 }, lounge: { y: 5.2, x0: 3, x1: 16 }, gym: { y: 13.8, x0: 6, x1: 20 }, florist: { y: 9.7, x0: 4.8, x1: 9.6 },
 };
 
 const looks = new Map<string, Look>();
@@ -476,6 +482,7 @@ function vines(c: Ctx, x0: number, x1: number, y: number, seed: number) {
 }
 
 const DECOR: Record<Themed, Decor> = {
+  florist: { wall() {} }, // iso only
   library: {
     wall(c, t) {
       bookcase(c, 4.9 * T); nightWindow(c, 8 * T);

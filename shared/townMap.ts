@@ -54,7 +54,7 @@ export const BUILDINGS: Building[] = [
   { id: 'cafe', name: 'Gracefully Made', x: 15, y: 22, w: 7, d: 7, h: 92, roof: 'mansard', wall: '#a8503b', trim: '#2f5d46', roofC: '#4b5468', zone: 'cafe' },
   { id: 'library', name: 'Library', x: 25, y: 13, w: 12, d: 6, h: 104, roof: 'hip', wall: '#d2b98c', trim: '#7d3a3a', roofC: '#4b5468', zone: 'library' },
   { id: 'lounge', name: 'Study Lounge', x: 39, y: 13, w: 7, d: 6, h: 88, roof: 'flat', wall: '#8aa3b5', trim: '#e9f1f5', roofC: '#59666f', zone: 'lounge' },
-  { id: 'florist', name: 'Florist', x: 40, y: 25, w: 6, d: 6, h: 64, roof: 'gable-y', wall: '#e9dcc4', trim: '#6c8e4e', roofC: '#8a4f3c' },
+  { id: 'florist', name: 'Florist', x: 40, y: 25, w: 6, d: 6, h: 64, roof: 'gable-y', wall: '#e9dcc4', trim: '#6c8e4e', roofC: '#8a4f3c', zone: 'florist' },
   { id: 'gym', name: 'Climbing Gym', x: 58, y: 14, w: 9, d: 16, h: 100, roof: 'sawtooth', wall: '#8c8f93', trim: '#f2c230', roofC: '#5d6670', zone: 'gym' },
 ];
 for (const b of BUILDINGS) paint('B', b.x, b.y, b.w, b.d);
@@ -64,7 +64,7 @@ export const STREET_GRID = grid.map((r) => r.join(''));
 export interface Door { zone: Exclude<ZoneId, 'street'>; x: number; y: number; face: 's' | 'e' }
 export const DOORS: Door[] = [
   { zone: 'boardgame', x: 18.5, y: 20, face: 's' }, { zone: 'cafe', x: 18.5, y: 29, face: 's' }, { zone: 'cafe', x: 22, y: 25.5, face: 'e' },
-  { zone: 'library', x: 31, y: 19, face: 's' }, { zone: 'lounge', x: 42.5, y: 19, face: 's' }, { zone: 'gym', x: 61.5, y: 30, face: 's' },
+  { zone: 'library', x: 31, y: 19, face: 's' }, { zone: 'lounge', x: 42.5, y: 19, face: 's' }, { zone: 'gym', x: 61.5, y: 30, face: 's' }, { zone: 'florist', x: 43, y: 31, face: 's' },
 ];
 export const doorRect = (d: Door): Rect => d.face === 's' ? { x: d.x - 0.8, y: d.y, w: 1.6, h: 0.6 } : { x: d.x, y: d.y - 0.8, w: 0.6, h: 1.6 };
 /** Where you come out of a door, and which way you face. */
@@ -135,7 +135,7 @@ export const STREET_PROPS: Prop[] = [
   P('flowerPot', 17.6, 20.6), P('flowerPot', 19.4, 20.6), P('flowerPot', 29.8, 19.9), P('flowerPot', 41.6, 19.8), P('flowerPot', 43.4, 19.8),
   P('bookReturn', 32.3, 20), P('planterCube', 33.6, 19.8), P('planterCube', 40, 19.8),
   P('bicycleY/1', 13, 31.2), P('bicycleY/0', 14.1, 31.2), P('bicycleY/2', 44, 20.2),
-  P('noticeBoard', 31.2, 21.9), P('flowerCart', 42.9, 32.9), P('chalkBucket', 63.2, 31.2), P('padStack', 66.6, 31.4),
+  P('noticeBoard', 31.2, 21.9), P('flowerCart', 38.4, 32.9), P('chalkBucket', 63.2, 31.2), P('padStack', 66.6, 31.4),
   P('bollard', 13.3, 20.3), P('bollard', 13.3, 21.7), P('newsBox', 48.3, 43.6),
   P('streetSign', 12.6, 35.4), P('streetSign', 48.4, 35.4), P('streetSign', 12.6, 10.6), P('streetSign', 48.4, 10.6),
   // the green strips

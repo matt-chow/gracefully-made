@@ -325,6 +325,8 @@ const BLOCK: Record<string, [number, string]> = {
   podDesk: [14, '#c9a77a'], podWall: [44, '#8a6a4a'], kitchenette: [40, '#e9e4dc'], sharedDesk: [14, '#c9a77a'], lowSofa: [12, '#7a4a6a'], frontDesk: [18, '#8a6a4a'],
   boulderBlock: [64, '#d8cfbf'], slabWing: [40, '#cbbfa8'], lockers: [44, '#4f7f9c'], chalkStation: [24, '#cfd6da'], routeTable: [16, '#8a6a4a'],
   reception: [18, '#5d6670'], receptionSide: [18, '#5d6670'], pullBench: [10, '#3d4a44'], glassRail: [16, '#cfe3e6'], juiceCart: [18, '#e2b84a'],
+  growBed: [10, '#6d4529'], pottingBench: [16, '#8a6a4a'], glassWall: [44, '#bcd8c8'], bucketTiers: [24, '#6c8e4e'], displayTable: [14, '#8a6a4a'],
+  bouquetBench: [18, '#6d4529'], floristCounter: [18, '#6c8e4e'], potShelf: [36, '#8a6a4a'],
   gameBench: [18, '#4f9c8f'], boothTableLong: [14, '#6d4529'], boothDivider: [30, '#8a5a3c'], longTable: [14, '#8a5a3c'], rentalCounter: [18, '#5a3420'], drinkFridge: [40, '#cfd6da'],
   gymBench: [10, '#3b3f47'], boulder: [40, '#8a8f99'], holdBin: [12, '#e0a43a'], shoeRack: [16, '#6d4529'], waterCooler: [30, '#9fc4d8'], piano: [30, '#2a1f1a'],
   boothL: [24, '#7a3b3b'], boothR: [24, '#7a3b3b'], boothTable: [14, '#6d4529'], planter: [26, '#4f7f3a'], retailShelf: [46, '#6d4529'], coatRack: [44, '#4a2f20'],
