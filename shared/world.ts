@@ -27,7 +27,6 @@ export const BOOTHS = [0, 1, 2, 3].map((i) => 5.3 + i * 2.85);
 /** Built-in furniture of each room; `k` names the sprite. Flat ones (rugs, mats) don't block. Drawn and collided from here. */
 export interface Fixture extends Rect { k: string; flat?: boolean }
 const F = (k: string, x: number, y: number, w: number, h: number, flat = false): Fixture => ({ k, x, y, w, h, flat });
-const GAME = (k: string, x: number, y: number) => F(k, x, y, 1.6, 1.2);
 export const FIXTURES: Record<ZoneId, Fixture[]> = {
   street: [],
   // nook sofas first, then their coffee tables: cafe.ts pairs them by index for seats
@@ -55,14 +54,17 @@ export const FIXTURES: Record<ZoneId, Fixture[]> = {
     F('cardCatalog', 8.6, 13.4, 1.2, 0.6), F('globe', 11.2, 13.6, 0.7, 0.6), F('mapTable', 9.2, 15.6, 2.6, 1.4),
     F('plant', 18.8, 6.4, 0.8, 0.8), F('plant', 23.2, 17.7, 0.8, 0.8), F('plant', 8.2, 17.7, 0.8, 0.8), F('plant', 13.2, 17.7, 0.8, 0.8), F('plant', 18.6, 11.4, 0.7, 0.7),
   ],
+  // v3 (docs/v3/concepts/gamenight.png): 16×10 inside. Booths down the west wall, the game-box wall and the arcade along
+  // the back, two communal tables, the rental and snack counter by the door, and a beanbag pit.
   boardgame: [
-    F('rugRound', 9.8, 7.4, 2, 1.2, true), F('rugRound', 14.2, 7.4, 2, 1.2, true),
-    GAME('gameTable', 7, 4.6), GAME('chessTable', 11.4, 4.6), GAME('cardTable', 15.8, 4.6),
-    GAME('jengaTable', 4.6, 9), GAME('puzzleTable', 9, 9), GAME('goTable', 13.4, 9), GAME('gameTable', 17.8, 9),
-    F('gameShelf', 7, 1.4, 1.5, 0.6), F('gameShelf', 8.8, 1.4, 1.5, 0.6), F('gameShelf', 14.2, 1.4, 1.5, 0.6), F('gameShelf', 16, 1.4, 1.5, 0.6),
-    F('arcade', 19.8, 1.5, 0.9, 0.7), F('arcade', 21.2, 1.5, 0.9, 0.7),
-    F('beanbag', 1.8, 12.8, 0.9, 0.8), F('beanbag', 3.2, 13.6, 0.9, 0.8), F('beanbag', 20.2, 13.4, 0.9, 0.8), F('floorCushion', 18.9, 12.4, 0.8, 0.8),
-    F('monstera', 21.7, 5.2, 0.8, 0.8), F('plant', 1.6, 6.2, 0.8, 0.8), F('plantStand', 13.6, 13.8, 1.2, 0.6), F('catBed', 6.4, 13.8, 0.9, 0.7),
+    F('rugGame', 5.2, 3.6, 5.2, 2.8, true), F('rugGame', 5.2, 7, 5.2, 2.8, true), F('rugPit', 12.2, 8.6, 4.4, 2.2, true),
+    F('gameWall', 4.6, 1.05, 5.6, 0.6), ...[12.7, 14, 15.3].map((x) => F('arcade', x, 1.4, 0.9, 0.7)),
+    ...[1.4, 4.4, 7.4].flatMap((y) => [F('gameBench', 1.4, y, 2.8, 0.6), F('boothTableLong', 1.6, y + 0.8, 2.4, 1.1), F('gameBench', 1.4, y + 2.1, 2.8, 0.6)]),
+    ...[4.3, 7.3].map((y) => F('boothDivider', 1.1, y, 3.3, 0.15)),
+    F('longTable', 5.6, 4.4, 4.4, 1.2), F('longTable', 5.6, 7.8, 4.4, 1.2),
+    F('rentalCounter', 12, 6.8, 4.6, 0.9), F('drinkFridge', 16.1, 4.6, 0.8, 0.9),
+    F('beanbag', 12.6, 9, 0.9, 0.8), F('beanbag', 14, 9.6, 0.9, 0.8), F('beanbag', 15.4, 9, 0.9, 0.8),
+    F('plant', 10.4, 1.5, 0.7, 0.7), F('plant', 16.2, 3.2, 0.6, 0.6),
   ],
   lounge: [
     F('belt', 6, 6, 12, 2.8),
@@ -113,14 +115,14 @@ export const ZONES: Record<ZoneId, Zone> = {
   },
   cafe: room('cafe'),
   library: room('library', 28, 20),
-  boardgame: room('boardgame'),
+  boardgame: room('boardgame', 18, 12),
   lounge: room('lounge'),
   gym: room('gym'),
   staff: room('staff'),
   storage: room('storage'),
 };
 /** A room's front door in its bottom wall, out to the pavement: in the middle unless its layout puts it elsewhere. */
-const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6 };
+const FRONT_X: Partial<Record<ZoneId, number>> = { library: 16.6, boardgame: 8.4 };
 export const frontDoor = (zone: ZoneId): Rect => ({ x: FRONT_X[zone] ?? ZONES[zone].w / 2 - 1, y: ZONES[zone].h - 1.35, w: 2, h: 0.6 });
 /** The café's front door opens straight onto the queue lane, at the west end of the front wall. */
 export const CAFE_FRONT: Rect = { x: 2.6, y: 14.65, w: 1.8, h: 0.6 };

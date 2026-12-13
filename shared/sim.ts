@@ -26,7 +26,8 @@ export function join(s: State, id: string, name: unknown, look: unknown) {
   else s.players[id] = { name: cleanName(name), look: cleanLook(look), ...spawn, dir: 0, online: true, held: null };
   // Saves from older street layouts (the campus); anyone now inside a wall or off the map comes back out by the café door.
   s.strays = s.strays.filter((m) => m.i < STRAY_SPOTS.length); // mugs left at spots of an older street layout
-  if (p?.zone === 'street' && blocked(ZONES.street, ZONES.street.solids, p.x, p.y)) Object.assign(p, spawn);
+  // and anyone a room's v3 relayout left inside a fixture or past its new walls
+  if (p && blocked(ZONES[p.zone], ZONES[p.zone].solids, p.x, p.y)) Object.assign(p, spawn);
 }
 
 /** Wipes the café back to a fresh starter shop; everyone who was here rejoins out on the street. */

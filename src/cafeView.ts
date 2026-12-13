@@ -322,6 +322,7 @@ const BLOCK: Record<string, [number, string]> = {
   wallShelf: [80, '#4a2f20'], spiralStair: [50, '#6d4529'], stack: [46, '#4a2f20'], studyTable: [14, '#6d4529'], partition: [46, '#2f4a3a'], mapCabinet: [52, '#4a2f20'],
   docTable: [16, '#6d4529'], planChest: [22, '#8a7a5a'], alcoveWall: [26, '#4a2f20'], circDesk: [20, '#4a2f20'], bookDrop: [18, '#8a6a3a'], lowShelf: [24, '#6d4529'],
   readingTent: [24, '#c9a77a'], mapTable: [16, '#6d4529'],
+  gameBench: [18, '#4f9c8f'], boothTableLong: [14, '#6d4529'], boothDivider: [30, '#8a5a3c'], longTable: [14, '#8a5a3c'], rentalCounter: [18, '#5a3420'], drinkFridge: [40, '#cfd6da'],
   gymBench: [10, '#3b3f47'], boulder: [40, '#8a8f99'], holdBin: [12, '#e0a43a'], shoeRack: [16, '#6d4529'], waterCooler: [30, '#9fc4d8'], piano: [30, '#2a1f1a'],
   boothL: [24, '#7a3b3b'], boothR: [24, '#7a3b3b'], boothTable: [14, '#6d4529'], planter: [26, '#4f7f3a'], retailShelf: [46, '#6d4529'], coatRack: [44, '#4a2f20'],
 };

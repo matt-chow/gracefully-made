@@ -102,7 +102,8 @@ export function tidyFurniture(s: State) {
     if (FURNITURE[f.kind].floor || FURNITURE[f.kind].anchor) continue;
     const fixed = f.zone === 'cafe' ? [...ZONES.cafe.solids, ...BACK, ...STATIONS.map((st) => st.r), ...KEEP_CLEAR] : ZONES[f.zone].solids;
     const r = furnRect(f), chairs = seatSpots(f);
-    if (!straddlesNook(f) && !fixed.some((o) => rectsOverlap(o, r) || chairs.some((p) => inRect(o, p.x, p.y)))) continue;
+    const w = ZONES[f.zone].walk, inside = r.x >= w.x - 0.3 && r.y >= w.y - 0.6 && r.x + r.w <= w.x + w.w + 0.3 && r.y + r.h <= w.y + w.h + 0.3; // a room that shrank
+    if (inside && !straddlesNook(f) && !fixed.some((o) => rectsOverlap(o, r) || chairs.some((p) => inRect(o, p.x, p.y)))) continue;
     s.furniture = s.furniture.filter((x) => x !== f);
     s.stored.push(f.kind);
   }
