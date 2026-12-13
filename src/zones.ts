@@ -2,7 +2,11 @@
 import { randomLook, type Dir, type Look, type State, type ZoneId } from '../shared/state.ts';
 import { FIXTURES, H as HH, pathLen, SIDE_DOOR, STAIRS, STREET_ENTRANCES, THEMED, W as WW, ZONES, type Exit, type Fixture, type Pt, type Themed, walkPath } from '../shared/world.ts';
 import { box, ink, label, planks, rr, shadow, T, type Ctx } from './draw.ts';
-import { lookFor } from './cafeView.ts';
+import { blockOf, lookFor, placedIso } from './cafeView.ts';
+import { isoFacing } from '../shared/townMap.ts';
+import { isoX, isoY, type Item } from './town/iso.ts';
+import { block, piece, shell } from './town/room.ts';
+import type { Actor } from './town/render.ts';
 import { offDuty } from '../shared/workers.ts';
 import { rng, stringLights, WALL_H, type Drawable } from './scene.ts';
 import { christmas } from './settings.ts';
@@ -14,14 +18,14 @@ type Room = Exclude<ZoneId, 'street' | 'cafe'>;
 /** The café's upper floors wear its v2 shell (`backWall`, `wallTop`, `frontSill`); themed rooms have their own. */
 const skin = (zone: Room) => (zone in THEMED ? `/${zone}` : '');
 
-interface Theme { floor: (c: Ctx) => string | CanvasPattern; wall: string; top: string; trim: string; wallH: number }
-const CAFE_SHELL: Theme = { floor: (c) => planks(c, '#8a5a3c', '#7e5134'), wall: '#a9503a', top: '#3b2a22', trim: '#2f5d46', wallH: 3.5 };
+interface Theme { floor: (c: Ctx) => string | CanvasPattern; wall: string; top: string; trim: string; wallH: number; iso?: string }
+const CAFE_SHELL: Theme = { floor: (c) => planks(c, '#8a5a3c', '#7e5134'), wall: '#a9503a', top: '#3b2a22', trim: '#2f5d46', wallH: 3.5, iso: '#8a5a3c' };
 const THEMES: Record<Room, Theme> = {
   staff: CAFE_SHELL, storage: CAFE_SHELL,
-  library: { floor: (c) => planks(c, '#5a3a26', '#4e3220'), wall: '#2f4a3a', top: '#1e2a22', trim: '#4a2f20', wallH: 2.8 },
-  boardgame: { floor: (c) => planks(c, '#c99a62', '#bd8e57'), wall: '#d9824f', top: '#5a3420', trim: '#8a5a3c', wallH: 2.4 },
-  lounge: { floor: () => '#1d2340', wall: '#2a3160', top: '#151a33', trim: '#55e0d0', wallH: 2.6 },
-  gym: { floor: () => '#3f6fb3', wall: '#8a8f99', top: '#3b3f47', trim: '#2f3a3f', wallH: 3 },
+  library: { floor: (c) => planks(c, '#5a3a26', '#4e3220'), wall: '#2f4a3a', top: '#1e2a22', trim: '#4a2f20', wallH: 2.8, iso: '#5a3a26' },
+  boardgame: { floor: (c) => planks(c, '#c99a62', '#bd8e57'), wall: '#d9824f', top: '#5a3420', trim: '#8a5a3c', wallH: 2.4, iso: '#c99a62' },
+  lounge: { floor: () => '#1d2340', wall: '#2a3160', top: '#151a33', trim: '#55e0d0', wallH: 2.6, iso: '#1d2340' },
+  gym: { floor: () => '#3f6fb3', wall: '#8a8f99', top: '#3b3f47', trim: '#2f3a3f', wallH: 3, iso: '#3f6fb3' },
 };
 
 /** v2 wall dressing per room: [sprite, x, y] in tiles, anchored bottom-centre. Stairwells (library x 3.4 & 20.6,
@@ -110,6 +114,8 @@ function sideDoor(c: Ctx, e: Exit, t: number) {
 
 /** Staff on a break, lounging on the staff room's sofas and armchairs. */
 const breakSeats = (): Spot[] => [...sofaSeats(9, 7.2, 'rest'), ...sofaSeats(13, 7.2, 'rest'), { x: 7.65, y: 9.75, dir: 2, act: 'chat', sit: true }, { x: 16.45, y: 9.75, dir: 1, act: 'chat', sit: true }];
+/** Off-duty staff and the sofa spot each one has taken. */
+export const onBreakSeats = (s: State) => s.workers.filter((w) => offDuty(s, w)).slice(0, 6).map((w, i) => ({ w, r: breakSeats()[i], i }));
 function onBreak(c: Ctx, s: State, t: number): Drawable[] {
   return s.workers.filter((w) => offDuty(s, w)).slice(0, 6).map((w, i) => {
     const r = breakSeats()[i];
@@ -225,17 +231,62 @@ function lounge(c: Ctx, s: State, t: number): Drawable[] {
     ink(c);
   } };
   // stools and the students at the desks; whoever's order just arrived is holding it
-  const holding = new Map<number, string>();
-  for (let k = 0; k < ORDERS; k++) { const o = order(k, s.time); if (o.taken) holding.set(o.desk, items[o.n % items.length]); }
+  const sat = new Map(deskCrowd(s).map((p) => [p.i, p]));
   const people = DESKS.map((d, i): Drawable => ({ y: d.y, draw: () => {
     ink(c);
     rr(c, d.x * T - 7, d.y * T - 6, 14, 8, 3, '#55e0d0');
-    const who = Math.floor((s.time + i * 23) / 90);
-    if (hash(who, i + 50) % 100 > 80 && !holding.has(i)) return; // an empty stool now and then
-    CharacterSpriteRenderer.draw(c, d.x * T, d.y * T, lookOf(`lounge${i}`, who), d.dir, t + i, false, { role: 'visitor', seed: who + i, sit: true, act: 'drink', held: holding.has(i) ? { k: 'cup', parts: ['espresso'] } : null });
+    const p = sat.get(i);
+    if (!p) return;
+    CharacterSpriteRenderer.draw(c, d.x * T, d.y * T, p.look, d.dir, t + i, false, { role: 'visitor', seed: p.seed, sit: true, act: 'drink', held: p.held ? { k: 'cup', parts: ['espresso'] } : null });
     if (d.dir === 3) { c.fillStyle = `rgba(85,224,208,${0.25 + 0.1 * Math.sin(t * 3 + i)})`; c.beginPath(); c.arc(d.x * T, d.y * T - 0.9 * T, 8, 0, 7); c.fill(); }
   } }));
   return [ring, board, ...people];
+}
+
+/** Who's on each stool round the belt (some sit empty now and then); `held`: their order just came. */
+function deskCrowd(s: State) {
+  const holding = new Set<number>();
+  for (let k = 0; k < ORDERS; k++) { const o = order(k, s.time); if (o.taken) holding.add(o.desk); }
+  return DESKS.flatMap((d, i) => {
+    const who = Math.floor((s.time + i * 23) / 90);
+    return hash(who, i + 50) % 100 > 80 && !holding.has(i) ? [] : [{ d, i, look: lookOf(`lounge${i}`, who), seed: who + i, held: holding.has(i) }];
+  });
+}
+
+// ───────── v3: every other room in iso (docs/v3), on the café's renderer ─────────
+
+const isoDirOf = (d: Dir) => { const [dx, dy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][d]; return isoFacing(dx, dy); };
+/** A room drawn in iso: its shell, fixtures and placed furniture, regulars, staff on a break, and the lounge's belt. */
+export function roomIso(s: State, zone: Room, t: number) {
+  const th = THEMES[zone], { back, front } = shell(zone, { floor: th.iso ?? '#5a3a26', wall: th.wall, trim: th.trim });
+  const items: Item[] = [...front], actors: Actor[] = [], tags: ((c: Ctx) => void)[] = [];
+  for (const [i, f] of FIXTURES[zone].entries()) {
+    if (f.k === 'belt') continue; // the lounge's ring is drawn below
+    const [h, col] = blockOf(f.k);
+    (f.flat ? back : items).push(piece(`fx${i}`, `in/f/${f.k}`, f, f.flat ? 1 : h, f.flat ? '#a8453a' : col));
+  }
+  placedIso(s, zone, back, items);
+  const person = (x: number, y: number, look: Look, dir: Dir, tt: number, moving: boolean, o: Parameters<typeof CharacterSpriteRenderer.draw>[7], z = 0) =>
+    actors.push({ x, y, draw: (c, sx, sy) => CharacterSpriteRenderer.draw(c, sx, sy - z, look, isoDirOf(dir), tt, moving, { ...o, iso: true }) });
+  if (zone in THEMED) for (const r of crowd(s, zone as Themed, t)) {
+    const z = (r.lift ?? 0) * 20;
+    person(r.x, r.y, r.look, r.dir, t + r.i, r.moving, { role: 'visitor', seed: r.seed, sit: r.sit }, z);
+    const sx = isoX(r.x, r.y), sy = isoY(r.x, r.y, z), m = mood(r, t);
+    if (r.rope) tags.push((c) => { c.strokeStyle = '#e9dcc0'; c.lineWidth = 1; c.beginPath(); c.moveTo(sx, isoY(r.x, 1, 64)); c.lineTo(sx, sy - 30); c.stroke(); });
+    if (m) tags.push((c) => label(c, m, sx + (m === 'z' ? 8 : 0), sy - 46 - (m === 'z' ? (t * 8) % 8 : 0)));
+  }
+  if (zone === 'staff') for (const { w, r, i } of onBreakSeats(s)) {
+    person(r.x, r.y, lookFor(w.seed), r.dir, t + w.id, false, { role: w.kind === 'barista' ? 'barista' : 'cleaner', sit: true });
+    if (Math.sin(t * 0.5 + i) > 0.6) tags.push((c) => label(c, i % 2 ? '☕' : 'z', isoX(r.x, r.y) + 8, isoY(r.x, r.y) - 46 - ((t * 8) % 8)));
+  }
+  if (zone === 'lounge') {
+    items.push(block('ring', [RING.x, RING.y, RING.x + RING.w, RING.y + RING.h], 0, 14, '#2a3160', '#3b4650'));
+    person(RING.x + RING.w / 2, RING.y + RING.h / 2, lookOf('bartender', 0), 0, t, false, { role: 'barista', act: 'craft' }, 14);
+    for (const p of deskCrowd(s)) person(p.d.x, p.d.y, p.look, p.d.dir, t + p.i, false, { role: 'visitor', seed: p.seed, sit: true, act: 'drink', held: p.held ? { k: 'cup', parts: ['espresso'] } : null });
+    const plates = ['#e0a43a', '#f4ead5', '#8db36a', '#c8553d'];
+    tags.push((c) => { for (let k = 0; k < ORDERS; k++) { const o = order(k, s.time); if (o.u === null) continue; const p = ringPos(o.u), sx = isoX(p.x, p.y), sy = isoY(p.x, p.y, 14); ink(c); rr(c, sx - 6, sy - 3, 12, 6, 3, '#e9eef5'); rr(c, sx - 3, sy - 9, 6, 7, 2, plates[o.n % plates.length]); } });
+  }
+  return { back, items, actors, over: (c: Ctx) => { for (const d of tags) d(c); } };
 }
 
 // ───────── regulars: deterministic NPCs so both players see the same scene with zero sync ─────────
@@ -311,9 +362,11 @@ const visits = (zone: Themed, i: number, who: number) => hash(who, i * 7 + zone.
 const lapClock = (k: number, now: number) => { const cycle = 50 + k * 13, clock = now + k * 29; return { cycle, lap: Math.floor(clock / cycle), u: clock % cycle }; };
 const browses = (lap: number, k: number) => hash(lap, k + 99) % 100 <= 70;
 
-function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
+/** One regular this frame: where they are, and what they're up to. `lift` is how far up the wall a climber is (tiles). */
+export interface Regular { x: number; y: number; dir: Dir; look: Look; moving: boolean; seed: number; i: number; sit?: boolean; act?: Act; lift?: number; rope?: boolean }
+export function crowd(s: State, zone: Themed, t: number): Regular[] {
   const now = smoothTime(s, t), door = doorPoint(zone);
-  const out: Drawable[] = SPOTS[zone].flatMap((r, i) => {
+  const out: Regular[] = SPOTS[zone].flatMap((r, i): Regular[] => {
     const { stay, who, u } = spotClock(i, now);
     if (!visits(zone, i, who)) return []; // nobody here this stretch
     // walk in from the door, settle, and walk back out before the next person's turn
@@ -321,21 +374,13 @@ function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
     const look = lookOf(`${zone}${i}`, who);
     if (u < walk || u > stay - walk) {
       const pos = along(path, (u < walk ? u : stay - u) * WALK_SPEED), dir = u < walk ? pos.dir : (([3, 2, 1, 0] as const)[pos.dir]);
-      return [{ y: pos.y, draw: () => CharacterSpriteRenderer.draw(c, pos.x * T, pos.y * T, look, dir, t + i, true, { role: 'visitor', seed: who + i }) }];
+      return [{ x: pos.x, y: pos.y, dir, look, moving: true, seed: who + i, i }];
     }
     // Climbers inch up the wall and abseil back down on a slow loop.
     const k = (t / 14 + i * 0.37) % 1;
     const lift = r.act === 'climb' && r.y < 3 ? (k < 0.8 ? k / 0.8 : 1 - (k - 0.8) / 0.2) * 2.4 : 0;
-    const y = r.y - lift;
-    return [{ y: r.act === 'climb' && r.y < 3 ? 1.05 : r.y, draw: () => {
-      if (lift || (r.act === 'climb' && r.y < 3)) { c.strokeStyle = '#e9dcc0'; c.lineWidth = 1; c.beginPath(); c.moveTo(r.x * T, -2 * T); c.lineTo(r.x * T, y * T - 30); c.stroke(); ink(c); }
-      CharacterSpriteRenderer.draw(c, r.x * T, y * T, look, r.dir, t + i, r.act === 'climb' && k < 0.8, { role: 'visitor', seed: who + i, sit: r.sit });
-      if (r.act === 'read' && Math.sin(t * 0.7 + i * 2) > 0.95) label(c, '📖', r.x * T, y * T - 46);
-      if (r.act === 'play' && Math.sin(t * 0.9 + i * 3) > 0.9) label(c, '🎲', r.x * T, y * T - 46);
-      if (r.act === 'chat' && Math.sin(t * 0.6 + i * 5) > 0.85) label(c, '💬', r.x * T, y * T - 46);
-      if (r.act === 'study') { c.fillStyle = `rgba(85,224,208,${0.25 + 0.1 * Math.sin(t * 3 + i)})`; c.beginPath(); c.arc(r.x * T, y * T - 26, 10, 0, 7); c.fill(); }
-      if (r.act === 'rest' && Math.sin(t * 0.5 + i) > 0.6) label(c, 'z', r.x * T + 10, y * T - 46 - ((t * 8) % 8));
-    } }];
+    const rope = r.act === 'climb' && r.y < 3;
+    return [{ x: r.x, y: r.y, dir: r.dir, look, moving: r.act === 'climb' && k < 0.8, seed: who + i, i, sit: r.sit, act: r.act, lift, rope }];
   });
   // two browsers per room: in through the door, over to a spot on the main lane, a look around, and back out
   const lane = LANES[zone];
@@ -348,9 +393,30 @@ function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
     const back = u > walk + 8, idle = u >= walk && !back;
     const pos = along(path, back ? 2 * walk + 8 - u : Math.min(u, walk)) , look = lookOf(`${zone}walk${k}`, lap);
     const dir = idle ? 3 : back ? ([3, 2, 1, 0] as const)[pos.dir] : pos.dir;
-    out.push({ y: pos.y, draw: () => CharacterSpriteRenderer.draw(c, pos.x * T, pos.y * T, look, dir, t + k, !idle, { role: 'visitor', seed: lap + k }) });
+    out.push({ x: pos.x, y: pos.y, dir, look, moving: !idle, seed: lap + k, i: k });
   }
   return out;
+}
+/** What a regular's doing, floated over their head now and then (null: nothing to show). */
+export function mood(r: Regular, t: number): string | null {
+  const i = r.i;
+  if (r.act === 'read' && Math.sin(t * 0.7 + i * 2) > 0.95) return '📖';
+  if (r.act === 'play' && Math.sin(t * 0.9 + i * 3) > 0.9) return '🎲';
+  if (r.act === 'chat' && Math.sin(t * 0.6 + i * 5) > 0.85) return '💬';
+  if (r.act === 'rest' && Math.sin(t * 0.5 + i) > 0.6) return 'z';
+  return null;
+}
+function regulars(c: Ctx, s: State, zone: Themed, t: number): Drawable[] {
+  return crowd(s, zone, t).map((r) => {
+    const y = r.y - (r.lift ?? 0);
+    return { y: r.rope ? 1.05 : r.y, draw: () => {
+      if (r.rope) { c.strokeStyle = '#e9dcc0'; c.lineWidth = 1; c.beginPath(); c.moveTo(r.x * T, -2 * T); c.lineTo(r.x * T, y * T - 30); c.stroke(); ink(c); }
+      CharacterSpriteRenderer.draw(c, r.x * T, y * T, r.look, r.dir, t + r.i, r.moving, { role: 'visitor', seed: r.seed, sit: r.sit });
+      const m = mood(r, t);
+      if (m) label(c, m, r.x * T + (m === 'z' ? 10 : 0), y * T - 46 - (m === 'z' ? (t * 8) % 8 : 0));
+      if (r.act === 'study') { c.fillStyle = `rgba(85,224,208,${0.25 + 0.1 * Math.sin(t * 3 + r.i)})`; c.beginPath(); c.arc(r.x * T, y * T - 26, 10, 0, 7); c.fill(); }
+    } };
+  });
 }
 
 // ───────── per-theme set dressing ─────────

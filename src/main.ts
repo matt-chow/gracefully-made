@@ -7,6 +7,7 @@ import { EMOTES, type Dir, type ClientMsg, type Held, type ServerMsg, type State
 import { inRect, move, towards, ZONES } from '../shared/world.ts';
 import { actAt, cafeIso, cafeProps, cupIcon, drawIcon, drawPlaced, drawStains, furnitureProps, isoPiece } from './cafeView.ts';
 import { drawRoom, roomBounds } from './town/room.ts';
+import { roomIso } from './zones.ts';
 import { label, T } from './draw.ts';
 import { musicOn, setMood, setPlace, startAudio, toggleMusic } from './audio.ts';
 import { bookOpen, closeBook, initBook, openBook, renderBook, turn } from './book.ts';
@@ -175,7 +176,7 @@ let fade = 0; // black fade after walking through a door
 let fit: { s: unknown; key: string; cells: [number, number, boolean][] } = { s: null, key: '', cells: [] };
 let fit_: typeof fit = { s: null, key: '', cells: [] }; // the iso room's build grid (its cells are diamonds)
 /** v3: rooms drawn in iso (src/town/room.ts); the rest are still top-down until their pilots. */
-const ISO_ROOMS = new Set<ZoneId>(['cafe']);
+const ISO_ROOMS = new Set<ZoneId>(['cafe', 'library', 'boardgame', 'lounge', 'gym', 'staff', 'storage']);
 const isoIn = (z: ZoneId) => z === 'street' || ISO_ROOMS.has(z);
 /** Quarter turns for the piece being placed; R turns it. */
 let rot = 0;
@@ -426,7 +427,7 @@ function room(t: number, dpr: number) {
   if (!lens.on) Object.assign(lens, { x: gx, y: gy, on: true });
   else lens.x += (gx - lens.x) * k, lens.y += (gy - lens.y) * k;
   lens.t = t;
-  const scene = cafeIso(s, t), tags: [string, number, number, string][] = [];
+  const scene = me.zone === 'cafe' ? cafeIso(s, t) : roomIso(s, me.zone as Exclude<ZoneId, 'street' | 'cafe'>, t), tags: [string, number, number, string][] = [];
   const people = [{ id: myId, x: me.x, y: me.y, dir: me.dir, moving: me.moving }];
   for (const [id, r] of remotes) if (r.zone === me.zone && s.players[id]?.online) people.push({ id, ...r });
   for (const p of people) {
@@ -460,7 +461,7 @@ function room(t: number, dpr: number) {
   }
   scene.over(ctx);
   for (const [name, x, y, id] of tags) { label(ctx, name, x, y); emoteBubble(ctx, id, x, y - 12); }
-  if (helpOpen()) {
+  if (helpOpen() && me.zone === 'cafe') {
     const spots = [...STATIONS.filter((st) => hasStation(s, st.kind)), { r: REGISTER, name: 'Register' }, { r: PICKUP, name: 'Pickup' }, { r: TABLET, name: 'Tablet' }, { r: BOOK, name: 'Recipe book' }];
     spots.forEach(({ r, name }, i) => label(ctx, name, isoX(r.x + r.w / 2, r.y + r.h / 2), isoY(r.x + r.w / 2, r.y + r.h / 2, 40 + (i % 2) * 11), '#ffd98a'));
   }

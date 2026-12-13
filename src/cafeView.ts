@@ -314,16 +314,22 @@ function bubble(c: Ctx, x: number, y: number, drink: string | null, n = 0) {
 const BLOCK: Record<string, [number, string]> = {
   table: [14, '#6d4529'], plant: [26, '#4f7f3a'], lamp: [44, '#e8c46a'], floorLamp: [44, '#e8c46a'], shelf: [40, '#6d4529'], sofa: [16, '#7a4a6a'],
   coffeeTable: [9, '#6d4529'], monstera: [30, '#3f7a3a'], fiddleFig: [40, '#4f7f3a'], plantStand: [20, '#6d4529'], armchair: [18, '#2f5d46'],
-  chair: [12, '#4a2f20'], crate: [14, '#a67c52'], bin: [16, '#3d4a44'],
+  chair: [12, '#4a2f20'], crate: [14, '#a67c52'], bin: [16, '#3d4a44'], belt: [14, '#2a3160'],
+  readingDesk: [14, '#5a3a26'], fireplace: [40, '#7a4a3a'], chesterfield: [16, '#6b2e2e'], bookCart: [20, '#6d4529'], cardCatalog: [22, '#6d4529'], globe: [24, '#3f6f8a'],
+  gameTable: [14, '#6d4529'], chessTable: [14, '#6d4529'], cardTable: [14, '#2f5d46'], jengaTable: [20, '#6d4529'], puzzleTable: [14, '#6d4529'], goTable: [14, '#c99a62'],
+  gameShelf: [40, '#8a5a3c'], arcade: [44, '#3a3550'], beanbag: [12, '#c8553d'], floorCushion: [5, '#e0a43a'], catBed: [6, '#a67c52'],
+  studyPod: [30, '#2a3160'], vending: [46, '#3a3550'], whiteboard: [36, '#e9eef5'], cactus: [22, '#4f7f3a'], planterBox: [20, '#4f7f3a'],
+  gymBench: [10, '#3b3f47'], boulder: [40, '#8a8f99'], holdBin: [12, '#e0a43a'], shoeRack: [16, '#6d4529'], waterCooler: [30, '#9fc4d8'], piano: [30, '#2a1f1a'],
   boothL: [24, '#7a3b3b'], boothR: [24, '#7a3b3b'], boothTable: [14, '#6d4529'], planter: [26, '#4f7f3a'], retailShelf: [46, '#6d4529'], coatRack: [44, '#4a2f20'],
 };
-const blockOf = (k: string): [number, string] => BLOCK[k] ?? [16, '#8a6a4a'];
+export const blockOf = (k: string): [number, string] => BLOCK[k] ?? [16, '#8a6a4a'];
 /** Station machines (art px tall above the counter top) and colours, until their art lands. */
 const MACHINE: Record<string, [number, string]> = {
   cups: [12, '#f4ead5'], grinder: [14, '#3d4a44'], espresso: [16, '#b7bcc4'], steamer: [12, '#b7bcc4'], kettle: [8, '#b87333'],
   fridge: [16, '#cfd6da'], syrup: [12, '#8b3a2b'], sink: [4, '#9fb4c0'], dishReturn: [10, '#8aa0aa'], trash: [16, '#3d4a44'],
 };
 const ISO_CH = 18; // counter top, art px
+const onBar = (r: { x: number; y: number }) => BACK.some((b) => r.x >= b.x && r.x < b.x + b.w && r.y < 2);
 /** Top-down facing (0 down, 1 left, 2 right, 3 up) as a step, turned to the diagonal iso facing. */
 const isoDir = (d: Dir) => { const [dx, dy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][d]; return isoFacing(dx, dy); };
 
@@ -333,7 +339,6 @@ export function cafeIso(s: State, t: number) {
   back.push(piece('nook', 'in/cafe/nook', NOOK, 4, '#8a5a3c')); // the raised sofa corner: a low step
   // the bar: back counter runs with their machines on top
   const bar: Item[] = BACK.map((r, i) => piece(`bar${i}`, i ? 'in/cafe/washBar' : 'in/cafe/backBar', r, ISO_CH, '#6b4a33'));
-  const onBar = (r: { x: number; y: number }) => BACK.some((b) => r.x >= b.x && r.x < b.x + b.w && r.y < 2);
   for (const st of STATIONS) if (hasStation(s, st.kind) && onBar(st.r)) { const [h, c] = MACHINE[st.kind]; bar.push(piece(`st:${st.kind}`, `in/cafe/st/${st.kind}`, st.r, h, c, ISO_CH)); }
   items.push(group('bar', [1, 1, 17.2, 1.9], bar));
   STATIONS.filter((st) => st.kind === 'trash').forEach((st, i) => items.push(piece(`bin${i}`, 'in/cafe/st/trash', st.r, ...blockOf('bin'))));
@@ -344,8 +349,15 @@ export function cafeIso(s: State, t: number) {
   ]));
   // built-ins and placed furniture; rugs and wall pieces lie in the back layer
   for (const [i, f] of FIXTURES.cafe.entries()) if (!f.flat) items.push(piece(`fx${i}`, `in/f/${f.k}`, f, ...blockOf(f.k), 0));
-  const tops = s.furniture.filter((f) => f.zone === 'cafe' && surface(f.kind)).map(furnRect);
-  for (const f of s.furniture.filter((f) => f.zone === 'cafe')) {
+  placedIso(s, 'cafe', back, items);
+  for (const seat of seats(s)) if (!builtInSeat(seat.key)) items.push(piece(`ch:${seat.key}`, 'in/f/chair', [seat.x - 0.25, seat.y - 0.25, seat.x + 0.25, seat.y + 0.25], ...blockOf('chair')));
+  for (const b of s.boxes) items.push(piece(`box${b.id}`, 'in/cafe/crate', [b.x - 0.3, b.y - 0.3, b.x + 0.3, b.y + 0.3], ...blockOf('crate')));
+  return cafeRest(s, t, back, items, actors);
+}
+/** A room's placed furniture in iso: rugs and wall pieces in the back layer, the rest sorted with everything else. */
+export function placedIso(s: State, zone: ZoneId, back: Item[], items: Item[]) {
+  const tops = s.furniture.filter((f) => f.zone === zone && surface(f.kind)).map(furnRect);
+  for (const f of s.furniture.filter((f) => f.zone === zone)) {
     const d = FURNITURE[f.kind], r = furnRect(f), art = `in/f/${f.kind}${(f.rot ?? 0) % 2 ? "/r" : ""}`;
     if (d.floor) back.push(isoPiece(f, `f${f.id}`));
     else if (d.anchor === 'wall') back.push(piece(`f${f.id}`, art, [r.x, 0.9, r.x + r.w, 1], 14, '#c9a77a', 24 + (WALL_BAND.bottom - r.y - r.h) * 16));
@@ -355,8 +367,8 @@ export function cafeIso(s: State, t: number) {
       items.push(piece(`f${f.id}`, art, [r.x, y1 - 0.02, r.x + r.w, y1], 8, '#4f7f3a', 14));
     } else items.push(isoPiece(f, `f${f.id}`));
   }
-  for (const seat of seats(s)) if (!builtInSeat(seat.key)) items.push(piece(`ch:${seat.key}`, 'in/f/chair', [seat.x - 0.25, seat.y - 0.25, seat.x + 0.25, seat.y + 0.25], ...blockOf('chair')));
-  for (const b of s.boxes) items.push(piece(`box${b.id}`, 'in/cafe/crate', [b.x - 0.3, b.y - 0.3, b.x + 0.3, b.y + 0.3], ...blockOf('crate')));
+}
+function cafeRest(s: State, t: number, back: Item[], items: Item[], actors: Actor[]) {
 
   // people: staff on duty and guests, gliding between server steps
   const live = new Set([...s.workers, ...s.guests].map((e) => e.id));
