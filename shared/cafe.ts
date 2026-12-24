@@ -83,6 +83,8 @@ export const PICKUP: Rect = { x: 4.8, y: 4, w: 3.8, h: 0.9 };
 export const PICKUP_SPOT = (i: number) => ({ x: 5.2 + (i % 5) * 0.75, y: 5.6 + Math.floor(i / 5) * 0.7 });
 /** Cups set down on the counter sit between the register and the recipe book. */
 const SHELF = { x0: 3.6, x1: 8.4, max: 8 };
+/** A VS bar has no queue at the register, so its whole front counter takes cups (bar the recipe book). */
+const VS_SHELF = { x0: 1.4, x1: 11.2, max: 20 };
 /** …and a couple more on the free stretch of back counter past the syrup rack. */
 export const BACK_SPOTS = [10.95, 11.4];
 export const DISH_RETURN_SPOT = { x: 16.3, y: 2.4 };
@@ -358,10 +360,11 @@ export function targets(s: State, pid: string): Target[] {
       add(PICKUP, g ? `Hand over ${DRINKS[d!].name}` : '…Nobody ordered this', () => { if (g) { p.held = null; return serve(s, g); } });
     }
     // Park the cup on the counter to free your hands; a matching hand-over takes priority.
-    const x = Math.min(SHELF.x1, Math.max(SHELF.x0, Math.round(p.x * 2) / 2));
+    const sh = s.vs ? VS_SHELF : SHELF, x = Math.min(sh.x1, Math.max(sh.x0, Math.round(p.x * 2) / 2));
     const handing = match && distToRect(PICKUP, p.x, p.y) <= REACH;
+    const onBook = s.vs && x > BOOK.x - 0.3 && x < BOOK.x + BOOK.w + 0.3;
     const front = s.counter.filter((c) => c.y === undefined);
-    if (!handing && front.length < SHELF.max && !front.some((c) => Math.abs(c.x - x) < 0.3))
+    if (!handing && !onBook && front.length < sh.max &&!front.some((c) => Math.abs(c.x - x) < 0.3))
       add({ x: x - 0.2, y: COUNTER.y, w: 0.4, h: COUNTER.h }, 'Set down cup', () => { s.counter.push({ id: s.nextId++, x, parts: cup }); p.held = null; });
   }
   if (cup) for (const x of BACK_SPOTS) if (!s.counter.some((c) => c.y === BACK[0].y && c.x === x))

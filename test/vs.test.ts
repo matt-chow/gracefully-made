@@ -104,6 +104,14 @@ send(m, a, { t: 'use', r: m.round, q: ++q });
 assert.equal(m.racers[a].cafe.vs!.done.length, 1, 'a wrong drink is not served');
 assert.equal(p.held, null);
 assert.deepEqual(m.racers[a].cafe.counter.map((c) => [c.y, c.parts]), [[undefined, DRINKS[wrong].parts]], 'it sits on the front counter');
+{ // the whole front counter takes cups in VS, register end to tablet end
+  const bar = m.racers[a].cafe, pl = bar.players[a], keep = { x: pl.x, y: pl.y };
+  for (const x of [1.4, 11.2]) {
+    Object.assign(pl, { x, y: 4.4, held: { k: 'cup', parts: ['cup'] } });
+    assert.equal(target(bar, a)!.label, 'Set down cup', `set down at x ${x}`);
+  }
+  Object.assign(pl, keep, { held: null });
+}
 assert.equal(send(m, a, { t: 'use', r: m.round, q }), false, 'a replayed action is refused');
 assert.equal(send(m, a, { t: 'use', r: m.round - 1, q: ++q }), false, 'an action from another round is refused');
 assert.equal(send(m, b, { t: 'cfg', cfg: {} }), false);
